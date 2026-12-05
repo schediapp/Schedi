@@ -55,9 +55,8 @@ export type PlanRow = {
 };
 
 /**
- * Public plan rows. They match schediPlanCompareRows() in site/index.html
- * (signup Compare Plans) except Agency Management. The owner portal still
- * lists that row. Marketing omits it because the feature is not built.
+ * Mirror of schediPlanCompareRows() in site/index.html (signup Compare Plans).
+ * Agency Management is omitted in both places because that feature is not built.
  * comingSoon is ignored by the portal comparison and only changes how an
  * affirmative cell is drawn. The cancellation-fee row already says Coming
  * soon in the portal, and the flag keeps the marketing card from drawing a
