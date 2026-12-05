@@ -123,9 +123,11 @@ describe("answer pages and crawler files", () => {
   it("keeps cited competitor prices and omits unconfirmed Schedi claims", () => {
     const compare = renderMarketingPage(MARKETING_PAGES.find((page) => page.path === "/compare")!);
     const text = visible(compare);
-    expect(text).toContain("Prices as listed on each vendor's site on Oct 19, 2026");
+    expect(text).toContain("Prices checked December 2, 2026 (America/New_York)");
+    expect(text).not.toContain("Oct 19, 2026");
     expect(text).not.toContain("Oct 17, 2026");
-    expect(text).not.toContain("Prices as of Oct 2026. Prices as listed");
+    expect(text).not.toContain("Agency Management");
+    expect((compare.match(/<table\b/g) ?? []).length).toBe(1);
     const internalNotes = [
       "re-check before publishing",
       "before publishing",
@@ -142,35 +144,34 @@ describe("answer pages and crawler files", () => {
       expect(compare, note).not.toContain(note);
     }
     expect(text).toContain("https://getsquire.com/pricing");
-    expect(text).toContain("$30 a month");
-    expect(text).toContain("$50 a month");
-    expect(text).toContain("$150 a month");
-    expect(text).toContain("$250 a month");
+    expect(text).toContain("Independent $30/mo USD");
+    expect(text).toContain("Pro $50");
+    expect(text).toContain("Executive $150/mo per shop");
+    expect(text).toContain("Titan $250/mo per shop");
     expect(text).toContain("https://biz.booksy.com/en-us/pricing");
-    expect(text).toContain("$29.99 a month");
+    expect(text).toContain("$29.99/mo + tax");
     expect(text).toContain("2.69% + $0.30");
     expect(text).toContain("2.49% + $0.10");
     expect(text).toContain("2.49% + $0.20");
     expect(text).toContain("https://www.vagaro.com/pro/pricing");
-    expect(text).toContain("$30.00 a month");
-    expect(text).toContain("$23.99 a month");
+    expect(text).toContain("$30 Standard");
+    expect(text).toContain("$23.99 for 6 months");
     expect(text).toContain("https://acuityscheduling.com/pricing");
     expect(text).toContain("$16 / $20");
     expect(text).toContain("$27 / $34");
     expect(text).toContain("$55 / $69");
     expect(text).toContain("https://www.getjobber.com/pricing/");
-    expect(text).toContain("$49 a month with no commitment");
+    expect(text).toContain("Core $49 / $39 / $29");
     expect(text).toContain("$139 / $119 / $99");
     expect(text).toContain("$199 / $169 / $149");
     expect(text).toContain("https://squareup.com/us/en/appointments/pricing");
-    expect(text).toContain("$0 a month per location");
-    expect(text).toContain("$49 a month per location");
-    expect(text).toContain("$149 a month per location");
+    expect(text).toContain("$0 Free / $49 Plus / $149 Premium, per location");
     expect(text).toContain("2.6% + 15¢");
     expect(text).toContain("2.5% + 15¢");
     expect(text).toContain("2.4% + 15¢");
     expect(text).toContain("3.3% + 30¢");
     expect(text).toContain("2.9% + 30¢");
+    expect(text).not.toContain("ACH");
     expect(text).toContain('id="squire"');
     expect(text).toContain('id="booksy"');
     expect(text).toContain('id="vagaro"');
@@ -180,15 +181,11 @@ describe("answer pages and crawler files", () => {
     expect(compare).not.toContain("card deposit");
     expect(compare).not.toContain("Schedi works with Square");
     expect(compare).toContain('"unitCode":"MON"');
-    const openings = [
-      "Schedi starts at $0, and Starter is $29 a month, a dollar under Squire's $30 a month Independent plan for one barber.",
-      "Schedi has a $0 Free plan, and Starter is $29 a month, just under Booksy's $29.99 a month price.",
-      "Schedi has a $0 Free plan, and Starter is $29 a month, under Vagaro's regular $30.00 a month price for one person.",
-      "Schedi has a $0 Free plan. Acuity Scheduling has no free plan.",
-      "Schedi has a $0 Free plan, and Starter is $29 a month, under Jobber's $49 a month Core plan with no commitment.",
-      "Schedi has a $0 Free plan, and Starter is $29 a month, under Square Plus at $49 a month per location.",
-    ];
-    for (const line of openings) expect(text, line).toContain(line);
+    expect(text).toContain("A real free plan, then a flat monthly price.");
+    expect(text).toContain("Built for one owner, not a marketplace or a crew.");
+    expect(text).toContain("Clients can pay the way they already pay.");
+    expect(text.indexOf("Why Schedi")).toBeLessThan(text.indexOf("Feature comparison"));
+    expect(text.indexOf("Feature comparison")).toBeLessThan(text.indexOf('id="squire"'));
     expect(text.toLowerCase()).not.toContain("cheaper than acuity");
     expect(text).not.toContain("under Acuity");
     for (const phrase of [
@@ -204,15 +201,12 @@ describe("answer pages and crawler files", () => {
     ]) {
       expect(text, phrase).not.toContain(phrase);
     }
-    const squireAt = text.indexOf('id="squire"');
-    const booksyAt = text.indexOf('id="booksy"');
-    expect(text.indexOf(openings[0])).toBeGreaterThan(squireAt);
-    expect(text.indexOf(openings[0])).toBeLessThan(booksyAt);
-    const squareAt = text.indexOf('id="square"');
-    const jobberAt = text.indexOf('id="jobber"');
-    expect(squareAt).toBeGreaterThan(jobberAt);
-    expect(text.indexOf(openings[5])).toBeGreaterThan(squareAt);
-    expect(text.indexOf(openings[5])).toBeLessThan(text.indexOf("Quick guide"));
+    const columnIds = ["squire", "booksy", "vagaro", "acuity", "jobber", "square"];
+    const columnAt = columnIds.map((id) => text.indexOf(`id="${id}"`));
+    for (let i = 1; i < columnAt.length; i++) {
+      expect(columnAt[i], columnIds[i]).toBeGreaterThan(columnAt[i - 1]);
+    }
+    expect(text.indexOf("Quick guide")).toBeGreaterThan(columnAt[columnAt.length - 1]);
     expect(text).not.toContain("Schedi works with Square");
     expect(text).not.toContain("Connect your Square account");
     expect(text).not.toContain("Square payments");
@@ -230,8 +224,9 @@ describe("answer pages and crawler files", () => {
     expect(JSON.stringify(compareLd)).not.toContain("Square");
     expect(assertJsonLdDocuments(compare)).toEqual([]);
     const guide = text.slice(text.indexOf("Quick guide"));
-    expect(guide).toContain("$30.00 a month, or $23.99 a month for the first 6 months");
-    expect(guide).toContain("or $29 a month billed annually");
+    expect(guide).toContain("Vagaro Standard is $30/mo, or $23.99 for 6 months");
+    expect(guide).toContain("Jobber Core is $49/mo, or $29 annual");
+    expect(guide).toContain("less than Schedi Starter if you are paying");
     expect(guide.toLowerCase()).not.toContain("cheaper than jobber");
     const barbers = visible(renderMarketingPage(MARKETING_PAGES.find((page) => page.path === "/for/barbers")!));
     expect(barbers).toContain("a dollar under Squire's $30 a month Independent plan");
@@ -370,7 +365,7 @@ describe("preview hosts stay out of the index", () => {
       expect(await sitemap.text(), origin).toContain("https://schedi.app/compare");
       const llms = await handleRequest(new Request(`${origin}/llms.txt`), env, ctx());
       expect(llms.status, origin).toBe(200);
-      expect(await llms.text(), origin).toContain("Prices as listed on each vendor's site on Oct 19, 2026.");
+      expect(await llms.text(), origin).toContain("Prices checked December 2, 2026, on each vendor's public pricing page.");
     }
 
     const previewHead = await handleRequest(
@@ -535,15 +530,19 @@ describe("copy corrections", () => {
 
     const soonItem = (label: string) => `<li class="soon"><span>${label}: <strong>Coming soon</strong></span></li>`;
     const home = renderMarketingPage(MARKETING_PAGES.find((page) => page.path === "/")!);
+    const homeRow = (label: string, cells: string) =>
+      `<th scope="row">${label}</th><td>${cells}</td>`;
     for (const label of ["Card checkout (Stripe)", "Appointment deposits"]) {
       expect(home, label).not.toContain(soonItem(label));
       expect(pricingHtml, label).not.toContain(soonItem(label));
-      expect(home, label).toContain(`<span>${label}</span>`);
+      expect(home, label).toContain(homeRow(label, "No</td><td>No</td><td class=\"col-pro\">Yes"));
       expect(pricingHtml, label).toContain(`<span>${label}</span>`);
     }
-    expect(home).toContain(soonItem("Cancellation fee on card"));
+    expect(home).not.toContain(soonItem("Cancellation fee on card"));
     expect(pricingHtml).toContain(soonItem("Cancellation fee on card"));
-    expect(home.match(/Cancellation fee on card: <strong>Coming soon<\/strong>/g)?.length).toBe(1);
+    expect(home).toContain(homeRow("Cancellation fee on card", "Rule only</td><td>Rule only</td><td class=\"col-pro\">Coming soon"));
+    expect(home).not.toContain("Agency Management");
+    expect(pricingHtml).not.toContain("Agency Management");
     expect(pricingHtml).toContain(
       "<th scope=\"row\">Card checkout (Stripe)</th><td>No</td><td>No</td><td>Yes</td>",
     );
@@ -556,7 +555,7 @@ describe("copy corrections", () => {
     expect(pricingHtml).toContain(
       "<th scope=\"row\">Send invoices with payment links</th><td>No</td><td>No</td><td>Yes</td>",
     );
-    expect(home).toContain("<span>Send invoices with payment links</span>");
+    expect(home).toContain(homeRow("Send invoices with payment links", "No</td><td>No</td><td class=\"col-pro\">Yes"));
     expect(pricing).toContain("Can I send invoices to clients?");
     expect(pricing).toContain("Free and Starter do not include sending invoices.");
     expect(faqNames).toContain("Can I send invoices to clients?");

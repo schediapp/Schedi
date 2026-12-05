@@ -5,6 +5,7 @@ import {
   VERTICALS,
   escapeHtml,
   marketingPlanValue,
+  planCompareTableHtml,
   publicPaths,
   type MarketingPage,
 } from "./content";
@@ -81,7 +82,7 @@ export function renderLlms(): string {
     "",
     "Schedi does not calculate drive time and does not manage multiple cleaners or crews.",
     "",
-    "Prices as listed on each vendor's site on Oct 19, 2026.",
+    "Prices checked December 2, 2026, on each vendor's public pricing page.",
     "",
     "Pages:",
     pages,
@@ -342,12 +343,12 @@ export function planCardsHtml(options?: { feeNote?: boolean }): string {
 }
 
 const FEATURES: { icon: string; title: string; text: string }[] = [
-  { icon: "link", title: "One link for everything", text: "Share schedi.app/your-business in your bio, a text, or on a printed QR code." },
-  { icon: "calendar", title: "Open times, always current", text: "Set your hours once. Clients only see times you're actually free." },
-  { icon: "bell", title: "Reminder emails", text: "Clients get a friendly reminder the morning of their visit, so fewer no-shows." },
-  { icon: "wallet", title: "Get paid your way", text: "Pay at the appointment, with Cash App, Venmo, Zelle, or PayPal, or by card on Pro. Pro can email invoices with payment links." },
-  { icon: "repeat", title: "Repeating visits", text: "Weekly, biweekly, or monthly regulars book once on Pro." },
-  { icon: "shield", title: "You stay in control", text: "Accept or decline new requests, and keep every booking in one place." },
+  { icon: "link", title: "One link for everything", text: "Share schedi.app/your-business in a bio, text, or QR." },
+  { icon: "calendar", title: "Open times, always current", text: "Clients only see times you're free." },
+  { icon: "bell", title: "Reminder emails", text: "A morning-of email, not a text." },
+  { icon: "wallet", title: "Get paid your way", text: "Pay in person, or with Cash App, Venmo, Zelle, or PayPal." },
+  { icon: "repeat", title: "Repeating visits", text: "Weekly, biweekly, or monthly booking on Pro." },
+  { icon: "shield", title: "You stay in control", text: "Accept or decline requests on Starter and Pro." },
 ];
 
 function phoneMock(): string {
@@ -401,9 +402,9 @@ function homeSections(page: MarketingPage): string {
       <p class="kicker">How it works</p>
       <h2 class="sec-title">Up and running in three steps</h2>
       <ol class="steps">
-        <li class="card"><span class="num">1</span><h3>Create your page</h3><p>Sign up free and get a link like schedi.app/your-business.</p></li>
-        <li class="card"><span class="num">2</span><h3>Add services and hours</h3><p>List what you offer, how long it takes, and when you work.</p></li>
-        <li class="card"><span class="num">3</span><h3>Share your link</h3><p>Clients pick a time. You see it in your Business Portal right away.</p></li>
+        <li class="card"><span class="num">1</span><h3>Create your page</h3><p>Sign up free. Get schedi.app/your-business.</p></li>
+        <li class="card"><span class="num">2</span><h3>Add services and hours</h3><p>List services, duration, and hours.</p></li>
+        <li class="card"><span class="num">3</span><h3>Share your link</h3><p>Clients pick a time. You see it in your portal.</p></li>
       </ol>
     </div>
   </section>
@@ -411,8 +412,14 @@ function homeSections(page: MarketingPage): string {
     <div class="wrap">
       <p class="kicker">Pricing</p>
       <h2 class="sec-title">Start free. Upgrade when you're ready.</h2>
-      ${planCardsHtml()}
-      <p class="center"><a href="/pricing">Compare every feature &rarr;</a></p>
+      ${planCompareTableHtml({ proHighlight: true })}
+      <div class="ctas plan-ctas">
+        <a class="btn btn-ghost" href="/signup">Start free</a>
+        <a class="btn btn-ghost" href="/signup">Choose Starter</a>
+        <a class="btn btn-primary" href="/signup">Choose Pro</a>
+      </div>
+      <p class="fee-note">No commission or per-booking fees. Flat monthly price. Stripe's standard processing applies to card payments. Nothing is charged until checkout finishes. On Pro, card checkout stays off until Stripe payments and payouts are active; the deposit stays off until you turn it on. Charging a cancellation fee on a card is coming soon.</p>
+      <p class="center"><a href="/compare">Compare every feature &rarr;</a></p>
     </div>
   </section>`;
 }
@@ -563,7 +570,27 @@ h3{font-size:1.1rem;margin:1rem 0 .3rem;font-weight:700}
 #copy{max-width:760px;margin:0 auto;padding:1rem 0 2rem}
 #copy section{margin-top:1.5rem}
 #copy ol{padding-left:1.25rem}
-.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:16px;margin:1.25rem 0;background:var(--card)}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:16px;margin:1.25rem 0;background:var(--card)}
+.plan-table table{width:100%}
+.plan-table th,.plan-table td{overflow-wrap:break-word}
+.plan-table .col-pro{background:var(--brand-soft);color:var(--head)}
+.plan-ctas{justify-content:center;margin:1.15rem 0 .35rem}
+#copy:has(.compare-wrap){max-width:none}
+#copy:has(.compare-wrap)>p,#copy:has(.compare-wrap)>ul,#copy:has(.compare-wrap)>ol,#copy:has(.compare-wrap)>h2{max-width:42rem}
+.compare-wrap table{width:100%;min-width:56rem;table-layout:fixed;border-collapse:separate;border-spacing:0}
+.compare-wrap th,.compare-wrap td{overflow-wrap:break-word}
+.compare-wrap th[id]{scroll-margin-top:5.5rem}
+.compare-wrap tbody th,.compare-wrap thead th:first-child{position:sticky;left:0;z-index:2;width:10.5rem;min-width:10.5rem;max-width:10.5rem;background:var(--card);box-shadow:1px 0 0 var(--line)}
+.compare-wrap .col-schedi{position:sticky;left:10.5rem;z-index:2;width:9.25rem;min-width:9.25rem;max-width:9.25rem;background:color-mix(in srgb,var(--brand) 16%,var(--card));box-shadow:1px 0 0 var(--line)}
+.compare-wrap thead th.col-schedi,.compare-wrap thead th:first-child{z-index:3}
+.compare-wrap .mark{font-weight:800}
+.compare-wrap .mark.yes{color:var(--brand2)}
+.compare-wrap .mark.no{color:var(--muted)}
+.compare-wrap .note-ref{font-weight:700;text-decoration:none}
+.swipe-hint{display:none;margin:0 0 .35rem;text-align:center;color:var(--muted);font-size:.85rem}
+#copy ul{padding-left:1.2rem}
+#copy li{margin:.4rem 0}
+#copy a,#copy li{overflow-wrap:anywhere}
 table{width:100%;border-collapse:collapse;font-size:.92rem}
 caption{text-align:left;padding:1rem 1rem .25rem;font-weight:800;color:var(--head)}
 th,td{border-bottom:1px solid var(--line);text-align:left;padding:.7rem .8rem;vertical-align:top}
@@ -617,7 +644,8 @@ figure img,figure video{max-width:100%;height:auto;border-radius:12px}
 .site-footer nav p{margin:0 0 .25rem;font-weight:800;color:var(--head)}
 .site-footer a{color:var(--muted);text-decoration:none}.site-footer a:hover{color:var(--brand2)}
 @media (max-width:900px){.hero-grid{grid-template-columns:1fr;gap:2.5rem}.grid3,.steps{grid-template-columns:1fr 1fr}.plans{grid-template-columns:1fr;max-width:460px;margin-left:auto;margin-right:auto}.plan.popular{order:-1}.blurb{min-height:0}.foot-top{grid-template-columns:1fr 1fr}.foot-top>div:first-child{grid-column:1/-1}}
-@media (max-width:640px){.wrap{width:calc(100% - 2rem)}.nav-link{display:none}.hero-sec{padding:2.5rem 0 2.5rem}.grid3,.steps{grid-template-columns:1fr}.ctas .btn{flex:1 1 100%}.sec{padding:3rem 0}.band{padding:1.5rem}.band .ctas{flex-direction:column;align-items:stretch}.band .ctas .btn{width:100%}.toast{left:.25rem;bottom:.5rem}th,td{padding:.55rem .5rem}table{font-size:.82rem}}
+@media (max-width:800px){.swipe-hint{display:block}.compare-wrap{max-height:72vh;overflow:auto}.compare-wrap thead th{position:sticky;top:0;z-index:3;background:var(--card)}.compare-wrap thead th:first-child,.compare-wrap thead th.col-schedi{z-index:4;background:var(--card)}.compare-wrap thead th.col-schedi{background:color-mix(in srgb,var(--brand) 16%,var(--card))}}
+@media (max-width:640px){.wrap{width:calc(100% - 2rem)}.nav-link{display:none}.hero-sec{padding:2.5rem 0 2.5rem}.grid3,.steps{grid-template-columns:1fr}.ctas .btn{flex:1 1 100%}.sec{padding:3rem 0}.band{padding:1.5rem}.band .ctas{flex-direction:column;align-items:stretch}.band .ctas .btn{width:100%}.toast{left:.25rem;bottom:.5rem}th,td{padding:.55rem .5rem}table{font-size:.82rem}.plan-table thead th{letter-spacing:0}.plan-table th,.plan-table td{padding:.5rem .3rem}}
 @media (max-width:400px){.theme-btn{padding:.375rem .5rem}.theme-btn-label{display:none}.hide-xs{display:none}.show-xs{display:inline}.brand img{height:28px}.btn-sm{padding:.48rem .7rem;font-size:.86rem}.login .ico{display:none}.bar{gap:.4rem}}
 `;
 

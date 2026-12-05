@@ -2,7 +2,7 @@
 // Plan facts match the business portal: Free $0, Starter $29/mo, Pro $49/mo.
 
 import { OWNER_SUBSCRIPTION_POLICY_TERMS } from "../src/lib/subscription-policy";
-import { AEO_FAQS, INVOICE_FAQ, barberPage, cleaningPage, comparePage, featuresPage } from "./aeo-pages";
+import { AEO_FAQS, barberPage, cleaningPage, comparePage, featuresPage } from "./aeo-pages";
 import { DEMO_PATH, DEMO_SCRIPT_PATH, DEMO_SIGNUP_HREF } from "./demo-booking";
 
 export const APEX_ORIGIN = "https://schedi.app";
@@ -56,10 +56,11 @@ export type PlanRow = {
 
 /**
  * Mirror of schediPlanCompareRows() in site/index.html (signup Compare Plans).
- * Cell strings must match the portal. comingSoon is ignored by that comparison
- * and only changes how an affirmative cell is drawn. The cancellation-fee row
- * already says Coming soon in the portal, and the flag keeps the marketing
- * card from drawing a checkmark beside it.
+ * Agency Management is omitted in both places because that feature is not built.
+ * comingSoon is ignored by the portal comparison and only changes how an
+ * affirmative cell is drawn. The cancellation-fee row already says Coming
+ * soon in the portal, and the flag keeps the marketing card from drawing a
+ * checkmark beside it.
  * tests/plan-rows-sync.test.ts fails if the row set drifts apart.
  */
 export const PLAN_COMPARE_ROWS: PlanRow[] = [
@@ -74,7 +75,6 @@ export const PLAN_COMPARE_ROWS: PlanRow[] = [
   { label: "Cancellation fee on card", free: "Rule only", starter: "Rule only", pro: "Coming soon", comingSoon: true },
   { label: "Booking approval", free: "Auto-confirm", starter: "Accept / Deny", pro: "Accept / Deny" },
   { label: "Repeating appointments", free: "No", starter: "No", pro: "Yes" },
-  { label: "Agency Management", free: "No", starter: "No", pro: "Yes" },
 ];
 
 /** Portal values that read as "this is available" on the marketing plan table and cards. */
@@ -85,15 +85,17 @@ export function marketingPlanValue(row: PlanRow, value: string): string {
   return value;
 }
 
-export function planCompareTableHtml(): string {
+export function planCompareTableHtml(options?: { proHighlight?: boolean }): string {
+  const wrap = options?.proHighlight ? "table-wrap plan-table" : "table-wrap";
+  const pro = options?.proHighlight ? ' class="col-pro"' : "";
   const body = PLAN_COMPARE_ROWS.map((r) => {
     const cells = [r.free, r.starter, r.pro].map((value) => escapeHtml(marketingPlanValue(r, value)));
-    return `<tr><th scope="row">${escapeHtml(r.label)}</th><td>${cells[0]}</td><td>${cells[1]}</td><td>${cells[2]}</td></tr>`;
+    return `<tr><th scope="row">${escapeHtml(r.label)}</th><td>${cells[0]}</td><td>${cells[1]}</td><td${pro}>${cells[2]}</td></tr>`;
   }).join("\n          ");
-  return `<div class="table-wrap"><table>
+  return `<div class="${wrap}"><table>
         <caption>Compare every plan</caption>
         <thead>
-          <tr><th scope="col">Feature</th><th scope="col">Free</th><th scope="col">Starter</th><th scope="col">Pro</th></tr>
+          <tr><th scope="col">Feature</th><th scope="col">Free</th><th scope="col">Starter</th><th scope="col"${pro}>Pro</th></tr>
         </thead>
         <tbody>
           ${body}
@@ -135,9 +137,6 @@ const shareLink =
 const reminders =
   "Same-day reminder emails go to the client the morning of the appointment. They are on by default, and you pick the hour in the business's time zone. This is email, not a text message.";
 
-const noShow =
-  "A no-show still costs the time you held. The reminder email is the nudge the morning of the visit. Pro includes card checkout (Stripe) and appointment deposits. Card checkout stays off until Stripe card payments and payouts are active. The deposit stays off until you turn it on. A cancellation rule can be shown on the page. Charging that fee on a card is coming soon.";
-
 const HELP_VIDEOS: { slug: string; title: string; desc: string; youtube: string }[] = [
   { slug: "owner-01-create-your-page", title: "Create your booking page", desc: "Sign up and get your booking page ready in a few minutes.", youtube: "yNJtA9wL8qs" },
   { slug: "owner-02-add-services", title: "Add your services", desc: "Add each service with its length and an optional price.", youtube: "7Y7uGEvwg_s" },
@@ -171,7 +170,7 @@ export const MARKETING_PAGES: MarketingPage[] = [
     description:
       "Clients book on your link instead of texts and paper forms. Free, Starter $29/mo, or Pro $49/mo.",
     h1: "Your clients book online. You get your time back.",
-    lede: "Schedi gives your business one simple booking link. Clients pick a service and a time, and the appointment lands in your portal. No more back-and-forth texts or paper forms.",
+    lede: "One booking link. Clients pick a service and a time. It lands in your portal.",
     layout: "home",
     hero: true,
     softwareJsonLd: true,
@@ -179,48 +178,29 @@ export const MARKETING_PAGES: MarketingPage[] = [
       {
         question: "What does Schedi cost?",
         answer:
-          "Free is $0. Starter is $29 a month. Pro is $49 a month. Nothing is charged until checkout finishes. " +
-          OWNER_SUBSCRIPTION_POLICY_TERMS.join(" "),
+          "Free is $0. Starter is $29 a month. Pro is $49 a month. " + OWNER_SUBSCRIPTION_POLICY_TERMS.join(" "),
       },
       {
         question: "Can clients pay by card?",
         answer:
-          "Pro includes card checkout (Stripe) and appointment deposits. Card checkout stays off until Stripe card payments and payouts are active. The deposit stays off until you turn it on. Cash App, Venmo, Zelle, PayPal, and pay at the appointment are separate. Free only allows pay at the appointment.",
+          "Yes, on Pro, after Stripe payments and payouts are active. Deposits are Pro-only, off until turned on. Free is pay at the appointment. Starter adds Cash App, Venmo, Zelle, and PayPal.",
       },
-      INVOICE_FAQ,
+      {
+        question: "Can I send invoices to clients?",
+        answer:
+          "Yes, on Pro, from any appointment, with card, Square, Cash App, Zelle, Venmo, or PayPal options. Free and Starter do not include invoices.",
+      },
       {
         question: "How do reminders work?",
-        answer:
-          "Schedi can email the client a reminder on the morning of the appointment. The reminder is on by default, and the owner picks the hour in the business time zone.",
+        answer: "A morning-of email, on by default. You pick the hour. Email, not a text.",
       },
       {
         question: "Where do I send clients?",
-        answer:
-          "Each business gets a link such as schedi.app/your-business. Share that link, or print it as a QR code. The client picks a service and an open time.",
+        answer: "Share your link, like schedi.app/your-business, or print it as a QR code.",
       },
     ],
     bodyHtml: [
-      p("Schedi gives a salon, a field trade, or an accountant one link. A client picks a service and a time. The appointment shows up in your portal."),
-      `<section aria-label="Who Schedi is for">
-        <h2>Who it is for</h2>
-        <h3>Salon and beauty</h3>
-        <p>One service on Free. Add more on Starter or Pro. Clients use your link instead of calling.</p>
-        <h3>Field trades</h3>
-        <p>Share the link from your phone. The client picks an open time inside the hours you set.</p>
-        <h3>Accountants</h3>
-        <p>A booking page for appointments you used to take on a form or in a text thread.</p>
-      </section>`,
-      `<section>
-        <h2>How a page works</h2>
-        <ol>
-          <li><strong>Create the page.</strong> Sign up. Free is $0. You get a link like schedi.app/your-business.</li>
-          <li><strong>Add a service and your hours.</strong> Free keeps one service and five bookings a week.</li>
-          <li><strong>Send the link.</strong> The client chooses a time. You manage it in the business portal.</li>
-        </ol>
-      </section>`,
-      p(shareLink),
-      p(reminders),
-      p(noShow),
+      p("For one owner. One service on Free. Share the link; clients pick a time. Print the URL as a QR code; Schedi does not draw the QR image. Reminders are morning-of email, not a text."),
       `<p>Read the pages for <a href="/for/barbers">barbers</a>, <a href="/for/hair-salons">hair salons</a>, <a href="/for/cleaning-services">cleaning services</a>, <a href="/features">features</a>, <a href="/compare">Schedi vs other booking tools</a>, and the rest of the <a href="/pricing">pricing</a> comparison. <a href="/signup">Create your page</a>, <a href="${DEMO_PATH}">see a sample booking page</a>, or open <a href="/help">help</a>.</p>`,
     ].join("\n"),
   },

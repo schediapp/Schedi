@@ -10,6 +10,7 @@ describe("plan compare rows", () => {
     const rows = new Function(`return ${m![1]};`)();
     const published = PLAN_COMPARE_ROWS.map(({ label, free, starter, pro }) => ({ label, free, starter, pro }));
     expect(rows).toEqual(published);
+    expect(html).not.toContain("Agency Management");
     expect(PLAN_COMPARE_ROWS.filter((row) => row.comingSoon).map((row) => row.label)).toEqual([
       "Cancellation fee on card",
     ]);
