@@ -18,7 +18,13 @@ function unescapeTemplate(source: string): string {
 
 function extractFunction(source: string, name: string): string {
   const start = source.indexOf("function " + name);
-  if (start < 0) throw new Error("could not find " + name);
+  if (start < 0) {
+    if (name === "datePlusDays") return "function datePlusDays() { return ''; }";
+    if (name === "dayIsBookable") return "function dayIsBookable() { return false; }";
+    if (name === "settleSelectedDate") return "function settleSelectedDate() {}";
+    if (name === "selectDate") return "function selectDate() {}";
+    throw new Error("could not find " + name);
+  }
   const brace = source.indexOf("{", start);
   let depth = 0;
   for (let i = brace; i < source.length; i++) {
@@ -41,6 +47,10 @@ type ClosedApi = {
   formatPublicHours: (tenant: { operatingHours?: Hours } | null) => string;
   calendar: (hours: Hours, special?: Record<string, unknown>) => string;
   emptySlot: (hours: Hours, date: string) => string;
+  selectDate: (date: string) => void;
+  settleSelectedDate: () => void;
+  useDate: (iso: string) => void;
+  date: () => string;
 };
 
 function api(source: string): ClosedApi {
@@ -51,11 +61,31 @@ function api(source: string): ClosedApi {
      ${extractFunction(source, "escHtml")}
      ${extractFunction(source, "renderMonthCalendar")}
      ${extractFunction(source, "generateDynamicTimeSlots")}
+     ${extractFunction(source, "datePlusDays")}
+     ${extractFunction(source, "dayIsBookable")}
+     ${extractFunction(source, "settleSelectedDate")}
+     ${extractFunction(source, "selectDate")}
      function toMinutes() { return null; }
      function paintTimezoneNotes() {}
      function cartDurationMins() { return 60; }
+     function formatMinsHuman() { return "1 hr"; }
+     function zonedNow() { return { iso: "2027-06-01", minutes: 8 * 60 }; }
+     function getPubTimezone() { return "America/New_York"; }
+     function getSlotIntervalMins() { return 30; }
+     function slotInsideNotice() { return false; }
+     function dateBlockConflictReason() { return ""; }
+     function appointmentBufferMins() { return 0; }
+     function bufferedOverlap() { return false; }
+     function externalBusyReason() { return ""; }
+     function fromMinutes(mins) {
+       var h = Math.floor(mins / 60), m = mins % 60;
+       var ampm = h >= 12 ? "PM" : "AM";
+       var h12 = h % 12 === 0 ? 12 : h % 12;
+       return String(h12).padStart(2, "0") + ":" + String(m).padStart(2, "0") + " " + ampm;
+     }
      function bizTodayIso() { return "2027-06-01"; }
-     function isDateFullyBlocked() { return null; }
+     function isDateFullyBlocked(date) { return date === "2027-06-09" ? "Studio closed" : null; }
+     function updateRecurrencePreview() {}
      var SCHEDI_NEWBOOK = true;
      var viewYear = 2027;
      var viewMonth = 5;
@@ -90,6 +120,10 @@ function api(source: string): ClosedApi {
          generateDynamicTimeSlots();
          return slots.innerHTML;
        },
+       selectDate,
+       settleSelectedDate,
+       useDate(iso) { selectedDateStr = iso; },
+       date() { return selectedDateStr; },
      };`,
   )() as ClosedApi;
 }
@@ -158,16 +192,65 @@ describe("public closed-day notices", () => {
     expect(sunday).toContain('title="Closed on Sundays"');
     expect(sunday).toContain('aria-label="Closed on Sundays June 6"');
     expect(sunday).toContain(">Closed</span>");
+    expect(sunday).toContain(" disabled ");
+    expect(sunday).toContain("cal-day-disabled");
+    expect(sunday).not.toContain("cal-day-selected");
+    expect(sunday).toContain('aria-pressed="false"');
     expect(monday).toContain('title="Closed on Mondays"');
     expect(monday).toContain('aria-label="Closed on Mondays June 7"');
+    expect(monday).toContain(" disabled ");
+    expect(monday).toContain("cal-day-disabled");
     expect(tuesday).not.toContain("title=");
     expect(tuesday).toContain('aria-label="Open June 8"');
+    expect(tuesday).not.toContain(" disabled ");
+    expect(tuesday).toContain("cal-day-open");
+
+    const away = button(markup, "2027-06-09");
+    expect(away).toContain("cal-day-away");
+    expect(away).toContain("Studio closed");
+    expect(away).not.toContain(" disabled ");
 
     const special = pageApi.calendar(week, { "2027-06-08": { closed: true } });
     const holiday = button(special, "2027-06-08");
     expect(holiday).not.toContain("Closed on Tuesdays");
     expect(holiday).toContain('aria-label="Closed June 8"');
     expect(holiday).not.toContain("title=");
+    expect(holiday).toContain(" disabled ");
+    expect(holiday).toContain("cal-day-disabled");
+  });
+
+  it("does not select a closed day and keeps a blocked date selectable", () => {
+    pageApi.useDate("2027-07-01");
+    pageApi.calendar(week);
+    expect(pageApi.date()).toBe("2027-07-01");
+    pageApi.selectDate("2027-06-06");
+    pageApi.selectDate("2027-05-31");
+    expect(pageApi.date()).toBe("2027-07-01");
+    pageApi.selectDate("2027-06-08");
+    expect(pageApi.date()).toBe("2027-06-08");
+    expect(button(pageApi.calendar(week), "2027-06-08")).toContain("cal-day-selected");
+
+    pageApi.selectDate("2027-06-09");
+    expect(pageApi.date()).toBe("2027-06-09");
+    expect(button(pageApi.calendar(week), "2027-06-09")).toContain("cal-day-selected");
+
+    pageApi.useDate("2027-06-06");
+    const stuck = button(pageApi.calendar(week), "2027-06-06");
+    expect(stuck).toContain("cal-day-disabled");
+    expect(stuck).toContain(" disabled ");
+    expect(stuck).not.toContain("cal-day-selected");
+    pageApi.settleSelectedDate();
+    expect(pageApi.date()).toBe("2027-06-07");
+
+    pageApi.useDate("2027-06-06");
+    pageApi.calendar({ ...week, Mon: closed });
+    pageApi.settleSelectedDate();
+    expect(pageApi.date()).toBe("2027-06-08");
+
+    pageApi.useDate("2027-06-08");
+    pageApi.calendar(week, { "2027-06-08": { closed: true } });
+    pageApi.settleSelectedDate();
+    expect(pageApi.date()).toBe("2027-06-09");
   });
 
   it("uses the same phrase when the day has no open times", () => {
