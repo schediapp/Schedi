@@ -202,6 +202,247 @@ export function featuresPage(): MarketingPage {
   };
 }
 
+const COMPARE_COLUMNS: { id: string; label: string; title?: string; schedi?: boolean }[] = [
+  { id: "schedi", label: "Schedi", schedi: true },
+  { id: "squire", label: "Squire" },
+  { id: "booksy", label: "Booksy" },
+  { id: "vagaro", label: "Vagaro" },
+  { id: "acuity", label: "Acuity", title: "Acuity Scheduling" },
+  { id: "jobber", label: "Jobber" },
+  { id: "square", label: "Square Appointments" },
+];
+
+function noteRef(n: number): string {
+  return `<sup><a class="note-ref" href="#note-${n}">${n}</a></sup>`;
+}
+
+function markCell(value: string): string {
+  const linked = value.replace(/\[(\d+)\]/g, (_, n: string) => noteRef(Number(n)));
+  if (linked.startsWith("✓")) return `<span class="mark yes">✓</span>${linked.slice(1)}`;
+  if (linked.startsWith("✕")) return `<span class="mark no">✕</span>${linked.slice(1)}`;
+  return linked;
+}
+
+function compareCell(value: string, schedi: boolean): string {
+  const cls = schedi ? ' class="col-schedi"' : "";
+  return `<td${cls}>${markCell(value)}</td>`;
+}
+
+function compareTableHtml(): string {
+  const rows: { feature: string; cells: string[] }[] = [
+    {
+      feature: "Starting monthly price",
+      cells: [
+        "$0 / $29 / $49",
+        "$30 Independent",
+        "$29.99 + tax",
+        "$30 Standard, or $23.99 for 6 months; also $0/mo with processing [1]",
+        "$20, or $16 annual. No free plan",
+        "$49 Core; $39 on a 1-year term; $29 annual",
+        "$0 Free / $49 Plus / $149 Premium, per location",
+      ],
+    },
+    {
+      feature: "Commission / per-booking fees",
+      cells: [
+        "None",
+        "—",
+        "None, unless Boost: 30% of first visit, max $100",
+        "$0 from booking and Marketplace on Standard; up to 3% platform fee on the $0/mo plan [1]",
+        "None listed",
+        "None listed",
+        "None listed; processing fees apply",
+      ],
+    },
+    {
+      feature: "Card processing",
+      cells: [
+        "Stripe rates, Pro cards only [2]",
+        "—",
+        "See rates [3]",
+        "— no single public rate",
+        "Via Stripe, Square, PayPal, or Venmo",
+        "2.9% + 30¢ online; 2.7% + 30¢ Tap to Pay",
+        "See rates [4]",
+      ],
+    },
+    {
+      feature: "Setup fee",
+      cells: ["None", "—", "None listed", "None listed", "None", "None listed", "None listed"],
+    },
+    {
+      feature: "Contract / cancel",
+      cells: [
+        "Month-to-month. Cancel anytime. First payment refundable in 15 days",
+        "Independent: 14-day trial. Higher plans: &quot;Get a demo&quot;",
+        "14-day trial, no card. Cancel anytime",
+        "30-day trial. Cancel anytime",
+        "7-day trial, no card. Cancel anytime",
+        "14-day trial, no card. Monthly, 1-year, or annual",
+        "Plus and Premium: 30-day trial. Cancel anytime",
+      ],
+    },
+    {
+      feature: "Online booking page",
+      cells: [
+        "✓ One link, like schedi.app/your-business",
+        "✓",
+        "✓",
+        "✓ Also Instagram, Facebook, Apple Maps",
+        "✓ Every plan",
+        "✓ Core and up",
+        "✓ Every plan",
+      ],
+    },
+    {
+      feature: "Reminders",
+      cells: [
+        "✓ Morning-of email, not a text",
+        "✓ Unlimited email and text",
+        "✓ Confirmations and reminders free",
+        "✓ Unlimited notifications. Text marketing from $20/mo",
+        "Email on every plan. Text starts on Standard",
+        "✕ Not on Core. Starts on Connect ($139, or $99 annual)",
+        "✓ Every plan, text and email. Confirmations on Plus and Premium",
+      ],
+    },
+    {
+      feature: "Appointment deposits",
+      cells: [
+        "✓ Pro only; off until turned on",
+        "— no-show protection listed; deposits unverified",
+        "— no-show protection listed; deposits unverified",
+        "— on $10/mo Shopping Cart add-on; unverified on Standard",
+        "✓ Every plan",
+        "— payments on Core; deposits unverified",
+        "✓ Every plan",
+      ],
+    },
+    {
+      feature: "Send invoices",
+      cells: [
+        "✓ Pro only, with payment links",
+        "— unverified",
+        "— unverified",
+        "✓",
+        "— payments yes; send-invoice unverified",
+        "✓ Core",
+        "— Square invoices exist; not isolated on the Appointments table",
+      ],
+    },
+    {
+      feature: "Pay at appointment / cash",
+      cells: ["✓ All plans", "—", "—", "—", "—", "—", "✓ Cash or check free, every plan"],
+    },
+    {
+      feature: "Manual pay (Cash App, Venmo, Zelle, PayPal), no Schedi processing",
+      cells: [
+        "✓ Starter and Pro",
+        "—",
+        "— (integrated cards listed)",
+        "—",
+        "Venmo and PayPal as processors",
+        "—",
+        "— (Apple Pay / Google Pay listed)",
+      ],
+    },
+    {
+      feature: "Accept or deny each request",
+      cells: [
+        "✓ Starter and Pro. Free auto-confirms",
+        "—",
+        "—",
+        "—",
+        "—",
+        "— requests tracked; accept/deny unverified",
+        "—",
+      ],
+    },
+    {
+      feature: "Repeating appointments",
+      cells: [
+        "✓ Pro: weekly, biweekly, or monthly",
+        "—",
+        "— memberships listed; slots unverified",
+        "— memberships listed; slots unverified",
+        "Packages start on Standard",
+        "— repeat work marketed; Core slots unverified",
+        "Packages on Plus and Premium, not Free",
+      ],
+    },
+    {
+      feature: "Waitlist",
+      cells: [
+        "✕ Not live",
+        "✓ Pro ($50) and up",
+        "✓",
+        "✓",
+        "✓ Standard and up",
+        "—",
+        "✓ Plus and Premium, not Free",
+      ],
+    },
+    {
+      feature: "Extra staff",
+      cells: [
+        "One owner",
+        "Independent: one barber. No per-barber fee listed",
+        "$20/mo per extra user",
+        "$10 per extra calendar, up to 7, then free",
+        "1 / 6 / 36 calendars",
+        "$29/mo per extra user",
+        "Unlimited calendars, including Free",
+      ],
+    },
+    {
+      feature: "Client marketplace",
+      cells: ["✕", "✕", "✓ Optional Boost", "✓ Free listing", "✕", "✕", "✕"],
+    },
+    {
+      feature: "Published setup time",
+      cells: ["Minutes, in three steps", "—", "—", "Free switch help. No time figure", "—", "—", "—"],
+    },
+    {
+      feature: "Built for",
+      cells: [
+        "One owner",
+        "Barbers, solo or shop",
+        "Barbers and beauty, plus a marketplace",
+        "All-in-one salon system",
+        "General appointment scheduling",
+        "Field-service teams",
+        "Solo on Free; teams on Plus; large salons on Premium",
+      ],
+    },
+  ];
+  const head = COMPARE_COLUMNS.map((col) => {
+    const cls = col.schedi ? ' class="col-schedi"' : "";
+    const id = col.schedi ? "" : ` id="${col.id}"`;
+    const title = col.title ? ` title="${col.title}"` : "";
+    return `<th scope="col"${id}${cls}${title}>${col.label}</th>`;
+  }).join("");
+  const body = rows
+    .map((row) => {
+      const cells = row.cells.map((value, index) => compareCell(value, Boolean(COMPARE_COLUMNS[index]?.schedi))).join("");
+      return `<tr><th scope="row">${row.feature}</th>${cells}</tr>`;
+    })
+    .join("\n");
+  return `<p class="swipe-hint">Swipe sideways. Feature names and the Schedi column stay put.</p>
+<div class="table-wrap compare-wrap"><table>
+        <caption>Feature comparison. The Schedi column is highlighted. ✓ means yes, ✕ means no, and — means the pricing page does not say.</caption>
+        <thead>
+          <tr><th scope="col">Feature</th>${head}</tr>
+        </thead>
+        <tbody>
+          ${body}
+        </tbody>
+      </table></div>`;
+}
+
+function sourceLink(href: string): string {
+  return `<a href="${href}" rel="nofollow noopener noreferrer">${href}</a>`;
+}
+
 export function comparePage(): MarketingPage {
   return {
     path: "/compare",
@@ -212,65 +453,40 @@ export function comparePage(): MarketingPage {
     softwareJsonLd: true,
     faqs: [],
     bodyHtml: [
-      p("Schedi is a booking page and back office for one owner. Free is $0. Starter is $29 a month. Pro is $49 a month and adds repeating appointments, card checkout (Stripe), appointment deposits, and sending invoices with payment links. Card checkout stays off until Stripe card payments and payouts are active. The deposit stays off until you turn it on. Charging a cancellation fee on a card is coming soon. Paid plans have no setup fee and no contract: they are month-to-month, you can cancel anytime, and the first payment is refundable within 15 days. Clients can pay with Cash App, Venmo, Zelle, PayPal, or at the appointment, with no card processing fees through Schedi. On Starter and Pro you accept or deny each request."),
-      p("Prices as listed on each vendor's site on Oct 19, 2026. The source URL is listed in each section."),
-      h2("", "Why these six tools"),
-      p("Schedi is built for a solo owner. Each section below says what these six tools add."),
-      p("Squire is built for barbershops, with a plan for one barber and plans for a shop."),
-      p("Booksy is a booking app and client marketplace built for barbers and beauty pros."),
-      p("Vagaro is an all-in-one salon and appointment system, with a one-person price."),
-      p("Acuity Scheduling is a general appointment scheduler, with a one-calendar plan."),
-      p("Jobber is field-service software built for online booking, quotes, and invoicing."),
-      p("Square Appointments is appointment software, with Square Free for solo professionals and paid plans for teams and large salons."),
-
-      h2("squire", "Schedi vs Squire"),
-      p("Schedi starts at $0, and Starter is $29 a month, a dollar under Squire's $30 a month Independent plan for one barber. Clients can pay with Cash App, Venmo, Zelle, PayPal, or at the appointment, with no card processing fees through Schedi. On Starter and Pro you accept or deny each request. There is no setup fee or contract: billing is month-to-month, you can cancel anytime, and the first payment is refundable within 15 days. Pro adds repeating appointments and sending invoices with payment links. Setup is built for one owner."),
-      p("Squire is built for barbershops. Its Independent plan is for one barber. Its shop plans add more than one barber account."),
-      p('Source: <a href="https://getsquire.com/pricing" rel="nofollow noopener noreferrer">https://getsquire.com/pricing</a> (checked Oct 19, 2026).'),
-      p('Squire pricing as listed: Independent (individual barbers) $30 a month with a 14-day free trial. Pro (single-location shops) $50 a month. Executive $150 a month per shop. Titan $250 a month per shop. Prices are published, but the Pro, Executive, and Titan plans start with a "Get a demo" request instead of a self-serve trial.'),
-      p("What Squire includes: automated email and SMS reminders on the Independent plan, online booking with no-show protection, a Flex branded app, Tap to Pay on iPhone and Android, and group appointments. Pro adds multiple barber accounts, Google and Instagram booking, and a waitlist. Executive adds unlimited email and SMS marketing. Titan adds multi-location support, a loyalty program, and gift cards."),
-
-      h2("booksy", "Schedi vs Booksy"),
-      p("Schedi has a $0 Free plan, and Starter is $29 a month, just under Booksy's $29.99 a month price. Clients can pay with Cash App, Venmo, Zelle, PayPal, or at the appointment, with no card processing fees through Schedi. On Starter and Pro you accept or deny each request. There is no setup fee or contract: billing is month-to-month, you can cancel anytime, and the first payment is refundable within 15 days. Pro adds repeating appointments and sending invoices with payment links. Setup is built for one owner."),
-      p("Booksy is a booking app and client marketplace built for barbers and beauty pros."),
-      p('Source: <a href="https://biz.booksy.com/en-us/pricing" rel="nofollow noopener noreferrer">https://biz.booksy.com/en-us/pricing</a> (checked Oct 19, 2026).'),
-      p("Booksy pricing as listed: $29.99 a month plus tax, with all features included. Each additional team member is $20 a month. 14-day free trial with no credit card. No commitment; cancel anytime. Card processing: 2.69% + $0.30 for mobile payments and keyed-in entry, 2.49% + $0.10 on the Booksy Card Reader, 2.49% + $0.20 for Tap to Pay. Boost (optional marketplace visibility) charges a one-time 30% fee on a Boost client's first visit, up to $100."),
-      p("What Booksy includes: appointment confirmations and reminders, email marketing, text message marketing (2,000 free SMS marketing messages a month), custom forms and liability waivers, Reserve with Google, waitlists, no-show protection, online gift cards, memberships and packages, team members, card readers, and a client marketplace."),
-
-      h2("vagaro", "Schedi vs Vagaro"),
-      p("Schedi has a $0 Free plan, and Starter is $29 a month, under Vagaro's regular $30.00 a month price for one person. Vagaro also lists $23.99 a month for the first 6 months. Clients can pay with Cash App, Venmo, Zelle, PayPal, or at the appointment, with no card processing fees through Schedi. On Starter and Pro you accept or deny each request. There is no setup fee or contract: billing is month-to-month, you can cancel anytime, and the first payment is refundable within 15 days. Pro adds repeating appointments and sending invoices with payment links. Setup is built for one owner."),
-      p("Vagaro is an all-in-one salon and appointment system."),
-      p('Source: <a href="https://www.vagaro.com/pro/pricing" rel="nofollow noopener noreferrer">https://www.vagaro.com/pro/pricing</a> (checked Oct 19, 2026).'),
-      p('Vagaro pricing as listed: "Just Me" (one person) $30.00 a month, or $23.99 a month for the first 6 months as an exclusive rate (exclusions apply). Each bookable calendar license costs $10, up to seven licenses; after seven, more employees can be added at no extra cost. 30-day free trial. Cancel anytime with no cancellation fees. A free card reader is offered when you sign up for Vagaro Merchant Services.'),
-      p("What Vagaro includes: features listed on every plan are AI-powered business tools and marketing, payments, calendar and resource management, customer waitlist options, memberships, packages, and gift certificates, 1,000 free emails monthly, advanced reporting, customer loyalty programs, SOAP notes, inventory tracking, invoices, a free listing on the Vagaro Marketplace, unlimited notifications and appointment reminders, and online booking on Vagaro, Instagram, Facebook, and Apple Maps."),
-
-      h2("acuity", "Schedi vs Acuity Scheduling"),
-      p("Schedi has a $0 Free plan. Acuity Scheduling has no free plan. Its one-calendar plan is $20 a month billed monthly, or $16 a month billed annually, and Schedi Starter is $29 a month. Clients can pay with Cash App, Venmo, Zelle, PayPal, or at the appointment, with no card processing fees through Schedi. On Starter and Pro you accept or deny each request. There is no setup fee or contract: billing is month-to-month, you can cancel anytime, and the first payment is refundable within 15 days. Pro adds repeating appointments and sending invoices with payment links. Setup is built for one owner."),
-      p("Acuity Scheduling is a general appointment scheduler."),
-      p('Source: <a href="https://acuityscheduling.com/pricing" rel="nofollow noopener noreferrer">https://acuityscheduling.com/pricing</a> (checked Oct 19, 2026).'),
-      p("Acuity pricing as listed (annual price / monthly price): Starter $16 / $20 a month, 1 calendar. Standard $27 / $34 a month, up to 6 calendars. Premium $55 / $69 a month, up to 36 calendars. 7-day free trial with no credit card. No free plan. No setup or cancellation fees; cancel anytime. Prices exclude taxes."),
-      p("What Acuity Scheduling includes: every plan includes client self-scheduling, unlimited services and appointments, payments and deposits through providers including Stripe, PayPal, and Venmo, email confirmations and reminders, custom intake forms, automatic time zone conversion, Google Meet, Zoom, and GoToMeeting integrations, and a mobile admin app. Standard adds text message reminders, an appointment waitlist, packages and memberships, and gift certificates. Premium adds removal of the Acuity logo, a HIPAA BAA, and custom API and CSS."),
-
-      h2("jobber", "Schedi vs Jobber"),
-      p("Schedi has a $0 Free plan, and Starter is $29 a month, under Jobber's $49 a month Core plan with no commitment. Jobber's Core plan is $29 a month when billed annually. Schedi Starter stays month-to-month at $29. Pro is $49 a month and adds repeating appointments and sending invoices with payment links for one owner. Clients can pay with Cash App, Venmo, Zelle, PayPal, or at the appointment, with no card processing fees through Schedi. On Starter and Pro you accept or deny each request. There is no setup fee or contract, you can cancel anytime, and the first payment is refundable within 15 days."),
-      p("Jobber is field-service software built for quotes, invoices, and crews. Schedi does not calculate drive time or manage multiple cleaners or crews."),
-      p('Source: <a href="https://www.getjobber.com/pricing/" rel="nofollow noopener noreferrer">https://www.getjobber.com/pricing/</a> (checked Oct 19, 2026).'),
-      p("Jobber pricing as listed for one user: Core $49 a month with no commitment, $39 a month with a 1-year commitment, or $29 a month billed annually. Connect $139 / $119 / $99 a month. Grow $199 / $169 / $149 a month. Extra users are $29 a month each. 14-day free trial with full access to Grow features and no credit card. Card processing: 2.9% + 30 cents online, 2.7% + 30 cents for Tap to Pay, 1% for bank (ACH) payments."),
-      p('What Jobber includes: Core includes online job booking and scheduling, quotes, invoices and online payments, a website, reporting, and an app marketplace with 100+ tools. Connect adds automated client reminders, automatic payments, checklists, QuickBooks Online sync, and time and expense tracking. Grow adds two-way SMS, job costing, and custom automations. Jobber also lists route optimization, GPS tracking, a "Find a Time" tool that recommends slots based on travel times, crew scheduling, and iOS and Android mobile apps. Plan availability for these is not shown clearly on the pricing page.'),
-
-      h2("square", "Schedi vs Square Appointments"),
-      p("Schedi has a $0 Free plan, and Starter is $29 a month, under Square Plus at $49 a month per location. Square Free is $0 a month per location. Square Free has no monthly subscription cost, and Square charges processing fees when a payment is taken. Clients can pay with Cash App, Venmo, Zelle, PayPal, or at the appointment, with no card processing fees through Schedi. On Starter and Pro you accept or deny each request. There is no setup fee or contract: billing is month-to-month, you can cancel anytime, and the first payment is refundable within 15 days. Pro adds repeating appointments and sending invoices with payment links. Setup is built for one owner."),
-      p("Square Appointments is appointment software. Square Free is for solo professionals taking payments and managing schedules. Square Plus is for growing teams needing more advanced tools and features. Square Premium is for large salons with complex staff management and booking needs."),
-      p('Source: <a href="https://squareup.com/us/en/appointments/pricing" rel="nofollow noopener noreferrer">https://squareup.com/us/en/appointments/pricing</a> (checked Oct 19, 2026).'),
-      p("Square Appointments pricing as listed: Square Free is $0 a month per location, with no monthly subscription cost. Processing fees apply when a payment is taken. Square Plus is $49 a month per location. Square Premium is $149 a month per location. The Plus and Premium monthly fee applies to each location. Square Plus and Square Premium each offer a free 30-day trial, and you can cancel or switch plans anytime. In-person payments (tap, dip, or swipe) are 2.6% + 15¢ on Free, 2.5% + 15¢ on Plus, and 2.4% + 15¢ on Premium. Online card payments are 3.3% + 30¢ on Free, and 2.9% + 30¢ on Plus and Premium. Cash or check is free on every plan. If you process over $250,000 per year, Square says you can talk to its team about custom pricing and processing fees."),
-      p("What Square Appointments includes: every plan includes unlimited staff calendars, with no employee limit, custom scheduling, an online booking website and booking integrations, prepayments and automatic contracts, appointment deposits, digital wallets in the booking flow, including Apple Pay and Google Pay, text and email appointment reminders, Square Assistant for replies to SMS appointment reminders, and a Book Now button on Instagram, Facebook, and Google. Plus and Premium add processing time, multi-staff appointment booking, a cancellation policy and no-show fees, a daily booking limit, class booking and packages, multi-location management, a waitlist, Google Calendar sync, the Bookings API, and text and email appointment confirmations. Premium adds resource management, a future bookings report, service cost tracking, and a team performance report. Custom notifications are custom emails on Free, and custom emails and texts on Plus and Premium. Text message marketing is not available on Square Free. Plus includes 500 texts per month per account, then 3¢ per text. Premium includes 2,500 texts per month per account, then 1.5¢ per text."),
-
+      p("Schedi is a booking page and back office for one owner. Free is $0. Starter is $29 a month. Pro is $49 a month and adds repeating appointments, card checkout (Stripe), appointment deposits, and invoices with payment links."),
+      p("Paid plans have no setup fee and no contract. Month-to-month. Cancel anytime. First payment refundable within 15 days. On Pro, card checkout stays off until Stripe payments and payouts are active, and the deposit stays off until you turn it on. Charging a cancellation fee on a card is coming soon."),
+      p("Prices checked December 2, 2026 (America/New_York) on each vendor's public pricing page. Columns use the solo-owner plan in the price row, unless a cell says otherwise. ✓ = yes, ✕ = no, — = not clearly stated on that pricing page."),
+      h2("", "Why Schedi"),
+      `<ul>
+        <li><strong>A real free plan, then a flat monthly price.</strong> Free is $0, then $29 or $49 a month. No commission and no per-booking fees.</li>
+        <li><strong>Built for one owner, not a marketplace or a crew.</strong> One booking link and a simple back office. No marketplace, shop, or dispatch plan required.</li>
+        <li><strong>Clients can pay the way they already pay.</strong> Cash App, Venmo, Zelle, PayPal, or pay at the appointment on Starter and Pro, with no card processing fees through Schedi. Cards, deposits, and invoices are Pro-only.</li>
+      </ul>`,
+      h2("", "Feature comparison"),
+      compareTableHtml(),
+      p("Schedi does not calculate drive time or manage multiple cleaners or crews."),
+      h2("notes", "Notes"),
+      `<ol>
+        <li id="note-1">Vagaro now labels the one-person plan <strong>Standard</strong>, not &quot;Just Me.&quot; &quot;Free with Credit Card Processing&quot; can be $0/mo when processing covers the subscription, with a platform fee of up to 3% on transactions.</li>
+        <li id="note-2">Cash App, Venmo, Zelle, PayPal, and pay at the appointment do not create a Stripe charge.</li>
+        <li id="note-3">Booksy: 2.69% + $0.30 mobile or keyed; 2.49% + $0.10 card reader; 2.49% + $0.20 Tap to Pay.</li>
+        <li id="note-4">Square in person / online: Free 2.6% + 15¢ / 3.3% + 30¢. Plus 2.5% + 15¢ / 2.9% + 30¢. Premium 2.4% + 15¢ / 2.9% + 30¢. Cash or check is free.</li>
+      </ol>`,
+      h2("", "Sources (checked December 2, 2026, America/New_York)"),
+      `<ul>
+        <li>Squire — ${sourceLink("https://getsquire.com/pricing")} — Independent $30/mo USD; Pro $50; Executive $150/mo per shop; Titan $250/mo per shop</li>
+        <li>Booksy — ${sourceLink("https://biz.booksy.com/en-us/pricing")} — $29.99/mo + tax; extra users $20/mo</li>
+        <li>Vagaro — ${sourceLink("https://www.vagaro.com/pro/pricing")} — Standard $30, or $23.99 for 6 months; $0/mo processing plan in note 1; extra calendars $10 up to seven</li>
+        <li>Acuity Scheduling — ${sourceLink("https://acuityscheduling.com/pricing")} — Starter $16 / $20; Standard $27 / $34; Premium $55 / $69 (annual / monthly); 7-day trial; no free plan</li>
+        <li>Jobber — ${sourceLink("https://www.getjobber.com/pricing/")} — One user: Core $49 / $39 / $29; Connect $139 / $119 / $99; Grow $199 / $169 / $149 (no-commitment monthly / 1-year term / annual); extra users $29/mo; reminders start on Connect</li>
+        <li>Square Appointments — ${sourceLink("https://squareup.com/us/en/appointments/pricing")} — Free $0, Plus $49, Premium $149, per location; rates in note 4</li>
+      </ul>`,
       h2("", "Quick guide"),
       `<ul>
-        <li>Barbers: Schedi has a $0 Free plan and Starter at $29 a month for one owner. Squire is built for barbershops. Booksy is a booking app and marketplace for barbers and beauty pros.</li>
-        <li>Salons and pet groomers: Schedi covers booking and the schedule for one owner, and Starter is $29 a month. Vagaro's regular one-person price is $30.00 a month, or $23.99 a month for the first 6 months. Vagaro is an all-in-one salon system. Square Appointments lists Square Free at $0 a month per location, Plus at $49 a month per location, and Premium at $149 a month per location.</li>
-        <li>Photographers, lesson teachers, and notaries: Schedi has a $0 Free plan. Acuity Scheduling is a general appointment scheduler. Its one-calendar plan is $20 a month ($16 billed annually), and Schedi Starter is $29 a month.</li>
-        <li>Cleaners, lawn care, and auto detailers: Schedi books one owner, with Starter at $29 a month, and repeating appointments and sending invoices on Pro at $49 a month. Jobber is field-service software. Its Core plan is $49 a month with no commitment, or $29 a month billed annually.</li>
+        <li><strong>Barbers:</strong> Schedi Free $0, Starter $29/mo. Squire Independent $30/mo. Booksy $29.99/mo, with a marketplace.</li>
+        <li><strong>Salons and groomers:</strong> Schedi is booking for one owner. Vagaro Standard is $30/mo, or $23.99 for 6 months, and is all-in-one salon software. Square Free is $0/mo per location, with processing fees when paid by card.</li>
+        <li><strong>Photographers, teachers, and notaries:</strong> Schedi has a $0 Free plan. Acuity has no free plan. Its one-calendar plan is $20/mo, or $16 annual, less than Schedi Starter if you are paying.</li>
+        <li><strong>Cleaners and other field trades:</strong> Schedi books one owner, with invoices on Pro at $49/mo. Jobber Core is $49/mo, or $29 annual, and is built for quotes, invoices, and crews. Jobber reminders start on Connect, not Core.</li>
       </ul>`,
       p('Pages for specific businesses: <a href="/for/barbers">barbers</a> and <a href="/for/cleaning-services">cleaning businesses</a>. See <a href="/pricing">pricing</a>.'),
     ].join("\n"),

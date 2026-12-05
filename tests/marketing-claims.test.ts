@@ -22,7 +22,10 @@ describe("pricing has no per-booking fee", () => {
     expect(pricing).toContain('class="amt">$49<');
     expect(pricing).toContain("Sending invoices with payment links is Pro only.");
     expect(pricing).toContain("the deposit stays off until you turn it on");
-    expect(home).not.toContain("No commission or per-booking fees.");
+    expect(home).toContain(
+      "No commission or per-booking fees. Flat monthly price. Stripe's standard processing applies to card payments.",
+    );
+    expect(home).not.toContain("Just a flat monthly price.");
     expect(planCardsHtml()).not.toContain("fee-note");
     expect(planCardsHtml({ feeNote: true })).toContain("fee-note");
   });
