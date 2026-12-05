@@ -32098,6 +32098,7 @@ function paintBizHeader() {
             paintBizHeader();
             paintTimezoneNotes();
             renderSvc();
+            settleSelectedDate();
             renderMonthCalendar();
             generateDynamicTimeSlots();
             renderPay();
@@ -32353,15 +32354,16 @@ function paintBizHeader() {
                 const resolvedDay = resolveHoursForDate(tenantData, isoStr);
                 const isOpen = !resolvedDay.closed;
                 const isSpecialOpen = !!(resolvedDay.special && isOpen);
-                const isSelected = isoStr === selectedDateStr;
                 const isToday = isoStr === todayStr;
                 const isPast = isoStr < todayStr;
+                const cannotPick = isPast || !isOpen;
+                const isSelected = isoStr === selectedDateStr && !cannotPick;
                 const awayLabel = (!isPast && isOpen) ? isDateFullyBlocked(isoStr) : null;
                 const isAway = Boolean(awayLabel);
 
                 let state = 'open';
-                if (isSelected) state = 'selected';
-                else if (isPast || !isOpen) state = 'disabled';
+                if (cannotPick) state = 'disabled';
+                else if (isSelected) state = 'selected';
                 else if (isAway) state = 'away';
                 else if (isSpecialOpen) state = 'special';
 
@@ -32381,7 +32383,7 @@ function paintBizHeader() {
                 var closedNotice = (!isOpen && String(resolvedDay.reason || '').indexOf('Closed on ') === 0) ? resolvedDay.reason : '';
                 var dayAria = closedNotice || awayAria;
                 var dayTitle = closedNotice ? (' title="' + escHtml(closedNotice) + '"') : '';
-                html += \`<button type="button" onclick="selectDate('\${isoStr}')" \${isPast ? 'disabled' : ''} class="cal-day cal-day-\${state}\${isToday ? ' cal-day-today' : ''}" aria-pressed="\${isSelected ? 'true' : 'false'}"\${isToday ? ' aria-current="date"' : ''}\${dayTitle} aria-label="\${escHtml(dayAria)} \${monthNames[viewMonth]} \${day}">
+                html += \`<button type="button" onclick="selectDate('\${isoStr}')" \${cannotPick ? 'disabled' : ''} class="cal-day cal-day-\${state}\${isToday ? ' cal-day-today' : ''}" aria-pressed="\${isSelected ? 'true' : 'false'}"\${isToday ? ' aria-current="date"' : ''}\${dayTitle} aria-label="\${escHtml(dayAria)} \${monthNames[viewMonth]} \${day}">
                     <span class="cal-day-num">\${day}</span>
                     <span class="cal-day-label">\${escHtml(label)}</span>
                 </button>\`;
@@ -32402,7 +32404,46 @@ function paintBizHeader() {
             else if (phoneCalMq.addListener) phoneCalMq.addListener(onPhoneCal);
         } catch (errPhoneCalWatch) {}
 
-        window.selectDate = function(dateStr) {
+        function datePlusDays(iso, days) {
+            var parts = String(iso || '').split('-');
+            var d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10) + days);
+            if (isNaN(d.getTime())) return '';
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+
+        function dayIsBookable(iso) {
+            if (!iso || iso < bizTodayIso()) return false;
+            return !resolveHoursForDate(tenantData, iso).closed;
+        }
+
+        // The page opens on today. If that weekday is closed, start on the next open day
+        // so a closed day is never the selected date and never lists times.
+        function settleSelectedDate() {
+            var today = bizTodayIso();
+            var cursor = selectedDateStr && selectedDateStr >= today ? selectedDateStr : today;
+            for (var i = 0; i < 62; i++) {
+                if (dayIsBookable(cursor)) {
+                    if (cursor !== selectedDateStr) {
+                        selectedDateStr = cursor;
+                        selectedTime = null;
+                        var parts = cursor.split('-');
+                        viewYear = parseInt(parts[0], 10);
+                        viewMonth = parseInt(parts[1], 10) - 1;
+                    }
+                    return;
+                }
+                cursor = datePlusDays(cursor, 1);
+                if (!cursor) return;
+            }
+        }
+
+        function selectDate(dateStr) {
+            if (!dayIsBookable(dateStr)) {
+                var rejected = document.getElementById('calendarPickerInput');
+                if (rejected) rejected.value = selectedDateStr;
+                renderMonthCalendar();
+                return;
+            }
             selectedDateStr = dateStr;
             selectedTime = null;
             const calPicker = document.getElementById('calendarPickerInput');
@@ -32411,6 +32452,7 @@ function paintBizHeader() {
             generateDynamicTimeSlots();
             updateRecurrencePreview();
         }
+        window.selectDate = selectDate;
 
         function generateDynamicTimeSlots() {
             var container = document.getElementById('timeSlotsContainer');
