@@ -577,8 +577,9 @@ h3{font-size:1.1rem;margin:1rem 0 .3rem;font-weight:700}
 .plan-ctas{justify-content:center;margin:1.15rem 0 .35rem}
 #copy:has(.compare-wrap){max-width:none}
 #copy:has(.compare-wrap)>p,#copy:has(.compare-wrap)>ul,#copy:has(.compare-wrap)>ol,#copy:has(.compare-wrap)>h2{max-width:42rem}
-.compare-wrap table{width:100%;min-width:56rem;table-layout:fixed;border-collapse:separate;border-spacing:0}
-.compare-wrap th,.compare-wrap td{overflow-wrap:break-word}
+.compare-wrap table{width:100%;min-width:69.25rem;table-layout:fixed;border-collapse:separate;border-spacing:0}
+.compare-wrap th,.compare-wrap td{overflow-wrap:normal;word-break:normal;padding:.7rem .5rem}
+.compare-wrap thead th:not(:first-child):not(.col-schedi){min-width:8.25rem}
 .compare-wrap th[id]{scroll-margin-top:5.5rem}
 .compare-wrap tbody th,.compare-wrap thead th:first-child{position:sticky;left:0;z-index:2;width:10.5rem;min-width:10.5rem;max-width:10.5rem;background:var(--card);box-shadow:1px 0 0 var(--line)}
 .compare-wrap .col-schedi{position:sticky;left:10.5rem;z-index:2;width:9.25rem;min-width:9.25rem;max-width:9.25rem;background:color-mix(in srgb,var(--brand) 16%,var(--card));box-shadow:1px 0 0 var(--line)}
