@@ -16,13 +16,13 @@ type HelpVideo = {
 };
 
 const YOUTUBE_IDS: Record<string, string> = {
-  "owner-01-create-your-page": "yNJtA9wL8qs",
+  "owner-01-create-your-page": "5jqFWw_Njww",
   "owner-02-add-services": "7Y7uGEvwg_s",
   "owner-03-set-hours": "3Ex4KCp3Zs8",
   "owner-04-payment-options": "NYM3Je9uUJM",
   "owner-05-share-booking-link": "AqnT6IzHBDA",
   "owner-06-accept-booking-request": "-0b0YbF_IQM",
-  "owner-07-appointments-report": "zlCenICbH4I",
+  "owner-07-appointments-report": "EADl0yZagic",
   "owner-08-add-manual-appointment": "pcpRcfC_fzk",
   "owner-09-mark-paid": "mnR8HKGWjMU",
   "owner-10-reschedule": "iGYcWapWtgk",
@@ -33,7 +33,7 @@ const YOUTUBE_IDS: Record<string, string> = {
   "owner-15-recurring-visits-pro": "JK5bSzWVqEI",
   "owner-16-clients": "HSQCYOsfFew",
   "owner-17-import-clients-csv": "xz-4TRvbn8g",
-  "owner-18-compare-plans": "TOCtKB3d0oE",
+  "owner-18-compare-plans": "p0-S5Kqd-hc",
   "owner-19-roster-week-month": "BW8vpUKWi3w",
   "owner-20-booking-alerts-iphone": "8C3iOPUqtLI",
   "owner-21-booking-qr-code": "BCD73CkqOF4",
