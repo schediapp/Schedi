@@ -163,6 +163,69 @@ export function serviceMatches(entry, slot) {
   return !!(a && b && a === b);
 }
 
+export function formatMinutes(mins) {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return String(h12).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ' ' + ampm;
+}
+
+export function slotIntervalMins(tenant) {
+  const n = Number(tenant && tenant.slotInterval);
+  return n === 15 || n === 30 || n === 60 ? n : 30;
+}
+
+function dayOpenRange(tenant, day) {
+  const hours = tenant && tenant.operatingHours && tenant.operatingHours[day];
+  if (!hours || hours.open !== true) return null;
+  const start = parseTimeToMinutes(hours.start);
+  const end = parseTimeToMinutes(hours.end);
+  if (start == null || end == null || end <= start) return null;
+  return { start, end };
+}
+
+/**
+ * Times and ranges a client can pick for the selected weekdays.
+ * Closed days are left out. The list is the overlap of the open days,
+ * stepped by the business's slot interval, so every choice fits those hours.
+ */
+export function waitlistHourChoices(tenant, days) {
+  const selected = normalizeDays(days);
+  const closed = [];
+  const open = [];
+  selected.forEach((day) => {
+    const range = dayOpenRange(tenant, day);
+    if (!range) closed.push(day);
+    else open.push(range);
+  });
+  const closedNote = closed.length
+    ? (closed.join(', ') + (closed.length === 1 ? ' is closed.' : ' are closed.'))
+    : '';
+  if (!selected.length) return { closed, times: [], ranges: [], note: 'Pick the days that work first.' };
+  if (!open.length) return { closed, times: [], ranges: [], note: closedNote };
+  let start = Math.max.apply(null, open.map((range) => range.start));
+  let end = Math.min.apply(null, open.map((range) => range.end));
+  if (end - start < 30) {
+    return { closed, times: [], ranges: [], note: (closedNote ? closedNote + ' ' : '') + 'Those open days don’t share a bookable time.' };
+  }
+  const interval = slotIntervalMins(tenant);
+  if (start % interval !== 0) start += interval - (start % interval);
+  const times = [];
+  for (let t = start; t < end; t += interval) times.push(formatMinutes(t));
+  const full = { start: formatMinutes(start), end: formatMinutes(end), label: formatMinutes(start) + ' – ' + formatMinutes(end) };
+  const ranges = [full];
+  for (let t = start; t + 60 < end; t += 120) {
+    const stop = Math.min(t + 120, end);
+    if (stop - t < 60) continue;
+    const piece = { start: formatMinutes(t), end: formatMinutes(stop), label: formatMinutes(t) + ' – ' + formatMinutes(stop) };
+    if (piece.start === full.start && piece.end === full.end) continue;
+    ranges.push(piece);
+  }
+  const note = closedNote ? (closedNote + ' Times below fit the open days you picked.') : '';
+  return { closed, times, ranges, note };
+}
+
 export function entryMatchesSlot(entry, slot) {
   if (!serviceMatches(entry, slot)) return false;
   const day = weekdayKey(slot.date);
@@ -171,9 +234,17 @@ export function entryMatchesSlot(entry, slot) {
   const mins = parseTimeToMinutes(slot.time);
   if (mins == null) return false;
   const windows = Array.isArray(entry.windows) ? entry.windows : [];
-  return windows.some((id) => {
+  if (windows.some((id) => {
     const win = WAITLIST_WINDOWS[id];
     return !!(win && mins >= win.start && mins < win.end);
+  })) return true;
+  const times = Array.isArray(entry.times) ? entry.times : [];
+  if (times.some((label) => parseTimeToMinutes(label) === mins)) return true;
+  const ranges = Array.isArray(entry.ranges) ? entry.ranges : [];
+  return ranges.some((range) => {
+    const start = parseTimeToMinutes(range && range.start);
+    const end = parseTimeToMinutes(range && range.end);
+    return start != null && end != null && mins >= start && mins < end;
   });
 }
 
@@ -258,8 +329,29 @@ export function validateEntryInput(tenant, raw) {
   const days = normalizeDays(raw && raw.days);
   const windows = normalizeWindows(raw && raw.windows);
   if (!days.length) return { error: 'days_required' };
-  if (!windows.length) return { error: 'windows_required' };
-  return { name, email, phone, days, windows, serviceId: service.serviceId, serviceName: service.serviceName };
+  const choices = waitlistHourChoices(tenant, days);
+  const offeredTimes = new Set(choices.times || []);
+  const offeredRanges = new Set((choices.ranges || []).map((range) => range.start + '|' + range.end));
+  const times = [];
+  (Array.isArray(raw && raw.times) ? raw.times : []).forEach((label) => {
+    const mins = parseTimeToMinutes(label);
+    if (mins == null) return;
+    const formatted = formatMinutes(mins);
+    if (times.indexOf(formatted) === -1) times.push(formatted);
+  });
+  const ranges = [];
+  (Array.isArray(raw && raw.ranges) ? raw.ranges : []).forEach((range) => {
+    const start = parseTimeToMinutes(range && range.start);
+    const end = parseTimeToMinutes(range && range.end);
+    if (start == null || end == null || end <= start) return;
+    const next = { start: formatMinutes(start), end: formatMinutes(end) };
+    if (!ranges.some((row) => row.start === next.start && row.end === next.end)) ranges.push(next);
+  });
+  if (times.some((label) => !offeredTimes.has(label)) || ranges.some((range) => !offeredRanges.has(range.start + '|' + range.end))) {
+    return { error: 'time_outside_hours' };
+  }
+  if (!windows.length && !times.length && !ranges.length) return { error: 'windows_required' };
+  return { name, email, phone, days, windows, times, ranges, serviceId: service.serviceId, serviceName: service.serviceName };
 }
 
 function blankState() {
@@ -302,6 +394,8 @@ export function addEntry(state, fields, nowIso, source) {
     serviceName: fields.serviceName,
     days: fields.days.slice(),
     windows: fields.windows.slice(),
+    times: (fields.times || []).slice(),
+    ranges: (fields.ranges || []).map((range) => ({ start: range.start, end: range.end })),
     name: fields.name,
     email: fields.email,
     phone: fields.phone || '',
@@ -351,6 +445,8 @@ function publicEntry(entry) {
     serviceName: entry.serviceName,
     days: (entry.days || []).slice(),
     windows: (entry.windows || []).slice(),
+    times: (entry.times || []).slice(),
+    ranges: (entry.ranges || []).map((range) => ({ start: range.start, end: range.end })),
     status: entry.status,
     createdAt: entry.createdAt,
     expiresAt: entry.expiresAt,
@@ -422,7 +518,11 @@ export function buildWaitlistEmail(opts) {
   const url = String((opts && opts.url) || '');
   const mark = (opts && opts.markUrl) || SCHEDI_EMAIL_MARK;
   const days = (entry.days || []).join(', ');
-  const windows = (entry.windows || []).map(windowLabel).filter(Boolean).join(', ');
+  const windows = (entry.windows || []).map(windowLabel).filter(Boolean)
+    .concat(entry.times || [])
+    .concat((entry.ranges || []).map((range) => (range.start || '') + ' – ' + (range.end || '')))
+    .filter(Boolean)
+    .join(', ');
   const opened = kind === 'opened';
   const headline = opened ? 'A time opened up' : "You're on the list";
   const sub = opened

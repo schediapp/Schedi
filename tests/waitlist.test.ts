@@ -8,6 +8,7 @@ import {
   claimToken,
   currentEntries,
   entryIsCurrent,
+  entryMatchesSlot,
   handleWaitlistAction,
   matchingEntries,
   openSlot,
@@ -15,6 +16,7 @@ import {
   validateEntryInput,
   waitlistCutoffHours,
   waitlistFeatureOn,
+  waitlistHourChoices,
 } from "../workers/schedi-email-worker/src/waitlist.js";
 
 const NOW = new Date("2026-06-15T15:00:00.000Z"); // 11:00 AM America/New_York
@@ -232,6 +234,55 @@ describe("waitlist emails", () => {
     expect(opened.html).toContain("Claim this time");
     expect(opened.html).toContain("https://schedi.app/harbor?claim=abc");
     expect(opened.html).toContain("3:00 PM");
+  });
+});
+
+describe("waitlist open hours", () => {
+  const hours = {
+    operatingHours: {
+      Mon: { open: true, start: "09:00 AM", end: "06:00 PM" },
+      Tue: { open: true, start: "11:00 AM", end: "07:00 PM" },
+      Sun: { open: false, start: "10:00 AM", end: "02:00 PM" },
+    },
+    slotInterval: 30,
+  };
+
+  it("lists specific times and ranges inside the shared open hours, and skips closed days", () => {
+    const both = waitlistHourChoices(hours, ["Mon", "Tue"]);
+    expect(both.times[0]).toBe("11:00 AM");
+    expect(both.times).not.toContain("09:00 AM");
+    expect(both.times).toContain("05:30 PM");
+    expect(both.times).not.toContain("06:00 PM");
+    expect(both.ranges[0]).toMatchObject({ start: "11:00 AM", end: "06:00 PM" });
+    const closed = waitlistHourChoices(hours, ["Sun"]);
+    expect(closed.times).toEqual([]);
+    expect(closed.ranges).toEqual([]);
+    expect(closed.note).toContain("Sun is closed");
+    const mixed = waitlistHourChoices(hours, ["Mon", "Sun"]);
+    expect(mixed.closed).toEqual(["Sun"]);
+    expect(mixed.times).toContain("09:00 AM");
+    expect(mixed.note).toContain("Sun is closed");
+  });
+
+  it("accepts an open time or range and rejects a time outside those hours", () => {
+    const tenant = proTenant({ ...hours });
+    const time = validateEntryInput(tenant, {
+      serviceId: 1, name: "Ada", email: "ada@example.com", days: ["Mon"], windows: [], times: ["09:30 AM"],
+    });
+    expect(time.times).toEqual(["09:30 AM"]);
+    const range = validateEntryInput(tenant, {
+      serviceId: 1, name: "Ada", email: "ada@example.com", days: ["Mon", "Tue"], windows: [],
+      ranges: [{ start: "11:00 AM", end: "01:00 PM" }],
+    });
+    expect(range.ranges).toEqual([{ start: "11:00 AM", end: "01:00 PM" }]);
+    const early = validateEntryInput(tenant, {
+      serviceId: 1, name: "Ada", email: "ada@example.com", days: ["Mon"], windows: [], times: ["08:00 AM"],
+    });
+    expect(early.error).toBe("time_outside_hours");
+    const slot = { date: "2026-06-15", time: "11:30 AM", serviceId: 1, serviceName: "Cut & style" };
+    expect(entryMatchesSlot({ ...entry(), windows: [], times: ["11:30 AM"], ranges: [] }, slot)).toBe(true);
+    expect(entryMatchesSlot({ ...entry(), windows: [], times: [], ranges: [{ start: "11:00 AM", end: "01:00 PM" }] }, slot)).toBe(true);
+    expect(entryMatchesSlot({ ...entry(), windows: [], times: ["04:00 PM"], ranges: [] }, slot)).toBe(false);
   });
 });
 

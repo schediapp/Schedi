@@ -5003,6 +5003,10 @@ html.schedi-light #tenantPortalSection.schedi-newdash .sd-theme-seg { background
 #tenantPortalSection.schedi-newdash #schediDashMoreSheet .sd-sheet-card > button.sd-danger {
     margin-top: 16px;
     margin-bottom: 8px;
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: var(--sd-panel);
 }
 #tenantPortalSection.schedi-newdash #tenantServicesGrid .sd-svc-edit,
 #tenantPortalSection.schedi-newdash #tenantServicesGrid .sd-svc-delete {
@@ -5010,7 +5014,7 @@ html.schedi-light #tenantPortalSection.schedi-newdash .sd-theme-seg { background
     box-sizing: border-box;
 }
 @media (max-width: 859px) {
-    #tenantPortalSection.schedi-newdash #schediDashMoreSheet .sd-sheet-card { max-height: min(88vh, 760px); }
+    #tenantPortalSection.schedi-newdash #schediDashMoreSheet .sd-sheet-card { max-height: calc(100vh - 120px); max-height: calc(100dvh - 120px); }
     #tenantPortalSection.schedi-newdash #schediDashMoreSheet .sd-sheet-bar h3 { font-size: 22px; font-weight: 800; }
     #tenantPortalSection.schedi-newdash #schediDashMoreSheet .sd-sheet-bar button:not(.sd-form-close) {
         min-height: 48px;
@@ -6093,7 +6097,6 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
                     <div id="schediDashMoreSheet" class="sd-sheet" hidden>
                         <div class="sd-sheet-card" role="dialog" aria-label="More">
                             <div class="sd-sheet-bar"><h3>More</h3><button type="button" class="sd-form-close" onclick="schediDashToggleMore(false)" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>
-                            <p class="sd-nav-label">Schedule</p>
                             <button type="button" data-dash-go="waitlist"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i><span>Waitlist</span></button>
                             <p class="sd-nav-label">Setup</p>
                             <button type="button" data-dash-go="services"><i class="fa-solid fa-briefcase" aria-hidden="true"></i><span>Services</span></button>
@@ -6989,12 +6992,18 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
                             <div id="waitlistAddDays" class="flex flex-wrap gap-2"></div>
                         </fieldset>
                         <fieldset class="space-y-1">
-                            <legend class="text-[11px] text-slate-400">Time windows *</legend>
-                            <div class="flex flex-wrap gap-3">
+                            <legend class="text-[11px] text-slate-400">Time windows, or a time within open hours *</legend>
+                            <div class="flex flex-wrap items-center gap-3">
                                 <label class="inline-flex items-center gap-1"><input type="checkbox" name="waitlistAddWindow" value="morning"> Morning</label>
                                 <label class="inline-flex items-center gap-1"><input type="checkbox" name="waitlistAddWindow" value="afternoon"> Afternoon</label>
                                 <label class="inline-flex items-center gap-1"><input type="checkbox" name="waitlistAddWindow" value="evening"> Evening</label>
+                                <label class="inline-flex items-center gap-1 min-w-[12rem] flex-1">
+                                    <span class="sr-only">Open hours</span>
+                                    <select id="waitlistAddHourPick" class="w-full px-3 py-2 rounded-lg glass-input" aria-label="Pick a time or range within open hours"></select>
+                                </label>
                             </div>
+                            <p id="waitlistAddHourNote" class="text-[11px] text-slate-500"></p>
+                            <div id="waitlistAddHourPicks" class="flex flex-wrap gap-2"></div>
                         </fieldset>
                         <div class="flex flex-wrap justify-end gap-2">
                             <button type="button" onclick="waitlistToggleAdd(false)" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-bold">Cancel</button>
@@ -17537,6 +17546,8 @@ function schediQrCardPixels(text, color) {
                     serviceName: String(payload.serviceName || ''),
                     days: payload.days || [],
                     windows: payload.windows || [],
+                    times: payload.times || [],
+                    ranges: payload.ranges || [],
                     status: 'active',
                     createdAt: new Date().toISOString(),
                     expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
@@ -17570,6 +17581,98 @@ function schediQrCardPixels(text, color) {
             if (id === 'afternoon') return 'Afternoon';
             if (id === 'evening') return 'Evening';
             return id;
+        }
+
+        function waitlistHourChoicesFor(tenant, days) {
+            var interval = 30;
+            var slot = Number(tenant && tenant.slotInterval);
+            if (slot === 15 || slot === 30 || slot === 60) interval = slot;
+            var closed = [];
+            var open = [];
+            (days || []).forEach(function (day) {
+                var hours = tenant && tenant.operatingHours && tenant.operatingHours[day];
+                var start = hours && hours.open === true ? toMinutes(hours.start) : null;
+                var end = hours && hours.open === true ? toMinutes(hours.end) : null;
+                if (start == null || end == null || end <= start) closed.push(day);
+                else open.push({ start: start, end: end });
+            });
+            var closedNote = closed.length ? (closed.join(', ') + (closed.length === 1 ? ' is closed.' : ' are closed.')) : '';
+            if (!days || !days.length) return { times: [], ranges: [], note: 'Pick the days that work first.' };
+            if (!open.length) return { times: [], ranges: [], note: closedNote };
+            var start = open[0].start;
+            var end = open[0].end;
+            for (var i = 1; i < open.length; i++) {
+                if (open[i].start > start) start = open[i].start;
+                if (open[i].end < end) end = open[i].end;
+            }
+            if (end - start < 30) return { times: [], ranges: [], note: (closedNote ? closedNote + ' ' : '') + 'Those open days don’t share a bookable time.' };
+            if (start % interval !== 0) start += interval - (start % interval);
+            var times = [];
+            var t;
+            for (t = start; t < end; t += interval) times.push(fromMinutes(t));
+            var fullStart = fromMinutes(start);
+            var fullEnd = fromMinutes(end);
+            var ranges = [{ start: fullStart, end: fullEnd, label: fullStart + ' – ' + fullEnd }];
+            for (t = start; t + 60 < end; t += 120) {
+                var stop = Math.min(t + 120, end);
+                if (stop - t < 60) continue;
+                var a = fromMinutes(t);
+                var b = fromMinutes(stop);
+                if (a === fullStart && b === fullEnd) continue;
+                ranges.push({ start: a, end: b, label: a + ' – ' + b });
+            }
+            return { times: times, ranges: ranges, note: closedNote ? (closedNote + ' Times below fit the open days you picked.') : '' };
+        }
+
+        var waitlistAddPicks = { times: [], ranges: [] };
+
+        function waitlistCheckedDays(boxId, name) {
+            return [].map.call(document.querySelectorAll('#' + boxId + ' input[name="' + name + '"]:checked'), function (el) { return el.value; });
+        }
+
+        function waitlistPaintHourSelect(selectId, noteId, picksId, picks, choices) {
+            var sel = document.getElementById(selectId);
+            var note = document.getElementById(noteId);
+            if (note) note.textContent = (choices && choices.note) || '';
+            if (!sel) return;
+            var html = '<option value="">Or pick an open time</option>';
+            if (choices && choices.times && choices.times.length) {
+                html += '<optgroup label="Specific times">';
+                choices.times.forEach(function (time) {
+                    html += '<option value="time|' + esc(time) + '">' + esc(time) + '</option>';
+                });
+                html += '</optgroup>';
+            }
+            if (choices && choices.ranges && choices.ranges.length) {
+                html += '<optgroup label="Ranges">';
+                choices.ranges.forEach(function (range) {
+                    html += '<option value="range|' + esc(range.start) + '|' + esc(range.end) + '">' + esc(range.label) + '</option>';
+                });
+                html += '</optgroup>';
+            }
+            sel.innerHTML = html;
+            sel.disabled = !(choices && ((choices.times && choices.times.length) || (choices.ranges && choices.ranges.length)));
+            var chips = document.getElementById(picksId);
+            if (!chips) return;
+            var bits = (picks.times || []).map(function (time) {
+                return '<button type="button" class="px-2 py-1 rounded-lg bg-slate-800 text-slate-100" data-waitlist-time="' + esc(time) + '">' + esc(time) + ' ×</button>';
+            }).concat((picks.ranges || []).map(function (range) {
+                return '<button type="button" class="px-2 py-1 rounded-lg bg-slate-800 text-slate-100" data-waitlist-range="' + esc(range.start + '|' + range.end) + '">' + esc(range.start + ' – ' + range.end) + ' ×</button>';
+            }));
+            chips.innerHTML = bits.join('');
+        }
+
+        function waitlistSyncAddHours() {
+            var tenant = (typeof getTenant === 'function') ? getTenant() : null;
+            var days = waitlistCheckedDays('waitlistAddDays', 'waitlistAddDay');
+            var choices = waitlistHourChoicesFor(tenant, days);
+            var allowedT = {};
+            var allowedR = {};
+            (choices.times || []).forEach(function (time) { allowedT[time] = true; });
+            (choices.ranges || []).forEach(function (range) { allowedR[range.start + '|' + range.end] = true; });
+            waitlistAddPicks.times = waitlistAddPicks.times.filter(function (time) { return allowedT[time]; });
+            waitlistAddPicks.ranges = waitlistAddPicks.ranges.filter(function (range) { return allowedR[range.start + '|' + range.end]; });
+            waitlistPaintHourSelect('waitlistAddHourPick', 'waitlistAddHourNote', 'waitlistAddHourPicks', waitlistAddPicks, choices);
         }
 
         function paintWaitlistSettings(tenant) {
@@ -17611,7 +17714,8 @@ function schediQrCardPixels(text, color) {
                 box.innerHTML = '<p class="text-slate-400">Nobody is waiting right now.</p>';
             } else {
                 box.innerHTML = rows.map(function (row) {
-                    var when = (row.days || []).join(', ') + ' · ' + (row.windows || []).map(waitlistWindowLabel).join(', ');
+                    var whenBits = (row.windows || []).map(waitlistWindowLabel).concat(row.times || []).concat((row.ranges || []).map(function (range) { return (range.start || '') + '–' + (range.end || ''); }));
+                    var when = (row.days || []).join(', ') + ' · ' + whenBits.filter(Boolean).join(', ');
                     var phone = row.phone ? (' · ' + row.phone) : '';
                     return '<div class="wl-row"><div class="min-w-0"><p class="font-bold text-white">' + esc(row.name || '') + '</p><p class="text-slate-400">' + esc(row.email || '') + esc(phone) + '</p><p class="text-slate-300">' + esc(row.serviceName || 'Service') + ' · ' + esc(when) + '</p></div><button type="button" class="px-3 py-2 rounded-xl bg-slate-800 text-slate-200 font-bold" onclick="waitlistRemove(' + jsArg(row.id) + ')">Remove</button></div>';
                 }).join('');
@@ -17635,15 +17739,47 @@ function schediQrCardPixels(text, color) {
             }
             if (days && !days.childElementCount) {
                 days.innerHTML = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(function (day) {
-                    return '<label class="inline-flex items-center gap-1"><input type="checkbox" name="waitlistAddDay" value="' + day + '"> ' + day + '</label>';
+                    return '<label class="inline-flex items-center gap-1"><input type="checkbox" name="waitlistAddDay" value="' + day + '" onchange="waitlistSyncAddHours()"> ' + day + '</label>';
                 }).join('');
             }
+            var hourPick = document.getElementById('waitlistAddHourPick');
+            if (hourPick && !hourPick.dataset.bound) {
+                hourPick.dataset.bound = '1';
+                hourPick.addEventListener('change', function () {
+                    var value = hourPick.value || '';
+                    hourPick.value = '';
+                    if (value.indexOf('time|') === 0) {
+                        var time = value.slice(5);
+                        if (waitlistAddPicks.times.indexOf(time) === -1) waitlistAddPicks.times.push(time);
+                    } else if (value.indexOf('range|') === 0) {
+                        var parts = value.split('|');
+                        if (parts[1] && parts[2] && !waitlistAddPicks.ranges.some(function (range) { return range.start === parts[1] && range.end === parts[2]; })) {
+                            waitlistAddPicks.ranges.push({ start: parts[1], end: parts[2] });
+                        }
+                    }
+                    waitlistSyncAddHours();
+                });
+                var chips = document.getElementById('waitlistAddHourPicks');
+                if (chips) chips.addEventListener('click', function (event) {
+                    var btn = event.target && event.target.closest ? event.target.closest('button') : null;
+                    if (!btn) return;
+                    if (btn.getAttribute('data-waitlist-time')) {
+                        waitlistAddPicks.times = waitlistAddPicks.times.filter(function (time) { return time !== btn.getAttribute('data-waitlist-time'); });
+                    }
+                    if (btn.getAttribute('data-waitlist-range')) {
+                        waitlistAddPicks.ranges = waitlistAddPicks.ranges.filter(function (range) { return (range.start + '|' + range.end) !== btn.getAttribute('data-waitlist-range'); });
+                    }
+                    waitlistSyncAddHours();
+                });
+            }
+            waitlistSyncAddHours();
         }
 
         window.waitlistToggleAdd = function (open) {
             var form = document.getElementById('waitlistAddForm');
             if (!form) return;
             form.classList.toggle('hidden', open === false);
+            if (open === false) waitlistAddPicks = { times: [], ranges: [] };
             if (open !== false) waitlistFillAddForm(getTenant());
         };
 
@@ -17691,10 +17827,12 @@ function schediQrCardPixels(text, color) {
                 email: (document.getElementById('waitlistAddEmail') || {}).value || '',
                 phone: (document.getElementById('waitlistAddPhone') || {}).value || '',
                 days: days,
-                windows: windows
+                windows: windows,
+                times: waitlistAddPicks.times.slice(),
+                ranges: waitlistAddPicks.ranges.slice()
             };
-            if (!payload.name.trim() || !payload.email.trim() || !days.length || !windows.length || !svc) {
-                showToast('Add a service, the days and times that work, a name, and an email.', 'error');
+            if (!payload.name.trim() || !payload.email.trim() || !days.length || (!windows.length && !payload.times.length && !payload.ranges.length) || !svc) {
+                showToast('Add a service, the days that work, a time window or an open time, a name, and an email.', 'error');
                 return false;
             }
             if (tenant.waitlistEnabled !== true) {
@@ -29940,13 +30078,15 @@ function schediQrCardPixels(text, color) {
                     <div class="flex flex-wrap gap-2 text-xs" id="waitlistDays"></div>
                 </fieldset>
                 <fieldset>
-                    <legend class="text-xs text-slate-300 mb-1">Time windows *</legend>
-                    <div class="flex flex-wrap gap-2 text-xs">
+                    <legend class="text-xs text-slate-300 mb-1">Time windows, or a time within open hours *</legend>
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
                         <label class="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-700 bg-slate-900"><input type="checkbox" name="waitlistWindow" value="morning"> Morning</label>
                         <label class="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-700 bg-slate-900"><input type="checkbox" name="waitlistWindow" value="afternoon"> Afternoon</label>
                         <label class="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-700 bg-slate-900"><input type="checkbox" name="waitlistWindow" value="evening"> Evening</label>
+                        <select id="waitlistHourPick" class="min-w-[12rem] flex-1 px-3 py-2 rounded-xl glass-input text-xs" aria-label="Pick a time or range within open hours"></select>
                     </div>
-                    <p class="text-[11px] text-slate-500 mt-1">Morning is 5 AM–12 PM, afternoon is 12–5 PM, evening is 5–10 PM.</p>
+                    <p id="waitlistHourNote" class="text-[11px] text-slate-500 mt-1">Morning is 5 AM–12 PM, afternoon is 12–5 PM, evening is 5–10 PM. The menu lists this business's open hours for the days you pick.</p>
+                    <div id="waitlistHourPicks" class="flex flex-wrap gap-2"></div>
                 </fieldset>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
@@ -32510,11 +32650,123 @@ function paintBizHeader() {
             }
             if (days && !days.childElementCount) {
                 days.innerHTML = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(function (day) {
-                    return '<label class="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-700 bg-slate-900"><input type="checkbox" name="waitlistDay" value="' + day + '"> ' + day + '</label>';
+                    return '<label class="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-700 bg-slate-900"><input type="checkbox" name="waitlistDay" value="' + day + '" onchange="waitlistSyncPublicHours()"> ' + day + '</label>';
                 }).join('');
             }
             if (selectedSvc && sel) sel.value = String(selectedSvc.id);
+            var hourPick = document.getElementById('waitlistHourPick');
+            if (hourPick && !hourPick.dataset.bound) {
+                hourPick.dataset.bound = '1';
+                hourPick.addEventListener('change', function () {
+                    var value = hourPick.value || '';
+                    hourPick.value = '';
+                    if (value.indexOf('time|') === 0) {
+                        var time = value.slice(5);
+                        if (waitlistPublicPicks.times.indexOf(time) === -1) waitlistPublicPicks.times.push(time);
+                    } else if (value.indexOf('range|') === 0) {
+                        var parts = value.split('|');
+                        if (parts[1] && parts[2] && !waitlistPublicPicks.ranges.some(function (range) { return range.start === parts[1] && range.end === parts[2]; })) {
+                            waitlistPublicPicks.ranges.push({ start: parts[1], end: parts[2] });
+                        }
+                    }
+                    waitlistSyncPublicHours();
+                });
+                var chips = document.getElementById('waitlistHourPicks');
+                if (chips) chips.addEventListener('click', function (event) {
+                    var btn = event.target && event.target.closest ? event.target.closest('button') : null;
+                    if (!btn) return;
+                    if (btn.getAttribute('data-waitlist-time')) {
+                        waitlistPublicPicks.times = waitlistPublicPicks.times.filter(function (time) { return time !== btn.getAttribute('data-waitlist-time'); });
+                    }
+                    if (btn.getAttribute('data-waitlist-range')) {
+                        waitlistPublicPicks.ranges = waitlistPublicPicks.ranges.filter(function (range) { return (range.start + '|' + range.end) !== btn.getAttribute('data-waitlist-range'); });
+                    }
+                    waitlistSyncPublicHours();
+                });
+            }
+            waitlistSyncPublicHours();
         }
+
+        var waitlistPublicPicks = { times: [], ranges: [] };
+
+        function waitlistPublicHourChoices(days) {
+            var interval = 30;
+            var slot = Number(tenantData && tenantData.slotInterval);
+            if (slot === 15 || slot === 30 || slot === 60) interval = slot;
+            var closed = [];
+            var open = [];
+            (days || []).forEach(function (day) {
+                var hours = tenantData && tenantData.operatingHours && tenantData.operatingHours[day];
+                var start = hours && hours.open === true ? toMinutes(hours.start) : null;
+                var end = hours && hours.open === true ? toMinutes(hours.end) : null;
+                if (start == null || end == null || end <= start) closed.push(day);
+                else open.push({ start: start, end: end });
+            });
+            var closedNote = closed.length ? (closed.join(', ') + (closed.length === 1 ? ' is closed.' : ' are closed.')) : '';
+            if (!days || !days.length) return { times: [], ranges: [], note: 'Pick the days that work first. Morning is 5 AM–12 PM, afternoon is 12–5 PM, evening is 5–10 PM.' };
+            if (!open.length) return { times: [], ranges: [], note: closedNote };
+            var start = open[0].start;
+            var end = open[0].end;
+            for (var i = 1; i < open.length; i++) {
+                if (open[i].start > start) start = open[i].start;
+                if (open[i].end < end) end = open[i].end;
+            }
+            if (end - start < 30) return { times: [], ranges: [], note: (closedNote ? closedNote + ' ' : '') + 'Those open days don’t share a bookable time.' };
+            if (start % interval !== 0) start += interval - (start % interval);
+            var times = [];
+            var t;
+            for (t = start; t < end; t += interval) times.push(fromMinutes(t));
+            var fullStart = fromMinutes(start);
+            var fullEnd = fromMinutes(end);
+            var ranges = [{ start: fullStart, end: fullEnd, label: fullStart + ' – ' + fullEnd }];
+            for (t = start; t + 60 < end; t += 120) {
+                var stop = Math.min(t + 120, end);
+                if (stop - t < 60) continue;
+                var a = fromMinutes(t);
+                var b = fromMinutes(stop);
+                if (a === fullStart && b === fullEnd) continue;
+                ranges.push({ start: a, end: b, label: a + ' – ' + b });
+            }
+            return { times: times, ranges: ranges, note: (closedNote ? closedNote + ' Times below fit the open days you picked. ' : '') + 'Morning is 5 AM–12 PM, afternoon is 12–5 PM, evening is 5–10 PM.' };
+        }
+
+        function waitlistSyncPublicHours() {
+            var days = [].map.call(document.querySelectorAll('#waitlistDays input[name="waitlistDay"]:checked'), function (el) { return el.value; });
+            var choices = waitlistPublicHourChoices(days);
+            var allowedT = {};
+            var allowedR = {};
+            (choices.times || []).forEach(function (time) { allowedT[time] = true; });
+            (choices.ranges || []).forEach(function (range) { allowedR[range.start + '|' + range.end] = true; });
+            waitlistPublicPicks.times = waitlistPublicPicks.times.filter(function (time) { return allowedT[time]; });
+            waitlistPublicPicks.ranges = waitlistPublicPicks.ranges.filter(function (range) { return allowedR[range.start + '|' + range.end]; });
+            var sel = document.getElementById('waitlistHourPick');
+            var note = document.getElementById('waitlistHourNote');
+            if (note) note.textContent = choices.note || '';
+            if (sel) {
+                var html = '<option value="">Or pick an open time</option>';
+                if (choices.times.length) {
+                    html += '<optgroup label="Specific times">';
+                    choices.times.forEach(function (time) { html += '<option value="time|' + escHtml(time) + '">' + escHtml(time) + '</option>'; });
+                    html += '</optgroup>';
+                }
+                if (choices.ranges.length) {
+                    html += '<optgroup label="Ranges">';
+                    choices.ranges.forEach(function (range) { html += '<option value="range|' + escHtml(range.start) + '|' + escHtml(range.end) + '">' + escHtml(range.label) + '</option>'; });
+                    html += '</optgroup>';
+                }
+                sel.innerHTML = html;
+                sel.disabled = !choices.times.length && !choices.ranges.length;
+            }
+            var chips = document.getElementById('waitlistHourPicks');
+            if (chips) {
+                chips.innerHTML = waitlistPublicPicks.times.map(function (time) {
+                    return '<button type="button" class="px-2 py-1 rounded-lg bg-slate-800 text-slate-100" data-waitlist-time="' + escHtml(time) + '">' + escHtml(time) + ' ×</button>';
+                }).concat(waitlistPublicPicks.ranges.map(function (range) {
+                    return '<button type="button" class="px-2 py-1 rounded-lg bg-slate-800 text-slate-100" data-waitlist-range="' + escHtml(range.start + '|' + range.end) + '">' + escHtml(range.start + ' – ' + range.end) + ' ×</button>';
+                })).join('');
+            }
+        }
+        window.waitlistSyncPublicHours = waitlistSyncPublicHours;
 
         window.handleWaitlistJoin = function (event) {
             if (event) event.preventDefault();
@@ -32530,7 +32782,7 @@ function paintBizHeader() {
             var name = ((document.getElementById('waitlistName') || {}).value || '').trim();
             var email = ((document.getElementById('waitlistEmail') || {}).value || '').trim();
             var phone = ((document.getElementById('waitlistPhone') || {}).value || '').trim();
-            if (!name || !email || !days.length || !windows.length) return fail('Choose a service, the days and times that work, and add your name and email.');
+            if (!name || !email || !days.length || (!windows.length && !waitlistPublicPicks.times.length && !waitlistPublicPicks.ranges.length)) return fail('Choose a service, the days that work, a time window or an open time, and add your name and email.');
             var btn = document.getElementById('waitlistSubmitBtn');
             if (btn) btn.disabled = true;
             waitlistPostPublic({
@@ -32540,7 +32792,9 @@ function paintBizHeader() {
                 email: email,
                 phone: phone,
                 days: days,
-                windows: windows
+                windows: windows,
+                times: waitlistPublicPicks.times.slice(),
+                ranges: waitlistPublicPicks.ranges.map(function (range) { return { start: range.start, end: range.end }; })
             }).then(function (data) {
                 if (btn) btn.disabled = false;
                 if (!data || data.ok !== true) return fail('You were not added. Check the fields and try again.');
