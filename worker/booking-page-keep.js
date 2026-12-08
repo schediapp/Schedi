@@ -58,6 +58,7 @@ export const BOOKING_MASK_FIELDS = Object.freeze([
   "timezone",
   "venmoHandle",
   "venmoLink",
+  "waitlistEnabled",
   "zelleHandle",
   "zelleLink"
 ]);
@@ -116,6 +117,7 @@ export const BOOKING_PAGE_KEEP_FIELDS = Object.freeze([
   "timezone",
   "venmoHandle",
   "venmoLink",
+  "waitlistEnabled",
   "zelleHandle",
   "zelleLink"
 ]);
