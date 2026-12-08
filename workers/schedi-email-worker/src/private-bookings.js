@@ -28,6 +28,7 @@ import { bookingMakesClient, upsertClientsFromBookings } from './private-clients
 import { bookingNoticeError } from './booking-notice.js';
 import { bookingAvailabilityError, SLOT_UNAVAILABLE_MESSAGE } from './slot-availability.js';
 import { busyBlocksForTenant, bookingOverlapsBusy, BUSY_MESSAGE } from './calendar-sync.js';
+import { handleWaitlistAction, offerWaitlistSlots, settleWaitlistBooked, slotFromBooking } from './waitlist.js';
 
 const PRIVATE_PREFIX = 'privateAppts:';
 // Same key as the hourly Square reconcile index in square.js.
@@ -1070,6 +1071,29 @@ export async function handlePrivateBookingHttp(request, env, origin, path, deps,
   try { body = await request.json(); } catch (_) { body = {}; }
   const action = clip(body.action, 20);
 
+  if (action.indexOf('waitlist_') === 0) {
+    const result = await handleWaitlistAction(env, body, {
+      now: () => new Date(),
+      sendResend: deps.sendResend,
+      sessionCanAccess: (token, tenantId) => sessionCanAccess(env, token, tenantId),
+      findTenant: async (ref) => {
+        const idToken = await firebaseAnonymousToken(env);
+        const key = clip(ref, 80);
+        if (!key) return null;
+        try {
+          const byId = await deps.getTenantById(env, idToken, key);
+          if (byId) return byId;
+        } catch (_) {}
+        try {
+          return await findTenantBySlug(env, idToken, key.toLowerCase(), deps.getTenantById, deps.listAllTenants);
+        } catch (_) {
+          return null;
+        }
+      },
+    });
+    return respond(json, result.body, result.status, origin, isAllowedOrigin);
+  }
+
   if (action === 'migrate') {
     // One-off maintenance (rewrites every tenant's store and clears old mail collections): agency only.
     const migrator = await readSession(env, body.session);
@@ -1172,6 +1196,27 @@ export async function handlePrivateBookingHttp(request, env, origin, path, deps,
         try { tenant = await deps.getTenantById(env, idToken, tenantId); } catch (_) { tenant = null; }
         if (tenant) await runOwnerCancelNotify(deps, env, tenant, newlyCancelled, ctx);
       }
+      const was = new Map((before || []).filter((a) => a && a.id).map((a) => [String(a.id), a]));
+      const freed = [];
+      const fresh = [];
+      for (const row of saved || []) {
+        if (!row || !row.id) continue;
+        const prev = was.get(String(row.id));
+        if (!prev) {
+          if (!isCancelled(row)) fresh.push(row);
+          continue;
+        }
+        if (!isCancelled(prev) && isCancelled(row)) freed.push(slotFromBooking(prev));
+        else if (!isCancelled(prev) && !isCancelled(row) && (prev.date !== row.date || prev.time !== row.time)) freed.push(slotFromBooking(prev));
+      }
+      if (freed.length || fresh.length) {
+        let tenant = null;
+        try { tenant = await deps.getTenantById(env, idToken, tenantId); } catch (_) { tenant = null; }
+        if (tenant) {
+          if (fresh.length) await settleWaitlistBooked(env, tenant, fresh);
+          if (freed.length) await offerWaitlistSlots(env, tenant, freed, deps.sendResend);
+        }
+      }
     } catch (errN) {
       console.warn('owner-cancel sync diff failed', errN && errN.message ? errN.message : errN);
     }
@@ -1195,6 +1240,7 @@ export async function handlePrivateBookingHttp(request, env, origin, path, deps,
     const idx = appts.findIndex((a) => a && String(a.manageToken || '') === token);
     if (idx < 0) return respond(json, { ok: false, error: 'not_found' }, 404, origin, isAllowedOrigin);
     const next = Object.assign({}, appts[idx]);
+    const prevSlot = slotFromBooking(next);
     let clientWasCancelled = false;
     if (body.cancel === true) {
       const already = next.cancelled === true || String(next.status || '').toLowerCase() === 'cancelled' || String(next.status || '').toLowerCase() === 'canceled';
@@ -1249,6 +1295,9 @@ export async function handlePrivateBookingHttp(request, env, origin, path, deps,
       try {
         await runOwnerCancelNotify(deps, env, tenant, [Object.assign({}, saved, { cancelledBy: 'client' })], ctx);
       } catch (_) {}
+      try { await offerWaitlistSlots(env, tenant, [slotFromBooking(saved)], deps.sendResend); } catch (_) {}
+    } else if ((body.date || body.time) && prevSlot && (prevSlot.date !== saved.date || prevSlot.time !== saved.time)) {
+      try { await offerWaitlistSlots(env, tenant, [prevSlot], deps.sendResend); } catch (_) {}
     }
     return respond(json, {
       ok: true,
@@ -1354,6 +1403,7 @@ export async function handlePrivateBookingHttp(request, env, origin, path, deps,
     }
     const saved = existing.concat(created);
     const persisted = await persistTenantAppointments(env, idToken, tenant.id, saved);
+    try { await settleWaitlistBooked(env, tenant, created); } catch (_) {}
     if (typeof deps.notifyOwnerOfNewBookings === 'function') {
       const notifyTask = Promise.resolve()
         .then(() => deps.notifyOwnerOfNewBookings(env, tenant, created))

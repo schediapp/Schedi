@@ -1303,6 +1303,7 @@ html.schedi-light body.schedi-newdash .roster-sheet-actions > button.sd-act.sd-a
 #tenantPortalSection.schedi-newdash #tenantSectionNotifications,
 #tenantPortalSection.schedi-newdash #tenantSectionReport,
 #tenantPortalSection.schedi-newdash #tenantSectionClients,
+#tenantPortalSection.schedi-newdash #tenantSectionWaitlist,
 #tenantPortalSection.schedi-newdash #tenantTabBar,
 #tenantPortalSection.schedi-newdash #tenantHeaderCard,
 #tenantPortalSection.schedi-newdash #tenantMoreCard,
@@ -1315,6 +1316,7 @@ html.schedi-light body.schedi-newdash .roster-sheet-actions > button.sd-act.sd-a
 #tenantPortalSection.schedi-newdash[data-dash="emails"] #tenantSectionNotifications,
 #tenantPortalSection.schedi-newdash[data-dash="reports"] #tenantSectionReport,
 #tenantPortalSection.schedi-newdash[data-dash="clients"] #tenantSectionClients,
+#tenantPortalSection.schedi-newdash[data-dash="waitlist"] #tenantSectionWaitlist,
 #tenantPortalSection.schedi-newdash[data-dash="account"] #tenantMoreCard,
 #tenantPortalSection.schedi-newdash[data-dash="billing"] #tenantBillingCard { display: block !important; }
 #tenantPortalSection.schedi-newdash[data-dash="hours"] #tenantProfileFields,
@@ -1332,6 +1334,7 @@ html.schedi-light body.schedi-newdash .roster-sheet-actions > button.sd-act.sd-a
 #tenantPortalSection.schedi-newdash #tenantSectionNotifications,
 #tenantPortalSection.schedi-newdash #tenantSectionReport,
 #tenantPortalSection.schedi-newdash #tenantSectionClients,
+#tenantPortalSection.schedi-newdash #tenantSectionWaitlist,
 #tenantPortalSection.schedi-newdash #tenantMoreCard,
 #tenantPortalSection.schedi-newdash #tenantBillingCard {
     background: var(--sd-panel);
@@ -1342,10 +1345,30 @@ html.schedi-light body.schedi-newdash .roster-sheet-actions > button.sd-act.sd-a
 #tenantPortalSection.schedi-newdash #rosterListWrap { border: 1px solid var(--sd-line); border-radius: 16px; }
 /* The roster card's blur would trap the fixed ⋮ menu inside the scrolled card. */
 #tenantPortalSection.schedi-newdash #tenantSectionRoster,
-#tenantPortalSection.schedi-newdash #tenantSectionClients {
+#tenantPortalSection.schedi-newdash #tenantSectionClients,
+#tenantPortalSection.schedi-newdash #tenantSectionWaitlist {
     background: var(--sd-panel);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
+}
+#tenantPortalSection.schedi-newdash #tenantSectionWaitlist .wl-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--sd-line);
+}
+#tenantPortalSection.schedi-newdash #tenantSectionWaitlist .wl-row:last-child { border-bottom: 0; }
+#tenantPortalSection.schedi-newdash #tenantSectionWaitlist .wl-notice {
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    color: var(--sd-text);
+    font-size: 13px;
+    font-weight: 700;
 }
 #tenantPortalSection.schedi-newdash #schediDashTabbar { display: none; }
 #tenantPortalSection.schedi-newdash #schediDashAddMenu {
@@ -5945,6 +5968,7 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
                                 <button type="button" data-dash-go="today"><i class="fa-solid fa-clock" aria-hidden="true"></i><span>Agenda</span></button>
                                 <button type="button" data-dash-go="appointments"><i class="fa-solid fa-calendar-week" aria-hidden="true"></i><span>Calendar</span></button>
                                 <button type="button" data-dash-go="clients"><i class="fa-solid fa-users" aria-hidden="true"></i><span>Clients</span></button>
+                                <button type="button" data-dash-go="waitlist"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i><span>Waitlist</span></button>
                             </div>
                             <div class="sd-nav-group">
                                 <p class="sd-nav-label">Setup</p>
@@ -6069,6 +6093,8 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
                     <div id="schediDashMoreSheet" class="sd-sheet" hidden>
                         <div class="sd-sheet-card" role="dialog" aria-label="More">
                             <div class="sd-sheet-bar"><h3>More</h3><button type="button" class="sd-form-close" onclick="schediDashToggleMore(false)" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>
+                            <p class="sd-nav-label">Schedule</p>
+                            <button type="button" data-dash-go="waitlist"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i><span>Waitlist</span></button>
                             <p class="sd-nav-label">Setup</p>
                             <button type="button" data-dash-go="services"><i class="fa-solid fa-briefcase" aria-hidden="true"></i><span>Services</span></button>
                             <button type="button" data-dash-go="hours"><i class="fa-solid fa-business-time" aria-hidden="true"></i><span>Hours</span></button>
@@ -6309,6 +6335,10 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
                     <button type="button" id="tenantTabClients" onclick="switchTenantTab('clients'); rosterFirstScrollTo('clients')" class="px-4 py-2 rounded-xl font-bold transition-all bg-slate-900 border border-slate-800 text-slate-400 hover:text-white">
                         <i class="fa-solid fa-address-book mr-1.5"></i>
                         <span>Clients</span>
+                    </button>
+                    <button type="button" id="tenantTabWaitlist" onclick="switchTenantTab('waitlist'); rosterFirstScrollTo('waitlist')" class="px-4 py-2 rounded-xl font-bold transition-all bg-slate-900 border border-slate-800 text-slate-400 hover:text-white">
+                        <i class="fa-solid fa-clipboard-list mr-1.5"></i>
+                        <span>Waitlist</span>
                     </button>
                 </div>
 
@@ -6916,6 +6946,61 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
                             <iframe id="sdSeriesPreviewFrame" title="Sample recurring series email" sandbox=""></iframe>
                         </div>
                     </div>
+                </div>
+
+                <div id="tenantSectionWaitlist" class="glass-card rounded-2xl p-4 sm:p-6 space-y-4 hidden">
+                    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <h3 class="text-lg font-bold text-white">Cancellation list</h3>
+                            <p class="text-xs text-slate-400">When a time opens up, everyone who can take it gets an email at once. The first to claim books it the usual way. The list updates on its own.</p>
+                        </div>
+                        <button type="button" id="waitlistAddOpen" onclick="waitlistToggleAdd(true)" class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-slate-950 font-bold text-xs shrink-0">Add client</button>
+                    </div>
+                    <form id="waitlistSettingsForm" onsubmit="saveWaitlistSettings(event)" class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-3 text-xs">
+                        <label class="sd-pay-switch-row">
+                            <span class="sd-pay-switch-copy">
+                                <i class="fa-solid fa-clipboard-list text-brand-400" aria-hidden="true"></i>
+                                <span>
+                                    <span class="sd-pay-switch-title font-bold text-white" id="waitlistEnabledLabel">Show “Join the waitlist” on the booking page</span>
+                                    <span id="waitlistEnabledNote" class="sd-pay-switch-note text-slate-400">Off until you turn it on. Pro only.</span>
+                                </span>
+                            </span>
+                            <input type="checkbox" id="waitlistEnabledCheck" class="sd-pay-switch" role="switch" aria-checked="false" aria-labelledby="waitlistEnabledLabel">
+                        </label>
+                        <label class="block text-[11px] text-slate-400" for="waitlistCutoffHours">Don’t offer a time that starts within
+                            <input id="waitlistCutoffHours" type="number" min="0" max="72" step="0.5" value="2" class="mx-1 w-20 px-2 py-1 rounded-lg glass-input text-white">
+                            hours
+                        </label>
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold">Save waitlist settings</button>
+                    </form>
+                    <div id="waitlistNotices" class="space-y-2" aria-live="polite"></div>
+                    <p id="waitlistLiveStatus" class="text-[11px] text-slate-400" role="status">Waiting for the list…</p>
+                    <div id="waitlistRows" class="text-xs"></div>
+                    <form id="waitlistAddForm" onsubmit="submitWaitlistAdd(event)" class="hidden p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-3 text-xs">
+                        <p class="font-bold text-white">Add someone to the list</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <label class="block"><span class="block text-[11px] text-slate-400 mb-1">Service *</span><select id="waitlistAddService" class="w-full px-3 py-2 rounded-lg glass-input"></select></label>
+                            <label class="block"><span class="block text-[11px] text-slate-400 mb-1">Name *</span><input id="waitlistAddName" type="text" maxlength="120" class="w-full px-3 py-2 rounded-lg glass-input" placeholder="Maria Lopez"></label>
+                            <label class="block"><span class="block text-[11px] text-slate-400 mb-1">Email *</span><input id="waitlistAddEmail" type="email" maxlength="160" class="w-full px-3 py-2 rounded-lg glass-input" placeholder="maria@example.com"></label>
+                            <label class="block"><span class="block text-[11px] text-slate-400 mb-1">Phone</span><input id="waitlistAddPhone" type="tel" maxlength="40" class="w-full px-3 py-2 rounded-lg glass-input" placeholder="(555) 201-3344"></label>
+                        </div>
+                        <fieldset class="space-y-1">
+                            <legend class="text-[11px] text-slate-400">Days that work *</legend>
+                            <div id="waitlistAddDays" class="flex flex-wrap gap-2"></div>
+                        </fieldset>
+                        <fieldset class="space-y-1">
+                            <legend class="text-[11px] text-slate-400">Time windows *</legend>
+                            <div class="flex flex-wrap gap-3">
+                                <label class="inline-flex items-center gap-1"><input type="checkbox" name="waitlistAddWindow" value="morning"> Morning</label>
+                                <label class="inline-flex items-center gap-1"><input type="checkbox" name="waitlistAddWindow" value="afternoon"> Afternoon</label>
+                                <label class="inline-flex items-center gap-1"><input type="checkbox" name="waitlistAddWindow" value="evening"> Evening</label>
+                            </div>
+                        </fieldset>
+                        <div class="flex flex-wrap justify-end gap-2">
+                            <button type="button" onclick="waitlistToggleAdd(false)" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-bold">Cancel</button>
+                            <button type="submit" class="px-4 py-2 rounded-xl bg-brand-500 text-slate-950 font-bold">Add to list</button>
+                        </div>
+                    </form>
                 </div>
 
                 <style id="clientsFeatureLightStyle">
@@ -15598,7 +15683,7 @@ function schediQrCardPixels(text, color) {
         };
 
         function ownerDashQueryPage() {
-            var allowed = { today: 1, appointments: 1, services: 1, hours: 1, profile: 1, payments: 1, emails: 1, reports: 1, clients: 1, account: 1, billing: 1 };
+            var allowed = { today: 1, appointments: 1, services: 1, hours: 1, profile: 1, payments: 1, emails: 1, reports: 1, clients: 1, waitlist: 1, account: 1, billing: 1 };
             try {
                 var page = new URLSearchParams(window.location.search || '').get('dash') || '';
                 if (allowed[page]) return page;
@@ -15614,7 +15699,7 @@ function schediQrCardPixels(text, color) {
                 params.set('demo', '1');
                 params.set('portal', 'preview');
             }
-            var allowed = { today: 1, appointments: 1, services: 1, hours: 1, profile: 1, payments: 1, emails: 1, reports: 1, clients: 1, account: 1, billing: 1 };
+            var allowed = { today: 1, appointments: 1, services: 1, hours: 1, profile: 1, payments: 1, emails: 1, reports: 1, clients: 1, waitlist: 1, account: 1, billing: 1 };
             if (dash && allowed[dash]) params.set('dash', dash);
             var q = params.toString();
             return '/portal/help' + (q ? ('?' + q) : '');
@@ -15655,7 +15740,7 @@ function schediQrCardPixels(text, color) {
             // is present, and the sign-in form when it is not. Keep dash so the
             // dashboard reopens on the same section.
             if (!signedIn) return '/login';
-            var allowed = { today: 1, appointments: 1, services: 1, hours: 1, profile: 1, payments: 1, emails: 1, reports: 1, clients: 1, account: 1, billing: 1 };
+            var allowed = { today: 1, appointments: 1, services: 1, hours: 1, profile: 1, payments: 1, emails: 1, reports: 1, clients: 1, waitlist: 1, account: 1, billing: 1 };
             var keep = new URLSearchParams();
             var dash = params.get('dash') || '';
             if (allowed[dash]) keep.set('dash', dash);
@@ -16698,7 +16783,8 @@ function schediQrCardPixels(text, color) {
             payments: 'payments',
             emails: 'notifications',
             reports: 'report',
-            clients: 'clients'
+            clients: 'clients',
+            waitlist: 'waitlist'
         };
 
         window.schediDashGo = function (page) {
@@ -16717,6 +16803,9 @@ function schediQrCardPixels(text, color) {
                 }
                 if (page === 'today' || page === 'account') {
                     try { renderSchediToday(getTenant()); } catch (errToday) {}
+                }
+                if (page === 'waitlist') {
+                    try { renderWaitlist(getTenant()); } catch (errWait) {}
                 }
             } finally {
                 window.__schediDashLock = false;
@@ -17411,6 +17500,247 @@ function schediQrCardPixels(text, color) {
             return Promise.resolve({ ok: false, error: 'demo_blocked' });
         }
 
+        function schediDemoWaitlistState() {
+            if (!window.__schediDemoWaitlist) {
+                var now = new Date().toISOString();
+                var later = new Date(Date.now() + 20 * 24 * 60 * 60 * 1000).toISOString();
+                window.__schediDemoWaitlist = {
+                    entries: [
+                        { id: 'WL-DEMO1', name: 'Nina Alvarez', email: 'nina.wait@example.com', phone: '', serviceId: 1, serviceName: 'Cut & style', days: ['Mon', 'Wed', 'Fri'], windows: ['morning'], status: 'active', createdAt: now, expiresAt: later, source: 'public' },
+                        { id: 'WL-DEMO2', name: 'Chris Patel', email: 'chris.wait@example.com', phone: '(555) 201-8801', serviceId: 2, serviceName: 'Beard trim', days: ['Tue', 'Thu'], windows: ['afternoon', 'evening'], status: 'active', createdAt: now, expiresAt: later, source: 'owner' }
+                    ],
+                    notices: [
+                        { id: 'NT-DEMO', at: now, text: 'Sam Okonkwo claimed Thu at 2:00 PM · Cut & style.' }
+                    ]
+                };
+            }
+            return window.__schediDemoWaitlist;
+        }
+
+        function schediDemoWaitlistApi(payload) {
+            payload = payload || {};
+            var state = schediDemoWaitlistState();
+            if (payload.action === 'waitlist_list') {
+                return { ok: true, entries: state.entries.filter(function (row) { return row && row.status === 'active'; }), notices: state.notices.slice(), updatedAt: new Date().toISOString() };
+            }
+            if (payload.action === 'waitlist_remove') {
+                state.entries.forEach(function (row) { if (row && row.id === payload.entryId) row.status = 'removed'; });
+                return { ok: true };
+            }
+            if (payload.action === 'waitlist_add') {
+                var row = {
+                    id: uid('WL'),
+                    name: String(payload.name || '').trim(),
+                    email: String(payload.email || '').trim(),
+                    phone: String(payload.phone || '').trim(),
+                    serviceId: payload.serviceId,
+                    serviceName: String(payload.serviceName || ''),
+                    days: payload.days || [],
+                    windows: payload.windows || [],
+                    status: 'active',
+                    createdAt: new Date().toISOString(),
+                    expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+                    source: 'owner'
+                };
+                if (!row.name || !row.email || !row.days.length || !row.windows.length) return { ok: false, error: 'invalid' };
+                state.entries.unshift(row);
+                return { ok: true, entry: row };
+            }
+            return { ok: false, error: 'demo_blocked' };
+        }
+
+        function waitlistPost(payload) {
+            if (window.__SCHEDI_DEMO) return Promise.resolve(schediDemoWaitlistApi(payload));
+            var session = '';
+            try { session = schediAuthSession() || ''; } catch (errSess) { session = ''; }
+            var tenant = (typeof getTenant === 'function') ? getTenant() : null;
+            return fetch('https://schedi.app/api/bookings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(Object.assign({
+                    session: session,
+                    tenantId: tenant && tenant.id,
+                    slug: tenant && (tenant.slug || tenant.id)
+                }, payload || {}))
+            }).then(function (res) { return res.json(); }).catch(function () { return { ok: false, error: 'network' }; });
+        }
+
+        function waitlistWindowLabel(id) {
+            if (id === 'morning') return 'Morning';
+            if (id === 'afternoon') return 'Afternoon';
+            if (id === 'evening') return 'Evening';
+            return id;
+        }
+
+        function paintWaitlistSettings(tenant) {
+            var box = document.getElementById('waitlistEnabledCheck');
+            var note = document.getElementById('waitlistEnabledNote');
+            var hours = document.getElementById('waitlistCutoffHours');
+            var pro = normalizePlan(tenant) === 'pro';
+            if (box && document.activeElement !== box) {
+                box.checked = !!(pro && tenant && tenant.waitlistEnabled === true);
+                box.disabled = !pro;
+                box.setAttribute('aria-checked', box.checked ? 'true' : 'false');
+            }
+            if (hours && document.activeElement !== hours) {
+                var n = tenant && tenant.waitlistCutoffHours;
+                hours.value = (n == null || n === '') ? '2' : String(n);
+            }
+            if (note) {
+                if (!pro) note.textContent = 'The cancellation list is on Pro only.';
+                else if (tenant && tenant.waitlistEnabled === true) note.textContent = 'On. The booking page shows Join the waitlist.';
+                else note.textContent = 'Off until you turn it on. Free and Starter booking pages never show it.';
+            }
+            var addBtn = document.getElementById('waitlistAddOpen');
+            if (addBtn) addBtn.disabled = !pro;
+        }
+
+        function paintWaitlistRows(data) {
+            var box = document.getElementById('waitlistRows');
+            var notes = document.getElementById('waitlistNotices');
+            var status = document.getElementById('waitlistLiveStatus');
+            if (notes) {
+                var items = (data && data.notices) || [];
+                notes.innerHTML = items.slice(0, 3).map(function (note) {
+                    return '<p class="wl-notice" role="status">' + esc(note.text || '') + '</p>';
+                }).join('');
+            }
+            if (!box) return;
+            var rows = (data && data.entries) || [];
+            if (!rows.length) {
+                box.innerHTML = '<p class="text-slate-400">Nobody is waiting right now.</p>';
+            } else {
+                box.innerHTML = rows.map(function (row) {
+                    var when = (row.days || []).join(', ') + ' · ' + (row.windows || []).map(waitlistWindowLabel).join(', ');
+                    var phone = row.phone ? (' · ' + row.phone) : '';
+                    return '<div class="wl-row"><div class="min-w-0"><p class="font-bold text-white">' + esc(row.name || '') + '</p><p class="text-slate-400">' + esc(row.email || '') + esc(phone) + '</p><p class="text-slate-300">' + esc(row.serviceName || 'Service') + ' · ' + esc(when) + '</p></div><button type="button" class="px-3 py-2 rounded-xl bg-slate-800 text-slate-200 font-bold" onclick="waitlistRemove(' + jsArg(row.id) + ')">Remove</button></div>';
+                }).join('');
+            }
+            if (status) {
+                var stamp = '';
+                try { stamp = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (errStamp) { stamp = ''; }
+                status.textContent = 'Live · updated ' + (stamp || 'just now');
+            }
+        }
+
+        function waitlistFillAddForm(tenant) {
+            var sel = document.getElementById('waitlistAddService');
+            var days = document.getElementById('waitlistAddDays');
+            if (sel && tenant && Array.isArray(tenant.services)) {
+                var current = sel.value;
+                sel.innerHTML = tenant.services.map(function (svc) {
+                    return '<option value="' + esc(svc.id) + '">' + esc(svc.name || 'Service') + '</option>';
+                }).join('');
+                if (current) sel.value = current;
+            }
+            if (days && !days.childElementCount) {
+                days.innerHTML = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(function (day) {
+                    return '<label class="inline-flex items-center gap-1"><input type="checkbox" name="waitlistAddDay" value="' + day + '"> ' + day + '</label>';
+                }).join('');
+            }
+        }
+
+        window.waitlistToggleAdd = function (open) {
+            var form = document.getElementById('waitlistAddForm');
+            if (!form) return;
+            form.classList.toggle('hidden', open === false);
+            if (open !== false) waitlistFillAddForm(getTenant());
+        };
+
+        window.renderWaitlist = function (tenant, opts) {
+            opts = opts || {};
+            tenant = tenant || (typeof getTenant === 'function' ? getTenant() : null);
+            if (!opts.quiet) paintWaitlistSettings(tenant);
+            waitlistFillAddForm(tenant);
+            if (!tenant) return;
+            waitlistPost({ action: 'waitlist_list' }).then(function (data) {
+                if (schediDashPage() !== 'waitlist' && !(document.getElementById('tenantSectionWaitlist') && !document.getElementById('tenantSectionWaitlist').classList.contains('hidden'))) return;
+                paintWaitlistRows(data || {});
+            });
+            if (!window.__waitlistPoll) {
+                window.__waitlistPoll = setInterval(function () {
+                    if (document.hidden) return;
+                    if (schediDashPage() !== 'waitlist') return;
+                    window.renderWaitlist(getTenant(), { quiet: true });
+                }, 8000);
+            }
+        };
+
+        window.waitlistRemove = function (id) {
+            waitlistPost({ action: 'waitlist_remove', entryId: id }).then(function () {
+                renderWaitlist(getTenant(), { quiet: true });
+            });
+        };
+
+        window.submitWaitlistAdd = function (event) {
+            if (event) event.preventDefault();
+            var tenant = getTenant();
+            if (!tenant || normalizePlan(tenant) !== 'pro') {
+                showToast('The cancellation list is on Pro only.', 'error');
+                return false;
+            }
+            var sel = document.getElementById('waitlistAddService');
+            var svc = (tenant.services || []).filter(function (row) { return String(row.id) === String(sel && sel.value); })[0];
+            var days = [].map.call(document.querySelectorAll('#waitlistAddForm input[name="waitlistAddDay"]:checked'), function (el) { return el.value; });
+            var windows = [].map.call(document.querySelectorAll('#waitlistAddForm input[name="waitlistAddWindow"]:checked'), function (el) { return el.value; });
+            var payload = {
+                action: 'waitlist_add',
+                serviceId: svc ? svc.id : '',
+                serviceName: svc ? svc.name : '',
+                name: (document.getElementById('waitlistAddName') || {}).value || '',
+                email: (document.getElementById('waitlistAddEmail') || {}).value || '',
+                phone: (document.getElementById('waitlistAddPhone') || {}).value || '',
+                days: days,
+                windows: windows
+            };
+            if (!payload.name.trim() || !payload.email.trim() || !days.length || !windows.length || !svc) {
+                showToast('Add a service, the days and times that work, a name, and an email.', 'error');
+                return false;
+            }
+            if (tenant.waitlistEnabled !== true) {
+                showToast('Turn the list on before adding someone. Nothing was added.', 'error');
+                return false;
+            }
+            waitlistPost(payload).then(function (data) {
+                if (!data || data.ok !== true) {
+                    showToast('That person was not added.', 'error');
+                    return;
+                }
+                waitlistToggleAdd(false);
+                showToast(payload.name.trim() + ' is on the list.', 'success');
+                renderWaitlist(tenant, { quiet: true });
+            });
+            return false;
+        };
+
+        window.saveWaitlistSettings = function (event) {
+            if (event) event.preventDefault();
+            var tenant = getTenant();
+            if (!tenant) return false;
+            var box = document.getElementById('waitlistEnabledCheck');
+            var want = !!(box && box.checked);
+            if (normalizePlan(tenant) !== 'pro') {
+                want = false;
+                if (box) box.checked = false;
+                showToast('The cancellation list is on Pro only. That setting was not saved.', 'error');
+            }
+            tenant.waitlistEnabled = want;
+            var hoursEl = document.getElementById('waitlistCutoffHours');
+            var hours = hoursEl ? Number(hoursEl.value) : 2;
+            if (!isFinite(hours) || hours < 0) hours = 2;
+            if (hours > 72) hours = 72;
+            tenant.waitlistCutoffHours = hours;
+            if (box) box.setAttribute('aria-checked', want ? 'true' : 'false');
+            try { saveState(); } catch (errSave) {}
+            showToast(want ? 'Cancellation list is on.' : 'Cancellation list is off.', 'success');
+            renderWaitlist(tenant);
+            return false;
+        };
+
+        if (typeof schediDashPage === 'function' && schediDashPage() === 'waitlist') {
+            try { window.renderWaitlist(typeof getTenant === 'function' ? getTenant() : null); } catch (errWaitlistBoot) {}
+        }
+
         function schediBuildDemoTenant() {
             var today = schediDemoTodayIso();
             var day = function (offset) { return schediDemoAddDays(today, offset); };
@@ -17577,7 +17907,7 @@ function schediQrCardPixels(text, color) {
 
         window.switchTenantTab = function(tab) {
             platformState.tenantTab = tab;
-            ['roster', 'services', 'hours', 'payments', 'notifications', 'report', 'clients'].forEach(t => {
+            ['roster', 'services', 'hours', 'payments', 'notifications', 'report', 'clients', 'waitlist'].forEach(t => {
                 const btn = document.getElementById(`tenantTab${t.charAt(0).toUpperCase() + t.slice(1)}`);
                 const sec = document.getElementById(`tenantSection${t.charAt(0).toUpperCase() + t.slice(1)}`);
 
@@ -17603,6 +17933,7 @@ function schediQrCardPixels(text, color) {
                 renderTenantClients(tenant);
                 if (tenant) loadOwnerClients(tenant, true).then(function () { renderTenantClients(tenant); });
             }
+            else if (tab === 'waitlist' && typeof renderWaitlist === 'function') renderWaitlist(tenant);
         }
 
         var rosterCalendarView = 'list';
@@ -29589,6 +29920,53 @@ function schediQrCardPixels(text, color) {
             </form>
         </div>
 
+        <div id="waitlistCard" class="glass-card rounded-2xl p-6 space-y-4 hidden">
+            <div>
+                <h2 class="text-xl font-extrabold text-white">No time that works?</h2>
+                <p class="text-xs text-slate-400 mt-0.5">Join the waitlist. If a matching time opens, everyone who can take it gets an email at once. The first person to finish booking gets it.</p>
+            </div>
+            <div id="waitlistTaken" class="hidden p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs font-semibold" role="status"></div>
+            <div id="waitlistLeft" class="hidden p-3 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 text-xs font-semibold" role="status"></div>
+            <div id="waitlistClaimBanner" class="hidden p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 text-xs font-semibold" role="status"></div>
+            <button type="button" id="waitlistOpenBtn" onclick="toggleWaitlistForm()" class="w-full py-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 font-bold text-xs">Join the waitlist</button>
+            <form id="waitlistForm" onsubmit="handleWaitlistJoin(event)" class="hidden space-y-4">
+                <div id="waitlistErr" role="alert" class="hidden p-3 rounded-xl bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-semibold"></div>
+                <div>
+                    <label class="block text-xs text-slate-300 mb-1" for="waitlistService">Service *</label>
+                    <select id="waitlistService" class="w-full px-3 py-2 rounded-xl glass-input text-xs"></select>
+                </div>
+                <fieldset>
+                    <legend class="text-xs text-slate-300 mb-1">Days that work *</legend>
+                    <div class="flex flex-wrap gap-2 text-xs" id="waitlistDays"></div>
+                </fieldset>
+                <fieldset>
+                    <legend class="text-xs text-slate-300 mb-1">Time windows *</legend>
+                    <div class="flex flex-wrap gap-2 text-xs">
+                        <label class="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-700 bg-slate-900"><input type="checkbox" name="waitlistWindow" value="morning"> Morning</label>
+                        <label class="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-700 bg-slate-900"><input type="checkbox" name="waitlistWindow" value="afternoon"> Afternoon</label>
+                        <label class="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-700 bg-slate-900"><input type="checkbox" name="waitlistWindow" value="evening"> Evening</label>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-1">Morning is 5 AM–12 PM, afternoon is 12–5 PM, evening is 5–10 PM.</p>
+                </fieldset>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1" for="waitlistName">Full Name *</label>
+                        <input type="text" id="waitlistName" autocomplete="name" maxlength="120" class="w-full px-3 py-2 rounded-xl glass-input text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1" for="waitlistEmail">Email Address *</label>
+                        <input type="email" id="waitlistEmail" autocomplete="email" maxlength="160" class="w-full px-3 py-2 rounded-xl glass-input text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1" for="waitlistPhone">Phone</label>
+                        <input type="tel" id="waitlistPhone" autocomplete="tel" maxlength="40" class="w-full px-3 py-2 rounded-xl glass-input text-xs">
+                    </div>
+                </div>
+                <button type="submit" id="waitlistSubmitBtn" class="w-full py-3 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs">Join the waitlist</button>
+            </form>
+            <p id="waitlistDone" class="hidden text-xs text-emerald-300 font-semibold" role="status">You're on the list. Check your email for a link to leave it. The list drops you after 30 days, or when you book.</p>
+        </div>
+
         <div id="confirmationCard" class="glass-card rounded-2xl p-6 text-center space-y-5 hidden">
             <div class="w-14 h-14 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-3xl mx-auto glow-emerald">
                 <i class="fa-solid fa-circle-check"></i>
@@ -32089,6 +32467,142 @@ function paintBizHeader() {
             paintSeriesSubmitGate();
         }
 
+        function publicWaitlistOn() {
+            return bookingPlan() === 'pro' && tenantData && tenantData.waitlistEnabled === true;
+        }
+
+        function waitlistQuery(name) {
+            try { return new URLSearchParams(location.search || '').get(name) || ''; } catch (errQ) { return ''; }
+        }
+
+        function waitlistPostPublic(payload) {
+            return fetch('https://schedi.app/api/bookings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(Object.assign({
+                    tenantId: tenantData && tenantData.id,
+                    slug: (tenantData && (tenantData.slug || tenantData.id)) || ''
+                }, payload || {}))
+            }).then(function (res) { return res.json().then(function (data) { data = data || {}; data._status = res.status; return data; }); }).catch(function () { return { ok: false, error: 'network' }; });
+        }
+
+        function showWaitlistLine(id, text) {
+            var el = document.getElementById(id);
+            if (!el) return;
+            el.textContent = text;
+            el.classList.remove('hidden');
+        }
+
+        window.toggleWaitlistForm = function () {
+            var form = document.getElementById('waitlistForm');
+            if (!form) return;
+            form.classList.toggle('hidden');
+            if (!form.classList.contains('hidden')) setupWaitlistForm();
+        };
+
+        function setupWaitlistForm() {
+            var sel = document.getElementById('waitlistService');
+            var days = document.getElementById('waitlistDays');
+            if (sel && !sel.childElementCount && tenantData && Array.isArray(tenantData.services)) {
+                sel.innerHTML = tenantData.services.map(function (svc) {
+                    return '<option value="' + escHtml(svc.id) + '">' + escHtml(svc.name || 'Service') + '</option>';
+                }).join('');
+            }
+            if (days && !days.childElementCount) {
+                days.innerHTML = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(function (day) {
+                    return '<label class="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-700 bg-slate-900"><input type="checkbox" name="waitlistDay" value="' + day + '"> ' + day + '</label>';
+                }).join('');
+            }
+            if (selectedSvc && sel) sel.value = String(selectedSvc.id);
+        }
+
+        window.handleWaitlistJoin = function (event) {
+            if (event) event.preventDefault();
+            var err = document.getElementById('waitlistErr');
+            function fail(msg) {
+                if (err) { err.textContent = msg; err.classList.remove('hidden'); }
+                return false;
+            }
+            if (!publicWaitlistOn()) return fail('The waitlist is not open on this page.');
+            var sel = document.getElementById('waitlistService');
+            var days = [].map.call(document.querySelectorAll('#waitlistForm input[name="waitlistDay"]:checked'), function (el) { return el.value; });
+            var windows = [].map.call(document.querySelectorAll('#waitlistForm input[name="waitlistWindow"]:checked'), function (el) { return el.value; });
+            var name = ((document.getElementById('waitlistName') || {}).value || '').trim();
+            var email = ((document.getElementById('waitlistEmail') || {}).value || '').trim();
+            var phone = ((document.getElementById('waitlistPhone') || {}).value || '').trim();
+            if (!name || !email || !days.length || !windows.length) return fail('Choose a service, the days and times that work, and add your name and email.');
+            var btn = document.getElementById('waitlistSubmitBtn');
+            if (btn) btn.disabled = true;
+            waitlistPostPublic({
+                action: 'waitlist_join',
+                serviceId: sel ? sel.value : '',
+                name: name,
+                email: email,
+                phone: phone,
+                days: days,
+                windows: windows
+            }).then(function (data) {
+                if (btn) btn.disabled = false;
+                if (!data || data.ok !== true) return fail('You were not added. Check the fields and try again.');
+                var form = document.getElementById('waitlistForm');
+                var open = document.getElementById('waitlistOpenBtn');
+                if (form) form.classList.add('hidden');
+                if (open) open.classList.add('hidden');
+                var done = document.getElementById('waitlistDone');
+                if (done) {
+                    done.textContent = data.already
+                        ? "You're already on the list for that service."
+                        : "You're on the list. Check your email for a link to leave it. The list drops you after 30 days, or when you book.";
+                    done.classList.remove('hidden');
+                }
+            });
+            return false;
+        };
+
+        function applyClaimedSlot(data) {
+            var slot = data && data.slot;
+            if (!slot) return;
+            showWaitlistLine('waitlistClaimBanner', 'This time opened up. Finish booking below. Deposits and payment rules still apply. Nothing is booked until you confirm.');
+            var card = document.getElementById('waitlistCard');
+            if (card) card.classList.remove('hidden');
+            if (slot.serviceId != null && typeof selectSvc === 'function') selectSvc(slot.serviceId);
+            if (slot.date && typeof selectDate === 'function') selectDate(slot.date);
+            if (slot.time && typeof selectTime === 'function') selectTime(slot.time);
+            var who = data.entry || {};
+            var name = document.getElementById('pubClientName');
+            var email = document.getElementById('pubClientEmail');
+            var phone = document.getElementById('pubClientPhone');
+            if (name && !name.value && who.name) name.value = who.name;
+            if (email && !email.value && who.email) email.value = who.email;
+            if (phone && !phone.value && who.phone) phone.value = who.phone;
+            var form = document.querySelector('form[onsubmit="handlePublicBookingSubmit(event)"]');
+            if (form && form.scrollIntoView) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function bootPublicWaitlist() {
+            var card = document.getElementById('waitlistCard');
+            if (publicWaitlistOn() && card) {
+                card.classList.remove('hidden');
+                setupWaitlistForm();
+            }
+            var leave = waitlistQuery('leave');
+            var claim = waitlistQuery('claim');
+            if (leave) {
+                if (card) card.classList.remove('hidden');
+                waitlistPostPublic({ action: 'waitlist_leave', token: leave }).then(function (data) {
+                    showWaitlistLine('waitlistLeft', (data && data.ok) ? "You're off the list." : 'That leave link is no longer valid.');
+                });
+            }
+            if (claim) {
+                if (card) card.classList.remove('hidden');
+                waitlistPostPublic({ action: 'waitlist_claim', token: claim }).then(function (data) {
+                    if (data && data.ok) applyClaimedSlot(data);
+                    else if (data && data.error === 'just_taken') showWaitlistLine('waitlistTaken', data.message || "That time was just taken. You're still on the list.");
+                    else showWaitlistLine('waitlistTaken', 'That claim link is no longer valid.');
+                });
+            }
+        }
+
         window.addEventListener('DOMContentLoaded', function () {
             if (schediBookingsClosed(tenantData)) {
                 schediShowBookingsClosed();
@@ -32102,6 +32616,7 @@ function paintBizHeader() {
             generateDynamicTimeSlots();
             renderPay();
             updateRecurrencePreview();
+            try { bootPublicWaitlist(); } catch (errWaitlist) {}
             if (typeof SCHEDULE_PAY_RETURN !== 'undefined' && (SCHEDULE_PAY_RETURN === 'success' || SCHEDULE_PAY_RETURN === 'cancel')) {
                 var payBanner = document.createElement('div');
                 payBanner.setAttribute('role', 'status');
