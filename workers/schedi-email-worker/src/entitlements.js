@@ -80,6 +80,12 @@ export function applyOwnerEntitlementLock(incomingPub, storedPub, storedPriv) {
       ignored.push('allowRecurringBookings');
     }
 
+    // Cancellation list is Pro only and stays off unless a Pro owner turned it on.
+    if (pub.waitlistEnabled === true && (storedPub || {}).waitlistEnabled !== true) {
+      pub.waitlistEnabled = false;
+      ignored.push('waitlistEnabled');
+    }
+
     const sg = isObj((storedPub || {}).paymentGateways) ? storedPub.paymentGateways : {};
     if (isObj(pub.paymentGateways)) {
       const gw = Object.assign({}, pub.paymentGateways);
