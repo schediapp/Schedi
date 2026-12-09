@@ -218,6 +218,19 @@ describe("glasses owner token and booking decisions", () => {
       deps({ appointments: [] }),
     );
     expect(again.status).toBe(200);
+    const after = await handleGlassesHttp(
+      request("/api/glasses/token", {
+        origin: "https://schedi.app",
+        body: { action: "list", session: "owner-session", tenantId: TENANT },
+      }),
+      env,
+      "/api/glasses/token",
+      deps({ appointments: [] }),
+    );
+    const afterBody = await after.json() as { tokens: { id: string; revokedAt?: string }[] };
+    expect(afterBody.tokens.filter((row) => !row.revokedAt)).toEqual([]);
+    expect(afterBody.tokens.some((row) => row.id === created.data.id && row.revokedAt)).toBe(true);
+    expect(store.store.has("glassesTok:" + hash)).toBe(false);
     const feed = await handleGlassesHttp(
       request("/api/glasses/feed", { origin: "http://127.0.0.1:5173", token: created.data.token }),
       env,
@@ -631,5 +644,18 @@ describe("glasses owner token and booking decisions", () => {
     expect(html).toContain("https://schedi.app/api/glasses/token");
     expect(html).toContain("schediGlassesCreate");
     expect(html).toContain("schediGlassesRevoke");
+    const start = html.indexOf("function jsArg(v)");
+    const end = html.indexOf("function uid(prefix)");
+    const jsArgSrc = html.slice(start, end);
+    const line = html.split("\n").find((row) => row.includes("schediGlassesRevoke("));
+    expect(line).toBeTruthy();
+    const expr = String(line).trim().replace(/\s*\+\s*$/, "");
+    const row = { id: "a1b2c3d4e5f60718", last4: "0718", createdAt: "2026-12-09T16:00:00.000Z" };
+    const built = new Function("row", "esc", `${jsArgSrc}\nreturn ${expr};`)(row, (value: unknown) => String(value ?? ""));
+    const attr = /onclick="([^"]*)"/.exec(built);
+    expect(attr).toBeTruthy();
+    let received = "";
+    new Function("schediGlassesRevoke", String(attr && attr[1]))((id: string) => { received = id; });
+    expect(received).toBe(row.id);
   });
 });

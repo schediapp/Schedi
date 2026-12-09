@@ -25624,7 +25624,7 @@ function schediQrCardPixels(text, color) {
                 try { when = row.createdAt ? new Date(row.createdAt).toLocaleDateString() : ''; } catch (errDate) { when = ''; }
                 return '<div class="flex items-center justify-between gap-2 py-1">' +
                     '<span>Token ····' + esc(row.last4 || '') + (when ? (' · ' + esc(when)) : '') + '</span>' +
-                    '<button type="button" class="px-2 py-1 rounded-lg bg-slate-800 text-rose-300 border border-slate-700" onclick="schediGlassesRevoke(\'' + jsArg(row.id) + '\')">Revoke</button>' +
+                    '<button type="button" class="px-2 py-1 rounded-lg bg-slate-800 text-rose-300 border border-slate-700" onclick="schediGlassesRevoke(' + jsArg(row.id) + ')">Revoke</button>' +
                     '</div>';
             }).join('');
         };
