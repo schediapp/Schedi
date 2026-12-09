@@ -136,7 +136,7 @@ export function contentSecurityPolicy(html: boolean): string {
     "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
     "font-src 'self' data: https://cdnjs.cloudflare.com",
     "img-src 'self' data: blob: https:",
-    `connect-src 'self' https://schedi.app https://schedi-connect-production.up.railway.app https://*.googleapis.com https://*.firebasestorage.app https://*.firebaseio.com wss://*.firebaseio.com ${WEB_ANALYTICS_CONNECT_ORIGIN}`,
+    `connect-src 'self' https://schedi.app https://connect.schedi.app https://*.googleapis.com https://*.firebasestorage.app https://*.firebaseio.com wss://*.firebaseio.com ${WEB_ANALYTICS_CONNECT_ORIGIN}`,
     "frame-src 'self' https://js.stripe.com https://hooks.stripe.com https://checkout.stripe.com https://www.youtube-nocookie.com",
     "manifest-src 'self'",
   ].join("; ");

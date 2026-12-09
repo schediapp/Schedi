@@ -1884,7 +1884,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                                     <div class="font-bold text-white">Credit / Debit Card (Stripe)</div>
                                     <div id="tenantPayCardNote" class="text-[11px] text-slate-400">Accept card as one option. Clients still choose how to pay. Pro only. Clients see card only when this account is Ready.</div>
                                     <p class="text-[11px] text-slate-400"><span id="tenantPayCardStatus">Not started</span></p>
-                                    <p id="tenantPayCardSetup" class="text-[11px]"><a id="tenantPayCardSetupLink" href="https://schedi-connect-production.up.railway.app/portal">Set up Stripe</a></p>
+                                    <p id="tenantPayCardSetup" class="text-[11px]"><a id="tenantPayCardSetupLink" href="https://connect.schedi.app/portal">Set up Stripe</a></p>
                                 </div>
                             </div>
                             <input type="checkbox" id="tenantPayCardCheck" class="w-4 h-4 accent-brand-500 rounded cursor-pointer">
@@ -11152,8 +11152,8 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 if (cardSetupLink) {
                     cardSetupLink.textContent = 'Set up Stripe';
                     cardSetupLink.href = stripeStatus === 'in_progress'
-                        ? 'https://schedi-connect-production.up.railway.app/portal#stripe-setup'
-                        : 'https://schedi-connect-production.up.railway.app/portal';
+                        ? 'https://connect.schedi.app/portal#stripe-setup'
+                        : 'https://connect.schedi.app/portal';
                 }
             }
             var dep = ensureDepositSettings(tenant);
@@ -15171,7 +15171,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
         } catch (err) {}
 
         var STRIPE_CHECKOUT_ENDPOINT = "https://schedi.app/billing/booking-checkout";
-        var CONNECT_PUBLIC_CHECKOUT = "https://schedi-connect-production.up.railway.app/api/public-checkout";
+        var CONNECT_PUBLIC_CHECKOUT = "https://connect.schedi.app/api/public-checkout";
         var SCHEDULE_PAY_RETURN = ${JSON.stringify(payReturnFlag)};
         var SCHEDULE_PAY_KIND = ${JSON.stringify(payReturnKind)};
         var SCHEDULE_PAY_BOOKING = ${JSON.stringify(payReturnBooking)};

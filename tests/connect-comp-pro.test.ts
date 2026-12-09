@@ -89,7 +89,7 @@ describe("complimentary Pro counts as Pro for card setup", () => {
     });
     expect(comp.status).toBe(200);
     const url = new URL(String(comp.body.url));
-    expect(url.origin + url.pathname).toBe("https://schedi-connect-production.up.railway.app/api/connect/handoff");
+    expect(url.origin + url.pathname).toBe("https://connect.schedi.app/api/connect/handoff");
     expect(url.search).toBe("");
     expect(url.hash.startsWith("#t=")).toBe(true);
     expect(comp.body.url).not.toContain("checkout.stripe.com");

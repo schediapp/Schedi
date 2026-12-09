@@ -2,10 +2,10 @@
  * Schedi.app "Set up Stripe" hands the signed-in owner to the Connect app.
  * The token only names the business. Plan flags stay out of it. Connect
  * re-reads /billing/connect-plan when the link is opened. The token sits in
- * the URL fragment so Railway's request log does not record it.
+ * the URL fragment so the Connect request log does not record it.
  */
 
-export const CONNECT_APP_ORIGIN = "https://schedi-connect-production.up.railway.app";
+export const CONNECT_APP_ORIGIN = "https://connect.schedi.app";
 const HANDOFF_TTL_SECONDS = 2 * 60;
 
 export function connectCardEntitled(tenant) {

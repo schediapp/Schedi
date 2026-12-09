@@ -6,7 +6,7 @@
  */
 
 export const CARD_LINK_LATER_COPY = "Pay by card: we'll email you a secure payment link once your price is confirmed.";
-export const CONNECT_PUBLIC_CHECKOUT = "https://schedi-connect-production.up.railway.app/api/public-checkout";
+export const CONNECT_PUBLIC_CHECKOUT = "https://connect.schedi.app/api/public-checkout";
 
 function roundMoney(n) {
   const x = Number(n);

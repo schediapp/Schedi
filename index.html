@@ -22870,7 +22870,7 @@ function schediQrCardPixels(text, color) {
                 });
                 var data = {};
                 try { data = await res.json(); } catch (parseErr) { data = {}; }
-                if (data && /^https:\/\/schedi-connect-production\.up\.railway\.app\/api\/connect\/handoff#t=/.test(String(data.url || ''))) {
+                if (data && /^https:\/\/connect\.schedi\.app\/api\/connect\/handoff#t=/.test(String(data.url || ''))) {
                     window.location.assign(data.url);
                     return false;
                 }
@@ -30440,7 +30440,7 @@ function schediQrCardPixels(text, color) {
         } catch (err) {}
 
         var STRIPE_CHECKOUT_ENDPOINT = "https://schedi.app/billing/booking-checkout";
-        var CONNECT_PUBLIC_CHECKOUT = "https://schedi-connect-production.up.railway.app/api/public-checkout";
+        var CONNECT_PUBLIC_CHECKOUT = "https://connect.schedi.app/api/public-checkout";
         var SCHEDULE_PAY_RETURN = ${JSON.stringify(payReturnFlag)};
         var SCHEDULE_PAY_KIND = ${JSON.stringify(payReturnKind)};
         var SCHEDULE_PAY_BOOKING = ${JSON.stringify(payReturnBooking)};

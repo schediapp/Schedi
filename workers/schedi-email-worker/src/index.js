@@ -2919,7 +2919,7 @@ async function handleBookingCheckout(request, env, origin) {
   return json({ ok: true, url: connectUrl, purpose, amountCents: totalCents, mode: 'connect' }, 200, origin);
 }
 
-const CONNECT_PUBLIC_CHECKOUT = 'https://schedi-connect-production.up.railway.app/api/public-checkout';
+const CONNECT_PUBLIC_CHECKOUT = 'https://connect.schedi.app/api/public-checkout';
 
 function stripeHostedPayUrl(value) {
   try {
