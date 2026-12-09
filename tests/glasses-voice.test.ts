@@ -206,6 +206,10 @@ describe("glasses voice booking", () => {
       choices: [{ text: '\n{"client":"Luis Ortega","service":"Portrait session","date":"2026-12-10","time":"3:00 PM"}' }],
     });
     expect(parsed).toMatchObject({ client: "Luis Ortega", service: "Portrait session", time: "3:00 PM" });
+    const parts = parseModelJson({
+      choices: [{ message: { content: [{ type: "text", text: '{"client":"Ana Ruiz","service":"Headshot","date":"2026-12-10","time":"1:00 PM"}' }] } }],
+    });
+    expect(parts.client).toBe("Ana Ruiz");
   });
 
   it("uses a current Workers AI model and retries when the first call fails", async () => {

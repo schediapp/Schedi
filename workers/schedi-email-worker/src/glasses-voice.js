@@ -273,13 +273,30 @@ export function draftFromExtraction(tenant, extracted, now) {
   };
 }
 
+function messageText(message) {
+  if (!message) return '';
+  const content = message.content;
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    return content.map((part) => {
+      if (typeof part === 'string') return part;
+      if (part && typeof part.text === 'string') return part.text;
+      if (part && typeof part.content === 'string') return part.content;
+      return '';
+    }).join('');
+  }
+  return typeof message.reasoning_content === 'string' ? message.reasoning_content : '';
+}
+
 export function parseModelJson(result) {
   let value = result && (result.response || result.result || result);
   if (value && typeof value === 'object' && typeof value.response === 'string') value = value.response;
   if (value && typeof value === 'object' && Array.isArray(value.choices) && value.choices[0]) {
     const choice = value.choices[0];
-    const content = choice.message && (typeof choice.message.content === 'string' ? choice.message.content : '');
-    value = (typeof choice.text === 'string' && choice.text.trim()) || content || value;
+    const text = typeof choice.text === 'string' ? choice.text : '';
+    const content = messageText(choice.message);
+    const reasoning = choice.message && typeof choice.message.reasoning_content === 'string' ? choice.message.reasoning_content : '';
+    value = [text, content, reasoning].filter(Boolean).join('\n') || value;
   }
   if (typeof value === 'string') {
     const start = value.indexOf('{');
