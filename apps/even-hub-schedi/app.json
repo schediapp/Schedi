@@ -1,0 +1,16 @@
+{
+  "package_id": "app.schedi.owner-glasses",
+  "name": "Schedi",
+  "version": "0.1.0",
+  "edition": "202601",
+  "min_sdk_version": "0.0.16",
+  "entrypoint": "index.html",
+  "permissions": [
+    {
+      "name": "network",
+      "desc": "Read booking requests and accept or deny them on schedi.app.",
+      "whitelist": ["https://schedi.app", "https://www.schedi.app"]
+    }
+  ],
+  "supported_languages": ["en"]
+}

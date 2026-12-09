@@ -1,0 +1,102 @@
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", sans-serif;
+  background: #0b1220;
+  color: #e5e7eb;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.25rem 1rem 2.5rem;
+}
+
+h1 {
+  font-size: 1.35rem;
+  margin: 0 0 0.25rem;
+}
+
+.lead, .hint, .status {
+  color: #94a3b8;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+label {
+  display: block;
+  margin: 1rem 0 0.35rem;
+  font-size: 0.8rem;
+}
+
+textarea, input {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 0.7rem;
+  border: 1px solid #334155;
+  background: #020617;
+  color: #f8fafc;
+  padding: 0.7rem 0.8rem;
+  font: 0.85rem/1.4 ui-monospace, monospace;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+button {
+  border: 0;
+  border-radius: 0.7rem;
+  padding: 0.65rem 0.9rem;
+  font-weight: 700;
+  background: #34d399;
+  color: #042f2e;
+}
+
+button.ghost {
+  background: #1e293b;
+  color: #e2e8f0;
+}
+
+.lens {
+  margin-top: 1.25rem;
+  width: min(100%, 576px);
+  aspect-ratio: 576 / 288;
+  box-sizing: border-box;
+  padding: 0.8rem 0.9rem;
+  border-radius: 1.4rem;
+  background: #031406;
+  color: #7dff6b;
+  font: 15px/1.35 ui-monospace, monospace;
+  white-space: pre-wrap;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+}
+
+.controls button {
+  background: #14532d;
+  color: #dcfce7;
+}
+
+.notices {
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: #cbd5e1;
+  font-size: 0.85rem;
+}
+
+.notices li + li {
+  margin-top: 0.35rem;
+}

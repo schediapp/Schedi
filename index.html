@@ -6844,6 +6844,21 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
                         </div>
                     </div>
 
+                    <div id="glassesTokenCard" class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-3 max-w-xl">
+                        <div>
+                            <h3 class="font-bold text-white text-sm">Even glasses</h3>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Create a token for the Schedi app on Even Hub. It can list booking requests and accept or deny them. The token is shown once. Revoke it here if you lose the glasses.</p>
+                        </div>
+                        <div id="glassesTokenList" class="text-[11px] text-slate-400">No glasses token yet.</div>
+                        <textarea id="glassesTokenSecret" readonly rows="2" class="hidden w-full px-3 py-2 rounded-lg glass-input font-mono text-[11px]" aria-label="Glasses token"></textarea>
+                        <p id="glassesTokenHint" class="hidden text-[11px] text-amber-200/90">Copy this into the Even Hub app on your phone. Schedi cannot show it again.</p>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" id="glassesTokenCreate" onclick="schediGlassesCreate()" class="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-slate-950 font-bold text-xs">Create glasses token</button>
+                            <button type="button" id="glassesTokenCopy" onclick="schediGlassesCopy()" class="hidden px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold border border-slate-700 text-xs">Copy token</button>
+                            <button type="button" onclick="schediGlassesRefresh()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold border border-slate-700 text-xs">Refresh</button>
+                        </div>
+                    </div>
+
                     <div>
                         <h3 class="text-lg font-bold text-white">Email Booking Confirmations</h3>
                         <p class="text-xs text-slate-400">Choose which emails Schedi sends your clients about their bookings, whether they book online or you add the booking yourself.</p>
@@ -15831,6 +15846,9 @@ function schediQrCardPixels(text, color) {
             var hoursSave = document.getElementById('tenantHoursSaveBtn');
             if (hoursSave) hoursSave.textContent = current === 'profile' ? 'Save booking page' : 'Save Operating Hours';
             try { paintOwnerHelpLinks(); } catch (errHelp) {}
+            if (current === 'emails' && typeof window.schediGlassesRefresh === 'function') {
+                try { window.schediGlassesRefresh(); } catch (errGlasses) {}
+            }
         }
 
         function schediDashClearAddPick() {
@@ -25576,6 +25594,125 @@ function schediQrCardPixels(text, color) {
             event.preventDefault();
             window.closeSeriesEmailPreview();
         });
+
+        window.schediGlassesRefresh = async function () {
+            if (window.__SCHEDI_DEMO) return;
+            var box = document.getElementById('glassesTokenList');
+            if (!box) return;
+            var tenant = null;
+            try { tenant = getTenant(); } catch (errTenant) { tenant = null; }
+            var session = typeof schediAuthSession === 'function' ? schediAuthSession() : '';
+            if (!tenant || !tenant.id || !session) return;
+            var result = null;
+            try { result = await schediGlassesCall('list'); } catch (errCall) { result = null; }
+            if (!result || !result.res) return;
+            if (result.res.status === 401) {
+                box.textContent = 'Sign in again to manage glasses tokens.';
+                return;
+            }
+            if (!result.res.ok || !result.data || !result.data.ok) {
+                box.textContent = 'Could not load glasses tokens.';
+                return;
+            }
+            var tokens = (result.data.tokens || []).filter(function (row) { return row && !row.revokedAt; });
+            if (!tokens.length) {
+                box.textContent = 'No glasses token yet.';
+                return;
+            }
+            box.innerHTML = tokens.map(function (row) {
+                var when = '';
+                try { when = row.createdAt ? new Date(row.createdAt).toLocaleDateString() : ''; } catch (errDate) { when = ''; }
+                return '<div class="flex items-center justify-between gap-2 py-1">' +
+                    '<span>Token ····' + esc(row.last4 || '') + (when ? (' · ' + esc(when)) : '') + '</span>' +
+                    '<button type="button" class="px-2 py-1 rounded-lg bg-slate-800 text-rose-300 border border-slate-700" onclick="schediGlassesRevoke(\'' + jsArg(row.id) + '\')">Revoke</button>' +
+                    '</div>';
+            }).join('');
+        };
+
+        async function schediGlassesCall(action, extra) {
+            var tenant = getTenant();
+            if (!tenant || !tenant.id) return null;
+            var session = schediAuthSession();
+            if (!session) return { res: { ok: false, status: 401 }, data: { error: 'session_required' } };
+            var res = await fetch('https://schedi.app/api/glasses/token', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(Object.assign({ action: action, session: session, tenantId: tenant.id }, extra || {}))
+            });
+            var data = {};
+            try { data = await res.json(); } catch (errJson) { data = {}; }
+            return { res: res, data: data };
+        }
+
+        window.schediGlassesCreate = async function () {
+            if (window.__SCHEDI_DEMO) {
+                showToast('Demo mode does not create a glasses token.', 'info');
+                return;
+            }
+            var result = null;
+            try { result = await schediGlassesCall('create'); } catch (errCall) { result = null; }
+            if (!result || !result.res) {
+                showToast('Could not create a glasses token.', 'error');
+                return;
+            }
+            if (result.data && result.data.error === 'token_limit') {
+                showToast('Revoke an old glasses token first. Three can be active.', 'error');
+                return;
+            }
+            if (!result.res.ok || !result.data || !result.data.token) {
+                showToast(result.res.status === 401 ? 'Sign in again to create a glasses token.' : 'Could not create a glasses token.', 'error');
+                return;
+            }
+            var secret = document.getElementById('glassesTokenSecret');
+            var hint = document.getElementById('glassesTokenHint');
+            var copy = document.getElementById('glassesTokenCopy');
+            if (secret) {
+                secret.value = result.data.token;
+                secret.classList.remove('hidden');
+            }
+            if (hint) hint.classList.remove('hidden');
+            if (copy) copy.classList.remove('hidden');
+            showToast('Glasses token created. Copy it into Even Hub.', 'success');
+            try { await window.schediGlassesRefresh(); } catch (errRefresh) {}
+        };
+
+        window.schediGlassesCopy = function () {
+            var secret = document.getElementById('glassesTokenSecret');
+            var value = secret ? String(secret.value || '') : '';
+            if (!value) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(value).then(function () {
+                    showToast('Glasses token copied.', 'success');
+                }, function () {
+                    showToast('Select the token and copy it.', 'info');
+                });
+                return;
+            }
+            try { secret.focus(); secret.select(); } catch (errSelect) {}
+            showToast('Select the token and copy it.', 'info');
+        };
+
+        window.schediGlassesRevoke = async function (id) {
+            if (!id) return;
+            if (!window.confirm('Revoke this glasses token? The glasses will stop until you create a new one.')) return;
+            var result = null;
+            try { result = await schediGlassesCall('revoke', { id: id }); } catch (errCall) { result = null; }
+            if (!result || !result.res || !result.res.ok) {
+                showToast('Could not revoke that glasses token.', 'error');
+                return;
+            }
+            var secret = document.getElementById('glassesTokenSecret');
+            if (secret) {
+                secret.value = '';
+                secret.classList.add('hidden');
+            }
+            var hint = document.getElementById('glassesTokenHint');
+            if (hint) hint.classList.add('hidden');
+            var copy = document.getElementById('glassesTokenCopy');
+            if (copy) copy.classList.add('hidden');
+            showToast('Glasses token revoked.', 'info');
+            try { await window.schediGlassesRefresh(); } catch (errRefresh) {}
+        };
 
         window.handleSaveTenantNotifications = function(e) {
             e.preventDefault();

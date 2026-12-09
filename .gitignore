@@ -5,3 +5,4 @@ data
 .env.local
 *.log
 tsconfig.tsbuildinfo
+apps/even-hub-schedi/dist

@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import { hubEvents, initialState, lensText, listLabel, reduce, type RequestRow } from "../apps/even-hub-schedi/src/flow";
+
+const rows: RequestRow[] = [
+  { id: "BK-1", client: "Luis Ortega", service: "Portrait", when: "Wed, Dec 9 · 3:00 PM", note: "Outdoor", deposit: "" },
+  { id: "BK-2", client: "Ana Ruiz", service: "Headshot", when: "Thu, Dec 10 · 1:00 PM", note: "", deposit: "Deposit not paid" },
+];
+
+function apply(start = reduce(initialState(), { type: "rows", rows }).state, events: Parameters<typeof reduce>[1][] = []) {
+  let state = start;
+  let commit: "approve" | "deny" | null = null;
+  for (const event of events) {
+    const next = reduce(state, event);
+    state = next.state;
+    commit = next.commit;
+  }
+  return { state, commit };
+}
+
+describe("glasses lens flow", () => {
+  it("keeps a list label inside the glasses byte limit", () => {
+    const label = listLabel({
+      id: "BK-1",
+      client: "A very long client name that will not fit on one glasses row",
+      service: "Portrait",
+      when: "Wed, Dec 9 · 3:00 PM",
+      note: "",
+      deposit: "",
+    });
+    expect(new TextEncoder().encode(label).length).toBeLessThanOrEqual(60);
+    expect(label.endsWith("...")).toBe(true);
+  });
+
+  it("scrolls, opens, and requires a second step before deny", () => {
+    const listed = apply();
+    expect(listed.state.screen).toBe("list");
+    expect(lensText(listed.state)).toContain("Luis Ortega");
+
+    const moved = apply(listed.state, [{ type: "scroll", dir: 1 }]);
+    expect(moved.state.index).toBe(1);
+
+    const opened = apply(moved.state, [{ type: "tap" }]);
+    expect(opened.state.screen).toBe("detail");
+    expect(opened.state.openId).toBe("BK-2");
+    expect(opened.commit).toBeNull();
+    expect(lensText(opened.state)).toContain("Double-tap: Deny");
+
+    const armed = apply(opened.state, [{ type: "double" }]);
+    expect(armed.state.screen).toBe("confirm");
+    expect(armed.state.decision).toBe("deny");
+    expect(armed.commit).toBeNull();
+    expect(lensText(armed.state)).toContain("Deny Ana Ruiz?");
+
+    const cancelled = apply(armed.state, [{ type: "tap" }]);
+    expect(cancelled.state.screen).toBe("detail");
+    expect(cancelled.commit).toBeNull();
+
+    const committed = apply(cancelled.state, [{ type: "double" }, { type: "double" }]);
+    expect(committed.commit).toBe("deny");
+  });
+
+  it("accepts only after confirm, and a list double-tap does not deny", () => {
+    const opened = apply(undefined, [{ type: "tap" }]);
+    expect(opened.state.openId).toBe("BK-1");
+    const armed = apply(opened.state, [{ type: "tap" }]);
+    expect(armed.state.decision).toBe("approve");
+    expect(armed.commit).toBeNull();
+    const yes = apply(armed.state, [{ type: "double" }]);
+    expect(yes.commit).toBe("approve");
+
+    const fromList = hubEvents({ listEvent: { eventType: 3, currentSelectItemIndex: 0 } }, "list");
+    expect(fromList).toEqual([{ type: "focus", index: 0 }, { type: "tap" }]);
+    const after = apply(undefined, fromList);
+    expect(after.state.screen).toBe("detail");
+    expect(after.commit).toBeNull();
+  });
+
+  it("uses a temple tap as a click and keeps confirm from a single tap", () => {
+    const detail = apply(undefined, [{ type: "tap" }]).state;
+    const events = hubEvents({ sysEvent: {} }, detail.screen);
+    expect(events).toEqual([{ type: "tap" }]);
+    const confirm = apply(detail, events);
+    expect(confirm.state.screen).toBe("confirm");
+    expect(confirm.commit).toBeNull();
+    const back = hubEvents({ textEvent: { eventType: 2 } }, "confirm");
+    expect(apply(confirm.state, back).state.screen).toBe("detail");
+  });
+});

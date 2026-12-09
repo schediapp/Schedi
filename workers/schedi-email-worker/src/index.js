@@ -38,6 +38,7 @@ import { adminAuthHeaders } from './firebase-admin.js';
 import { handleProfileRequest } from './profile-store.js';
 import { handleLogoUpload } from './logo-upload.js';
 import { handlePushTokenHttp, handlePushTestHttp } from './owner-push.js';
+import { handleGlassesHttp } from './glasses-api.js';
 import { applyCancellationFee, cancellationFeeSentence } from './cancellation-fee.js';
 import { handleOpsSnapshotHttp, runOpsSnapshotCron } from './ops-snapshot.js';
 import { handleDefaultPasswordAudit } from './default-password-audit.js';
@@ -3343,6 +3344,15 @@ export default {
     }
     if (path === '/api/push-test') {
       return handlePushTestHttp(request, env, origin, { isAllowedOrigin, rateLimitOk });
+    }
+    if (path === '/api/glasses' || path.startsWith('/api/glasses/')) {
+      return handleGlassesHttp(request, env, path, {
+        readSession,
+        sendResend,
+        sendSms: sendBookingConfirmationSms,
+        getTenant: async (env2, tenantId) => getTenantById(env2, await firebaseAnonymousToken(env2), tenantId),
+        persist: async (env2, tenantId, appointments) => persistTenantAppointments(env2, await firebaseAnonymousToken(env2), tenantId, appointments),
+      });
     }
     if (path === '/api/page-visits') {
       if (request.method === 'OPTIONS') {

@@ -82,6 +82,11 @@ zone_name = "schedi.app"
 pattern = "schedi.app/api/push-test*"
 zone_name = "schedi.app"
 
+# Even Hub glasses: owner token, pending requests, accept/deny. Not a portal session.
+[[routes]]
+pattern = "schedi.app/api/glasses*"
+zone_name = "schedi.app"
+
 # Owner Reports reads booking-page visit totals. schedi-web writes them to the
 # Workers Analytics Engine dataset schedi_page_visits (binding PAGE_VISITS in
 # the repo-root wrangler.jsonc). This worker does not write visits and does not
