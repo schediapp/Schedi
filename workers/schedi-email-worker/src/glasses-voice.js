@@ -318,16 +318,19 @@ export async function extractFields(env, transcript, tenant, today) {
         + '. Services: ' + services + '. Transcript: ' + clip(transcript, 2000),
     },
   ];
-  // Gemma accepts a messages array. JSON mode is tried second because some models reject it.
+  // JSON mode first. A 200 that is prose, not fields, is not a usable extraction.
   const attempts = [
-    { messages, max_tokens: 200 },
     { messages, response_format: { type: 'json_object' }, max_tokens: 200 },
-    { prompt: messages.map((msg) => msg.content).join('\n'), max_tokens: 200 },
+    { messages, max_tokens: 200 },
+    { prompt: messages.map((msg) => msg.content).join('\n\n') + '\n\nJSON only.', max_tokens: 200 },
   ];
   let last = 'extract_failed';
   for (const body of attempts) {
     try {
-      return parseModelJson(await env.AI.run(VOICE_LLM_MODEL, body));
+      const result = await env.AI.run(VOICE_LLM_MODEL, body);
+      const parsed = parseModelJson(result);
+      if (parsed.client || parsed.service || parsed.date || parsed.time) return parsed;
+      last = clip(typeof result === 'string' ? result : JSON.stringify(result), 180) || 'empty_extraction';
     } catch (err) {
       last = clip(err && (err.message || err), 180) || last;
     }

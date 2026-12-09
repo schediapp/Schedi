@@ -208,7 +208,7 @@ describe("glasses voice booking", () => {
     (env as { AI?: { run: (model: string, body: { response_format?: unknown }) => Promise<unknown> } }).AI = {
       run: async (_model, _body) => {
         calls += 1;
-        if (calls === 1) throw new Error("5028: model was deprecated");
+        if (calls === 1) return { response: "I think they want a portrait." };
         return { response: JSON.stringify({ client: "Luis Ortega", service: "Portrait session", date: "2026-12-10", time: "3:00 PM" }) };
       },
     };
