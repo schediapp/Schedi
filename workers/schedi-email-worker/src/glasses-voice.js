@@ -17,7 +17,8 @@ import {
 } from './private-bookings.js';
 
 export const WHISPER_MODEL = '@cf/openai/whisper';
-export const VOICE_LLM_MODEL = '@cf/meta/llama-3.1-8b-instruct';
+// llama-3.1-8b-instruct returned 5028 after its 2026-05-30 deprecation.
+export const VOICE_LLM_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
@@ -317,10 +318,10 @@ export async function extractFields(env, transcript, tenant, today) {
         + '. Services: ' + services + '. Transcript: ' + clip(transcript, 2000),
     },
   ];
-  // JSON mode is rejected by this model on the account binding. Plain text still returns JSON.
+  // Gemma accepts a messages array. JSON mode is tried second because some models reject it.
   const attempts = [
-    { messages, response_format: { type: 'json_object' }, max_tokens: 200 },
     { messages, max_tokens: 200 },
+    { messages, response_format: { type: 'json_object' }, max_tokens: 200 },
     { prompt: messages.map((msg) => msg.content).join('\n'), max_tokens: 200 },
   ];
   let last = 'extract_failed';

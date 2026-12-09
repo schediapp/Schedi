@@ -7,6 +7,7 @@ vi.mock("../workers/schedi-email-worker/src/firebase-admin.js", () => ({
 
 import { readSession } from "../workers/schedi-email-worker/src/owner-auth.js";
 import { handleGlassesHttp } from "../workers/schedi-email-worker/src/glasses-api.js";
+import { VOICE_LLM_MODEL } from "../workers/schedi-email-worker/src/glasses-voice.js";
 
 const TENANT = "sample-studio";
 const PEPPER = "test-pepper";
@@ -199,14 +200,15 @@ describe("glasses voice booking", () => {
     expect(sent).toHaveLength(0);
   });
 
-  it("retries extraction when JSON mode is rejected", async () => {
+  it("uses a current Workers AI model and retries when the first call fails", async () => {
+    expect(VOICE_LLM_MODEL).toBe("@cf/google/gemma-4-26b-a4b-it");
     const { env, deps, saved } = harness();
     delete deps.extract;
     let calls = 0;
     (env as { AI?: { run: (model: string, body: { response_format?: unknown }) => Promise<unknown> } }).AI = {
-      run: async (_model, body) => {
+      run: async (_model, _body) => {
         calls += 1;
-        if (body.response_format) throw new Error("response_format is not supported");
+        if (calls === 1) throw new Error("5028: model was deprecated");
         return { response: JSON.stringify({ client: "Luis Ortega", service: "Portrait session", date: "2026-12-10", time: "3:00 PM" }) };
       },
     };
