@@ -26,6 +26,10 @@ h1 {
   line-height: 1.45;
 }
 
+a {
+  color: #34d399;
+}
+
 label {
   display: block;
   margin: 1rem 0 0.35rem;

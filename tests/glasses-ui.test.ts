@@ -18,6 +18,11 @@ function apply(start = reduce(initialState(), { type: "rows", rows }).state, eve
 }
 
 describe("glasses lens flow", () => {
+  it("points a missing token at phone setup", () => {
+    expect(lensText(initialState())).toContain("No token yet.");
+    expect(lensText(initialState())).toContain("Set it up on your phone.");
+  });
+
   it("keeps a list label inside the glasses byte limit", () => {
     const label = listLabel({
       id: "BK-1",

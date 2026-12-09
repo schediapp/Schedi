@@ -79,7 +79,7 @@ function clamp(state: UiState, index: number): UiState {
 
 export function lensText(state: UiState): string {
   if (state.screen === "connect") {
-    return "Schedi\n\nOpen this screen on your phone and paste the glasses token from Emails.";
+    return "Schedi\n\nNo token yet.\nSet it up on your phone.";
   }
   if (state.screen === "loading") return "Schedi\n\nLoading requests…";
   if (state.screen === "error") return "Schedi\n\n" + (state.error || "Could not load.") + "\n\nTap to try again";

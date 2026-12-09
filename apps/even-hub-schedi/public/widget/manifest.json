@@ -28,10 +28,10 @@
     "endpoint": "https://schedi.app/api/glasses/notify"
   },
   "defaultData": {
-    "config": { "token": "preview" },
+    "config": { "token": "" },
     "response": {
-      "summary": "No requests",
-      "detail": "Nothing waiting"
+      "summary": "Connect Schedi",
+      "detail": "Set up on phone"
     }
   },
   "bindings": {

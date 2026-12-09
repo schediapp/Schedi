@@ -14,6 +14,8 @@ let glasses: Awaited<ReturnType<typeof connectBridge>> = null;
 app.innerHTML = `
   <h1>Schedi on your glasses</h1>
   <p class="lead">Paste the glasses token from Schedi → Emails → Even glasses. Pending requests show on the lenses. A single tap never denies a client.</p>
+  <p class="hint">Starter and Pro requests wait until you accept or deny them here. On Free, bookings confirm automatically, so nothing waits on the glasses.</p>
+  <p class="hint">No Schedi account? Sign up free at <a href="https://schedi.app/signup" target="_blank" rel="noopener">https://schedi.app/signup</a></p>
   <label for="token">Glasses token</label>
   <textarea id="token" rows="3" autocomplete="off" spellcheck="false" placeholder="sch_…"></textarea>
   <div class="row">

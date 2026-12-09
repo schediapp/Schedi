@@ -6,6 +6,8 @@ This talks to `https://schedi.app/api/glasses/*` on the `schedi-email-worker`. T
 
 ## Create the token
 
+No Schedi account yet? Sign up free at [https://schedi.app/signup](https://schedi.app/signup).
+
 1. Sign in to Schedi at [https://schedi.app/login](https://schedi.app/login).
 2. Open **Emails**.
 3. Under **Even glasses**, choose **Create glasses token**.
@@ -14,7 +16,7 @@ This talks to `https://schedi.app/api/glasses/*` on the `schedi-email-worker`. T
 
 The token is for one business. It is stored as a hash. **Revoke** on the Emails page stops the glasses immediately. You can have three active tokens. Create a new one if you lose the phone.
 
-Free-plan bookings are already confirmed, so Accept does nothing for them. Starter and Pro requests stay pending until you accept or deny.
+Free-plan bookings confirm on their own, so the glasses have nothing to approve. Starter and Pro requests stay pending until you accept or deny.
 
 ## What the glasses do
 
@@ -70,7 +72,7 @@ evenhub qr --url "http://<LAN-IP>:5173"
 
 Scan the code in the Even app. The glasses load this dev server. Edits reload without a new scan. If the phone cannot connect, check the firewall and that the phone can open `http://<LAN-IP>:5173` in a browser.
 
-Widget preview is separate: Even Hub → profile → Developer hub → Widget preview, and scan a QR for the same URL. Default card text is "No requests" until the token is saved.
+Widget preview is separate: Even Hub → profile → Developer hub → Widget preview, and scan a QR for the same URL. Until a token is saved, the card says "Connect Schedi" / "Set up on phone".
 
 ## Package
 
