@@ -32,6 +32,7 @@ export interface UiState {
   error: string;
   draft: VoiceDraft | null;
   voiceError: string;
+  voiceTranscript: string;
 }
 
 export type UiEvent =
@@ -46,7 +47,7 @@ export type UiEvent =
   | { type: "exit" }
   | { type: "arm-record" }
   | { type: "show-draft"; draft: VoiceDraft }
-  | { type: "show-voice-error"; message: string }
+  | { type: "show-voice-error"; message: string; transcript?: string }
   | { type: "back" }
   | { type: "menu"; id: number }
   | { type: "drop"; id: string; banner: string };
@@ -69,7 +70,16 @@ export function initialState(): UiState {
     error: "",
     draft: null,
     voiceError: "",
+    voiceTranscript: "",
   };
+}
+
+/** A clip under 50 ms of 16 kHz 16-bit mono is not a booking. Zero bytes means no frames arrived. */
+export function clipReject(bytes: number, hasToken: boolean): string | null {
+  if (!hasToken) return "Paste a token first.";
+  if (bytes <= 0) return "No audio captured.";
+  if (bytes < 1600) return "That clip was too short.";
+  return null;
 }
 
 export const NEW_BOOKING_ID = "new-booking";
@@ -115,7 +125,8 @@ export function lensText(state: UiState): string {
   if (state.screen === "empty") return "Schedi\n\nNo requests waiting." + (state.banner ? "\n\n" + state.banner : "") + "\n\nDouble-tap to exit.";
   if (state.screen === "record") return "New booking\n\nListening…\nTap to stop";
   if (state.screen === "voicefail") {
-    return "New booking\n\n" + (state.voiceError || "Couldn't understand.") + "\n\nTap to try again";
+    const heard = state.voiceTranscript ? "Heard:\n" + state.voiceTranscript.slice(0, 140) + "\n\n" : "";
+    return "New booking\n\n" + heard + (state.voiceError || "Couldn't understand.") + "\n\nTap to try again";
   }
   if (state.screen === "draft" && state.draft) {
     const heard = state.draft.transcript ? state.draft.transcript.slice(0, 80) + "\n\n" : "";
@@ -199,13 +210,19 @@ export function hubEvents(event: HubEvent, screen: Screen): UiEvent[] {
 export function reduce(state: UiState, event: UiEvent): ReduceResult {
   if (event.type === "exit") return result(state, null, false, isRootScreen(state.screen));
   if (event.type === "arm-record") {
-    return result({ ...state, screen: "record", openId: null, decision: null, voiceError: "", draft: null });
+    return result({ ...state, screen: "record", openId: null, decision: null, voiceError: "", voiceTranscript: "", draft: null });
   }
   if (event.type === "show-draft") {
-    return result({ ...state, screen: "draft", draft: event.draft, voiceError: "", decision: null });
+    return result({ ...state, screen: "draft", draft: event.draft, voiceError: "", voiceTranscript: "", decision: null });
   }
   if (event.type === "show-voice-error") {
-    return result({ ...state, screen: "voicefail", voiceError: event.message.slice(0, 120), draft: null });
+    return result({
+      ...state,
+      screen: "voicefail",
+      voiceError: event.message.slice(0, 120),
+      voiceTranscript: (event.transcript || "").slice(0, 180),
+      draft: null,
+    });
   }
   if (event.type === "connect") return result({ ...initialState(), screen: "connect" });
   if (event.type === "loading") return result({ ...state, screen: "loading", error: "" });
@@ -284,7 +301,7 @@ export function reduce(state: UiState, event: UiEvent): ReduceResult {
   if (event.type === "tap") {
     if (state.screen === "error") return result({ ...state, screen: "loading", error: "" }, null, true);
     if (state.screen === "voicefail" || state.screen === "draft") {
-      return result({ ...state, screen: "record", voiceError: "", draft: state.screen === "draft" ? null : state.draft });
+      return result({ ...state, screen: "record", voiceError: "", voiceTranscript: "", draft: state.screen === "draft" ? null : state.draft });
     }
     if (state.screen === "book") {
       return result({ ...state, screen: "list", index: 0, openId: null, decision: null, draft: null });

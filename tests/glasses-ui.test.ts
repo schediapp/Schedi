@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hubEvents, initialState, lensText, listLabel, reduce, type RequestRow } from "../apps/even-hub-schedi/src/flow";
+import { clipReject, hubEvents, initialState, lensText, listLabel, reduce, type RequestRow } from "../apps/even-hub-schedi/src/flow";
 
 const rows: RequestRow[] = [
   { id: "BK-1", client: "Luis Ortega", service: "Portrait", when: "Wed, Dec 9 · 3:00 PM", note: "Outdoor", deposit: "" },
@@ -130,6 +130,21 @@ describe("glasses lens flow", () => {
     const booked = apply(review.state, [{ type: "double" }]);
     expect(booked.commit).toBe("book");
     expect(reduce(listed.state, { type: "double" }).exit).toBe(true);
+  });
+
+  it("shows the heard transcript when a booking cannot be parsed", () => {
+    expect(clipReject(0, true)).toBe("No audio captured.");
+    expect(clipReject(100, true)).toBe("That clip was too short.");
+    expect(clipReject(32000, true)).toBeNull();
+    const failed = reduce(initialState(), {
+      type: "show-voice-error",
+      message: "Couldn't parse the booking.",
+      transcript: "Book Luis for a portrait tomorrow at 3",
+    });
+    expect(failed.state.screen).toBe("voicefail");
+    expect(lensText(failed.state)).toContain("Heard:");
+    expect(lensText(failed.state)).toContain("Book Luis for a portrait tomorrow at 3");
+    expect(lensText(failed.state)).toContain("Couldn't parse the booking.");
   });
 
   it("uses a temple tap as a click and keeps confirm from a single tap", () => {

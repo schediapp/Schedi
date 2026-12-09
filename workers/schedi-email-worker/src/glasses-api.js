@@ -1004,18 +1004,22 @@ async function handleVoiceBooking(request, env, origin, deps) {
     transcript = deps.transcribe
       ? await deps.transcribe(env, audio.bytes)
       : await transcribeWav(env, audio.bytes);
-  } catch (_) {
-    return respond({ ok: false, reason: 'Transcription failed.' }, 502, origin, true);
+  } catch (err) {
+    console.error('glasses-voice-transcribe', clip(err && (err.message || err), 180), 'bytes', audio.bytes.length);
+    return respond({ ok: false, reason: 'Transcription failed.', bytes: audio.bytes.length }, 502, origin, true);
   }
   transcript = clip(transcript, 2000);
-  if (!transcript) return respond({ ok: false, transcript: '', reason: "I couldn't hear a booking." }, 200, origin, true);
+  console.log('glasses-voice', JSON.stringify({ bytes: audio.bytes.length, transcriptChars: transcript.length }));
+  if (!transcript) return respond({ ok: false, transcript: '', reason: 'Transcript empty.', bytes: audio.bytes.length }, 200, origin, true);
   let extracted;
   try {
     extracted = deps.extract
       ? await deps.extract(env, transcript, loaded.tenant, isoInZone(now, loaded.tenant.timezone || loaded.tenant.timeZone))
       : await extractFields(env, transcript, loaded.tenant, isoInZone(now, loaded.tenant.timezone || loaded.tenant.timeZone));
-  } catch (_) {
-    return respond({ ok: false, transcript, reason: "I couldn't read that request." }, 502, origin, true);
+  } catch (err) {
+    const detail = clip(err && (err.message || err), 180);
+    console.error('glasses-voice-extract', detail, 'bytes', audio.bytes.length, 'transcriptChars', transcript.length);
+    return respond({ ok: false, transcript, reason: "Couldn't parse the booking.", detail }, 200, origin, true);
   }
   const draft = draftFromExtraction(loaded.tenant, extracted, now);
   if (!draft.ok) return respond({ ok: false, transcript, reason: draft.reason }, 200, origin, true);

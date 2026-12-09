@@ -306,22 +306,34 @@ export async function extractFields(env, transcript, tenant, today) {
     throw err;
   }
   const services = (tenant.services || []).map((svc) => svc && svc.name).filter(Boolean).join(', ');
-  const result = await env.AI.run(VOICE_LLM_MODEL, {
-    messages: [
-      {
-        role: 'system',
-        content: 'Extract a booking from speech. Reply with JSON only: {"client":"","service":"","date":"","time":""}. date is YYYY-MM-DD or a weekday. time is h:mm AM/PM. Use a service from the list when one fits. Leave a field empty when unsure. Never invent an email or phone.',
-      },
-      {
-        role: 'user',
-        content: 'Today is ' + today + ' in ' + ((tenant && (tenant.timezone || tenant.timeZone)) || 'America/New_York')
-          + '. Services: ' + services + '. Transcript: ' + clip(transcript, 2000),
-      },
-    ],
-    response_format: { type: 'json_object' },
-    max_tokens: 200,
-  });
-  return parseModelJson(result);
+  const messages = [
+    {
+      role: 'system',
+      content: 'Extract a booking from speech. Reply with JSON only: {"client":"","service":"","date":"","time":""}. date is YYYY-MM-DD or a weekday. time is h:mm AM/PM. Use a service from the list when one fits. Leave a field empty when unsure. Never invent an email or phone.',
+    },
+    {
+      role: 'user',
+      content: 'Today is ' + today + ' in ' + ((tenant && (tenant.timezone || tenant.timeZone)) || 'America/New_York')
+        + '. Services: ' + services + '. Transcript: ' + clip(transcript, 2000),
+    },
+  ];
+  // JSON mode is rejected by this model on the account binding. Plain text still returns JSON.
+  const attempts = [
+    { messages, response_format: { type: 'json_object' }, max_tokens: 200 },
+    { messages, max_tokens: 200 },
+    { prompt: messages.map((msg) => msg.content).join('\n'), max_tokens: 200 },
+  ];
+  let last = 'extract_failed';
+  for (const body of attempts) {
+    try {
+      return parseModelJson(await env.AI.run(VOICE_LLM_MODEL, body));
+    } catch (err) {
+      last = clip(err && (err.message || err), 180) || last;
+    }
+  }
+  const error = new Error(last);
+  error.code = 'extract_failed';
+  throw error;
 }
 
 export function buildConfirmedBooking(tenant, draft, contact) {

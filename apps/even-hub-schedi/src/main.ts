@@ -2,7 +2,7 @@ import "./style.css";
 import { AudioInputSource } from "@evenrealities/even_hub_sdk";
 import { apiBase, confirmVoice, decide, loadFeed, savedToken, saveToken, uploadVoice, type Feed } from "./api";
 import { connectBridge, mirrorToken, pushGlasses, readMirroredToken } from "./glasses";
-import { hubEvents, initialState, isRootScreen, lensText, reduce, type RequestRow, type UiState, type VoiceDraft } from "./flow";
+import { clipReject, hubEvents, initialState, isRootScreen, lensText, reduce, type RequestRow, type UiState, type VoiceDraft } from "./flow";
 import { wavFromPcm16 } from "./wav";
 
 const app = document.querySelector<HTMLElement>("#app");
@@ -120,8 +120,9 @@ async function finishRecording() {
   pcmChunks = [];
   pcmBytes = 0;
   const token = savedToken();
-  if (!token || bytes < 1600) {
-    state = reduce(state, { type: "show-voice-error", message: bytes < 1600 ? "That clip was too short." : "Paste a token first." }).state;
+  const rejected = clipReject(bytes, !!token);
+  if (rejected) {
+    state = reduce(state, { type: "show-voice-error", message: rejected }).state;
     paint();
     return;
   }
@@ -136,7 +137,11 @@ async function finishRecording() {
   try {
     const result = await uploadVoice(apiBase(), token, wavFromPcm16(pcm.subarray(0, bytes)));
     if (!result.ok || !result.draft) {
-      state = reduce(state, { type: "show-voice-error", message: result.reason || "Couldn't understand that." }).state;
+      state = reduce(state, {
+        type: "show-voice-error",
+        message: result.reason || "Couldn't understand that.",
+        transcript: result.transcript || "",
+      }).state;
     } else {
       state = reduce(state, { type: "show-draft", draft: result.draft as VoiceDraft }).state;
       statusEl.textContent = "Review the booking on the glasses.";
@@ -184,7 +189,7 @@ async function refresh() {
 
 function demoMode(): boolean {
   const flag = new URLSearchParams(window.location.search).get("demo");
-  return flag === "1" || flag === "record" || flag === "draft" || flag === "confirm";
+  return flag === "1" || flag === "record" || flag === "draft" || flag === "confirm" || flag === "fail";
 }
 
 function sampleDraft(): VoiceDraft {
@@ -349,7 +354,7 @@ function sampleRows(): RequestRow[] {
 }
 
 const demoFlag = new URLSearchParams(window.location.search).get("demo") || "";
-const demo = demoFlag === "1" || demoFlag === "record" || demoFlag === "draft" || demoFlag === "confirm";
+const demo = demoFlag === "1" || demoFlag === "record" || demoFlag === "draft" || demoFlag === "confirm" || demoFlag === "fail";
 tokenEl.value = savedToken();
 if (demo) {
   feed = {
@@ -363,6 +368,13 @@ if (demo) {
   if (demoFlag === "record") state = reduce(state, { type: "arm-record" }).state;
   if (demoFlag === "draft" || demoFlag === "confirm") state = reduce(state, { type: "show-draft", draft: sampleDraft() }).state;
   if (demoFlag === "confirm") state = reduce(state, { type: "double" }).state;
+  if (demoFlag === "fail") {
+    state = reduce(state, {
+      type: "show-voice-error",
+      message: "Couldn't parse the booking.",
+      transcript: "Book Luis for a portrait tomorrow at 3",
+    }).state;
+  }
   statusEl.textContent = "Sample data. Nothing is sent.";
 }
 paint();

@@ -199,6 +199,48 @@ describe("glasses voice booking", () => {
     expect(sent).toHaveLength(0);
   });
 
+  it("retries extraction when JSON mode is rejected", async () => {
+    const { env, deps, saved } = harness();
+    delete deps.extract;
+    let calls = 0;
+    (env as { AI?: { run: (model: string, body: { response_format?: unknown }) => Promise<unknown> } }).AI = {
+      run: async (_model, body) => {
+        calls += 1;
+        if (body.response_format) throw new Error("response_format is not supported");
+        return { response: JSON.stringify({ client: "Luis Ortega", service: "Portrait session", date: "2026-12-10", time: "3:00 PM" }) };
+      },
+    };
+    const secret = await token(env, deps);
+    const res = await handleGlassesHttp(
+      request("/api/glasses/voice-booking", { token: secret, body: wav() }),
+      env,
+      "/api/glasses/voice-booking",
+      deps,
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json() as { ok: boolean; draft: { client: string; time: string } };
+    expect(calls).toBe(2);
+    expect(body.ok).toBe(true);
+    expect(body.draft.client).toBe("Luis Ortega");
+    expect(saved).toHaveLength(0);
+  });
+
+  it("keeps the transcript when parsing still fails", async () => {
+    const { env, deps } = harness();
+    deps.extract = async () => { throw new Error("model overloaded"); };
+    const secret = await token(env, deps);
+    const res = await handleGlassesHttp(
+      request("/api/glasses/voice-booking", { token: secret, body: wav() }),
+      env,
+      "/api/glasses/voice-booking",
+      deps,
+    );
+    const body = await res.json() as { ok: boolean; transcript: string; reason: string };
+    expect(body.ok).toBe(false);
+    expect(body.transcript).toContain("Luis");
+    expect(body.reason).toBe("Couldn't parse the booking.");
+  });
+
   it("refuses a tokenless upload and a slot that closed", async () => {
     const { env, deps, saved } = harness();
     const anon = await handleGlassesHttp(
