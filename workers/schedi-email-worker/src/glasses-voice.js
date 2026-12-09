@@ -363,8 +363,8 @@ export async function extractFields(env, transcript, tenant, today) {
   ];
   // JSON mode first. A 200 that is prose, not fields, is not a usable extraction.
   const attempts = [
-    { messages, response_format: { type: 'json_object' }, max_tokens: 300 },
-    { messages, max_tokens: 300 },
+    { messages, response_format: { type: 'json_object' }, max_tokens: 1500 },
+    { messages, max_tokens: 1500 },
   ];
   let last = 'extract_failed';
   for (const body of attempts) {
