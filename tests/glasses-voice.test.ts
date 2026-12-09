@@ -7,7 +7,7 @@ vi.mock("../workers/schedi-email-worker/src/firebase-admin.js", () => ({
 
 import { readSession } from "../workers/schedi-email-worker/src/owner-auth.js";
 import { handleGlassesHttp } from "../workers/schedi-email-worker/src/glasses-api.js";
-import { VOICE_LLM_MODEL } from "../workers/schedi-email-worker/src/glasses-voice.js";
+import { parseModelJson, VOICE_LLM_MODEL } from "../workers/schedi-email-worker/src/glasses-voice.js";
 
 const TENANT = "sample-studio";
 const PEPPER = "test-pepper";
@@ -198,6 +198,14 @@ describe("glasses voice booking", () => {
     expect(saved[0].clientEmail).toBeUndefined();
     expect(saved[0].clientPhone).toBeUndefined();
     expect(sent).toHaveLength(0);
+  });
+
+  it("reads JSON from a text completion choice", () => {
+    const parsed = parseModelJson({
+      object: "text_completion",
+      choices: [{ text: '\n{"client":"Luis Ortega","service":"Portrait session","date":"2026-12-10","time":"3:00 PM"}' }],
+    });
+    expect(parsed).toMatchObject({ client: "Luis Ortega", service: "Portrait session", time: "3:00 PM" });
   });
 
   it("uses a current Workers AI model and retries when the first call fails", async () => {

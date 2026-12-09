@@ -275,6 +275,11 @@ export function draftFromExtraction(tenant, extracted, now) {
 export function parseModelJson(result) {
   let value = result && (result.response || result.result || result);
   if (value && typeof value === 'object' && typeof value.response === 'string') value = value.response;
+  if (value && typeof value === 'object' && Array.isArray(value.choices) && value.choices[0]) {
+    const choice = value.choices[0];
+    const content = choice.message && (typeof choice.message.content === 'string' ? choice.message.content : '');
+    value = (typeof choice.text === 'string' && choice.text.trim()) || content || value;
+  }
   if (typeof value === 'string') {
     const start = value.indexOf('{');
     const end = value.lastIndexOf('}');
@@ -320,9 +325,8 @@ export async function extractFields(env, transcript, tenant, today) {
   ];
   // JSON mode first. A 200 that is prose, not fields, is not a usable extraction.
   const attempts = [
-    { messages, response_format: { type: 'json_object' }, max_tokens: 200 },
-    { messages, max_tokens: 200 },
-    { prompt: messages.map((msg) => msg.content).join('\n\n') + '\n\nJSON only.', max_tokens: 200 },
+    { messages, response_format: { type: 'json_object' }, max_tokens: 300 },
+    { messages, max_tokens: 300 },
   ];
   let last = 'extract_failed';
   for (const body of attempts) {
