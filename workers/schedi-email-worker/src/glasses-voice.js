@@ -273,6 +273,22 @@ export function draftFromExtraction(tenant, extracted, now) {
   };
 }
 
+function modelWords(result) {
+  if (!result) return '';
+  if (typeof result === 'string') return result;
+  const choice = Array.isArray(result.choices) ? result.choices[0] : null;
+  if (!choice) return JSON.stringify(result);
+  const text = typeof choice.text === 'string' ? choice.text : '';
+  const content = messageText(choice.message);
+  const reasoning = choice.message && (
+    (typeof choice.message.reasoning === 'string' && choice.message.reasoning)
+    || (typeof choice.message.reasoning_content === 'string' && choice.message.reasoning_content)
+    || ''
+  );
+  const finish = choice.finish_reason ? 'finish:' + choice.finish_reason : '';
+  return [finish, text, content, reasoning].filter(Boolean).join('\n');
+}
+
 function messageText(message) {
   if (!message) return '';
   const content = message.content;
@@ -295,7 +311,11 @@ export function parseModelJson(result) {
     const choice = value.choices[0];
     const text = typeof choice.text === 'string' ? choice.text : '';
     const content = messageText(choice.message);
-    const reasoning = choice.message && typeof choice.message.reasoning_content === 'string' ? choice.message.reasoning_content : '';
+    const reasoning = choice.message && (
+      (typeof choice.message.reasoning === 'string' && choice.message.reasoning)
+      || (typeof choice.message.reasoning_content === 'string' && choice.message.reasoning_content)
+      || ''
+    );
     value = [text, content, reasoning].filter(Boolean).join('\n') || value;
   }
   if (typeof value === 'string') {
@@ -352,7 +372,7 @@ export async function extractFields(env, transcript, tenant, today) {
       const result = await env.AI.run(VOICE_LLM_MODEL, body);
       const parsed = parseModelJson(result);
       if (parsed.client || parsed.service || parsed.date || parsed.time) return parsed;
-      last = clip(typeof result === 'string' ? result : JSON.stringify(result), 180) || 'empty_extraction';
+      last = clip(modelWords(result), 500) || 'empty_extraction';
     } catch (err) {
       last = clip(err && (err.message || err), 180) || last;
     }

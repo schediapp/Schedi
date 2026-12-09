@@ -1017,7 +1017,7 @@ async function handleVoiceBooking(request, env, origin, deps) {
       ? await deps.extract(env, transcript, loaded.tenant, isoInZone(now, loaded.tenant.timezone || loaded.tenant.timeZone))
       : await extractFields(env, transcript, loaded.tenant, isoInZone(now, loaded.tenant.timezone || loaded.tenant.timeZone));
   } catch (err) {
-    const detail = clip(err && (err.message || err), 180);
+    const detail = clip(err && (err.message || err), 500);
     console.error('glasses-voice-extract', detail, 'bytes', audio.bytes.length, 'transcriptChars', transcript.length);
     return respond({ ok: false, transcript, reason: "Couldn't parse the booking.", detail }, 200, origin, true);
   }
