@@ -273,6 +273,32 @@ export function draftFromExtraction(tenant, extracted, now) {
   };
 }
 
+function firstJsonObject(text) {
+  const start = String(text || '').indexOf('{');
+  if (start < 0) return null;
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') inStr = true;
+    else if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        try { return JSON.parse(text.slice(start, i + 1)); } catch (_) { return null; }
+      }
+    }
+  }
+  return null;
+}
+
 function modelWords(result) {
   if (!result) return '';
   if (typeof result === 'string') return result;
@@ -319,10 +345,9 @@ export function parseModelJson(result) {
     value = [text, content, reasoning].filter(Boolean).join('\n') || value;
   }
   if (typeof value === 'string') {
-    const start = value.indexOf('{');
-    const end = value.lastIndexOf('}');
-    if (start < 0 || end <= start) return { client: '', service: '', date: '', time: '' };
-    try { value = JSON.parse(value.slice(start, end + 1)); } catch (_) { return { client: '', service: '', date: '', time: '' }; }
+    const parsed = firstJsonObject(value);
+    if (!parsed) return { client: '', service: '', date: '', time: '' };
+    value = parsed;
   }
   if (!value || typeof value !== 'object') return { client: '', service: '', date: '', time: '' };
   return {

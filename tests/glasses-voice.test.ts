@@ -210,6 +210,16 @@ describe("glasses voice booking", () => {
       choices: [{ message: { content: [{ type: "text", text: '{"client":"Ana Ruiz","service":"Headshot","date":"2026-12-10","time":"1:00 PM"}' }] } }],
     });
     expect(parts.client).toBe("Ana Ruiz");
+    const fenced = parseModelJson({
+      choices: [{
+        message: {
+          content: '```json\n{"client":"","service":"Standard appointment","date":"2026-12-10","time":"3:00 PM"}\n```\nLater {not json',
+        },
+        finish_reason: "stop",
+      }],
+    });
+    expect(fenced.service).toBe("Standard appointment");
+    expect(fenced.time).toBe("3:00 PM");
   });
 
   it("uses a current Workers AI model and retries when the first call fails", async () => {
