@@ -8,6 +8,7 @@ type Bridge = {
   setLocalStorage: (key: string, value: string) => Promise<boolean>;
   getLocalStorage: (key: string) => Promise<string>;
   shutDownPageContainer: (exitMode?: number) => Promise<boolean>;
+  audioControl: (isOpen: boolean, source?: string) => Promise<boolean>;
 };
 
 type Sdk = {
@@ -64,7 +65,7 @@ function listPage(sdk: Sdk, state: UiState) {
     paddingLength: 2,
     containerID: 1,
     containerName: "head",
-    content: state.rows.length + " waiting. Tap to open",
+    content: state.rows.length ? state.rows.length + " waiting. Tap to open" : "New booking. Tap to start",
     isEventCapture: 0,
   });
   const list = new sdk.ListContainerProperty({
@@ -88,7 +89,7 @@ function listPage(sdk: Sdk, state: UiState) {
 }
 
 export function pageFor(sdk: Sdk, state: UiState) {
-  if (state.screen === "list" && state.rows.length) return listPage(sdk, state);
+  if (state.screen === "list") return listPage(sdk, state);
   const menu = state.screen === "detail" || state.screen === "confirm";
   return textPage(sdk, lensText(state), menu);
 }

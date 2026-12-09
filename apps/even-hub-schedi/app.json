@@ -1,15 +1,23 @@
 {
   "package_id": "com.schedi.glasses",
   "name": "Schedi",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "edition": "202601",
   "min_sdk_version": "0.0.16",
   "entrypoint": "index.html",
   "permissions": [
     {
       "name": "network",
-      "desc": "Read booking requests and accept or deny them on schedi.app.",
+      "desc": "Read booking requests, accept or deny them, and upload a short voice booking to schedi.app.",
       "whitelist": ["https://schedi.app", "https://www.schedi.app"]
+    },
+    {
+      "name": "g2-microphone",
+      "desc": "Record a short booking request on the glasses."
+    },
+    {
+      "name": "phone-microphone",
+      "desc": "Record a booking request on the phone if the glasses microphone is unavailable."
     }
   ],
   "supported_languages": ["en"]

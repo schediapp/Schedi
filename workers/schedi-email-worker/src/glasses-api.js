@@ -14,6 +14,16 @@
  * shown once, stored as a hash, and revocable per business.
  */
 import { readSession } from './owner-auth.js';
+import { loadClients } from './private-clients.js';
+import {
+  buildConfirmedBooking,
+  draftFromExtraction,
+  extractFields,
+  isoInZone,
+  matchClient,
+  slotOk as voiceSlotOk,
+  transcribeWav,
+} from './glasses-voice.js';
 
 const TOKEN_PREFIX = 'sch_';
 const HASH_PREFIX = 'glassesTok:';
@@ -940,5 +950,134 @@ export async function handleGlassesHttp(request, env, path, deps) {
     return respond(result.body, result.status, origin, true);
   }
 
+  if (route === '/api/glasses/voice-booking') {
+    return handleVoiceBooking(request, env, origin, deps);
+  }
+  if (route === '/api/glasses/voice-booking/confirm') {
+    return handleVoiceConfirm(request, env, origin, deps);
+  }
+
   return respond({ ok: false, error: 'not_found' }, 404, origin, true);
+}
+
+async function readWav(request) {
+  const type = String(request.headers.get('content-type') || '').toLowerCase();
+  if (type.includes('application/json')) {
+    const parsed = await readBody(request);
+    if (parsed.error) return { error: parsed.error };
+    const raw = parsed.body && (parsed.body.wav || parsed.body.audio);
+    if (typeof raw !== 'string' || !raw) return { error: 'empty_audio' };
+    let bytes;
+    try { bytes = Uint8Array.from(atob(raw), (ch) => ch.charCodeAt(0)); } catch (_) { return { error: 'not_wav' }; }
+    if (bytes.length > 1500000) return { error: 'too_large' };
+    return wavBytes(bytes);
+  }
+  const buf = await request.arrayBuffer();
+  if (buf.byteLength > 1500000) return { error: 'too_large' };
+  return wavBytes(new Uint8Array(buf));
+}
+
+function wavBytes(bytes) {
+  if (!bytes || bytes.length < 44) return { error: 'empty_audio' };
+  const head = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
+  if (head !== 'RIFF') return { error: 'not_wav' };
+  return { bytes };
+}
+
+async function handleVoiceBooking(request, env, origin, deps) {
+  if (request.method !== 'POST') return respond({ ok: false, error: 'method_not_allowed' }, 405, origin, true);
+  const auth = await requireToken(request, env, {});
+  if (auth.error) return respond(auth.error.body, auth.error.status, origin, true);
+  if (!(await rateOk(env, 'glassesVoice:' + auth.record.tenantId, 8, 600))) {
+    return respond({ ok: false, error: 'rate_limited' }, 429, origin, true);
+  }
+  const audio = await readWav(request);
+  if (audio.error) {
+    const status = audio.error === 'too_large' ? 413 : 400;
+    return respond({ ok: false, error: audio.error }, status, origin, true);
+  }
+  const loaded = await loadTenant(env, auth.record.tenantId, deps);
+  if (loaded.error) return respond(loaded.error.body, loaded.error.status, origin, true);
+  const now = deps.now ? deps.now() : new Date();
+  let transcript = '';
+  try {
+    transcript = deps.transcribe
+      ? await deps.transcribe(env, audio.bytes)
+      : await transcribeWav(env, audio.bytes);
+  } catch (_) {
+    return respond({ ok: false, reason: 'Transcription failed.' }, 502, origin, true);
+  }
+  transcript = clip(transcript, 2000);
+  if (!transcript) return respond({ ok: false, transcript: '', reason: "I couldn't hear a booking." }, 200, origin, true);
+  let extracted;
+  try {
+    extracted = deps.extract
+      ? await deps.extract(env, transcript, loaded.tenant, isoInZone(now, loaded.tenant.timezone || loaded.tenant.timeZone))
+      : await extractFields(env, transcript, loaded.tenant, isoInZone(now, loaded.tenant.timezone || loaded.tenant.timeZone));
+  } catch (_) {
+    return respond({ ok: false, transcript, reason: "I couldn't read that request." }, 502, origin, true);
+  }
+  const draft = draftFromExtraction(loaded.tenant, extracted, now);
+  if (!draft.ok) return respond({ ok: false, transcript, reason: draft.reason }, 200, origin, true);
+  return respond({ ok: true, transcript, draft: draft.draft }, 200, origin, true);
+}
+
+async function handleVoiceConfirm(request, env, origin, deps) {
+  if (request.method !== 'POST') return respond({ ok: false, error: 'method_not_allowed' }, 405, origin, true);
+  const parsed = await readBody(request);
+  if (parsed.error) return respond({ ok: false, error: parsed.error }, parsed.error === 'too_large' ? 413 : 400, origin, true);
+  const auth = await requireToken(request, env, parsed.body);
+  if (auth.error) return respond(auth.error.body, auth.error.status, origin, true);
+  if (!(await rateOk(env, 'glassesVoice:' + auth.record.tenantId, 8, 600))) {
+    return respond({ ok: false, error: 'rate_limited' }, 429, origin, true);
+  }
+  const loaded = await loadTenant(env, auth.record.tenantId, deps);
+  if (loaded.error) return respond(loaded.error.body, loaded.error.status, origin, true);
+  const body = parsed.body || {};
+  const draft = {
+    client: clip(body.client, 80),
+    service: clip(body.service, 80),
+    serviceId: clip(body.serviceId, 40),
+    date: clip(body.date, 10),
+    time: clip(body.time, 20),
+  };
+  const service = (loaded.tenant.services || []).find((svc) => svc && String(svc.id) === draft.serviceId)
+    || (loaded.tenant.services || []).find((svc) => svc && clip(svc.name, 80) === draft.service);
+  if (!service) return respond({ ok: false, error: 'invalid_service' }, 400, origin, true);
+  const duration = Number(service.durationMins) > 0 ? Math.round(Number(service.durationMins)) : 60;
+  const now = deps.now ? deps.now() : new Date();
+  if (!voiceSlotOk(loaded.tenant, draft.date, draft.time, duration, now)) {
+    return respond({ ok: false, error: 'slot_taken', message: 'That time is no longer open.' }, 409, origin, true);
+  }
+  let clients = [];
+  try { clients = await loadClients(env, loaded.tenant.id); } catch (_) { clients = []; }
+  const contact = matchClient(draft.client, clients, loaded.tenant.appointments || []);
+  const built = buildConfirmedBooking(loaded.tenant, Object.assign({}, draft, { service: service.name, serviceId: String(service.id) }), contact);
+  if (built.error) return respond({ ok: false, error: built.error }, 400, origin, true);
+  const existing = Array.isArray(loaded.tenant.appointments) ? loaded.tenant.appointments.slice() : [];
+  const saved = existing.concat([built.booking]);
+  try {
+    await deps.persist(env, loaded.tenant.id, saved);
+  } catch (_) {
+    return respond({ ok: false, error: 'save_failed' }, 502, origin, true);
+  }
+  const hasContact = !!(built.booking.clientEmail || built.booking.clientPhone);
+  let email = { sent: false, skipped: true, reason: 'no_email' };
+  let sms = { sent: false, skipped: true, reason: 'not_requested' };
+  if (hasContact) {
+    const effects = await sendEffects(env, loaded.tenant, built.booking, 'approve', deps);
+    email = effects.email;
+    sms = effects.sms;
+  }
+  try {
+    await syncQueue(env, Object.assign({}, loaded.tenant, { appointments: saved }), now);
+  } catch (_) {}
+  return respond({
+    ok: true,
+    id: built.booking.id,
+    status: built.booking.status || 'accepted',
+    when: draft.date + ' ' + draft.time,
+    email,
+    sms,
+  }, 200, origin, true);
 }

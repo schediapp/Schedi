@@ -41,8 +41,9 @@ describe("glasses lens flow", () => {
     expect(listed.state.screen).toBe("list");
     expect(lensText(listed.state)).toContain("Luis Ortega");
 
-    const moved = apply(listed.state, [{ type: "scroll", dir: 1 }]);
-    expect(moved.state.index).toBe(1);
+    expect(lensText(listed.state)).toContain("New booking");
+    const moved = apply(listed.state, [{ type: "scroll", dir: 1 }, { type: "scroll", dir: 1 }]);
+    expect(moved.state.index).toBe(2);
 
     const opened = apply(moved.state, [{ type: "tap" }]);
     expect(opened.state.screen).toBe("detail");
@@ -65,7 +66,7 @@ describe("glasses lens flow", () => {
   });
 
   it("accepts only after confirm, and a list double-tap does not deny", () => {
-    const opened = apply(undefined, [{ type: "tap" }]);
+    const opened = apply(undefined, [{ type: "scroll", dir: 1 }, { type: "tap" }]);
     expect(opened.state.openId).toBe("BK-1");
     const armed = apply(opened.state, [{ type: "tap" }]);
     expect(armed.state.decision).toBe("approve");
@@ -73,8 +74,8 @@ describe("glasses lens flow", () => {
     const yes = apply(armed.state, [{ type: "double" }]);
     expect(yes.commit).toBe("approve");
 
-    const openedFromList = hubEvents({ listEvent: { eventType: 0, currentSelectItemIndex: 1 } }, "list");
-    expect(openedFromList).toEqual([{ type: "focus", index: 1 }, { type: "tap" }]);
+    const openedFromList = hubEvents({ listEvent: { eventType: 0, currentSelectItemIndex: 2 } }, "list");
+    expect(openedFromList).toEqual([{ type: "focus", index: 2 }, { type: "tap" }]);
     const fromTap = apply(undefined, openedFromList);
     expect(fromTap.state.screen).toBe("detail");
     expect(fromTap.state.openId).toBe("BK-2");
@@ -98,8 +99,42 @@ describe("glasses lens flow", () => {
     expect(stray.commit).toBeNull();
   });
 
+  it("books by voice only after a second double-tap", () => {
+    const listed = apply();
+    expect(lensText(listed.state)).toContain("New booking");
+    const recording = apply(listed.state, [{ type: "tap" }]);
+    expect(recording.state.screen).toBe("record");
+    expect(lensText(recording.state)).toContain("Listening");
+    const draft = reduce(recording.state, {
+      type: "show-draft",
+      draft: {
+        transcript: "Book Luis for a portrait",
+        client: "Luis Ortega",
+        service: "Portrait session",
+        serviceId: "1",
+        date: "2026-12-09",
+        time: "3:00 PM",
+        day: "Wed",
+        when: "Wed, Dec 9 · 3:00 PM",
+      },
+    });
+    expect(draft.state.screen).toBe("draft");
+    expect(lensText(draft.state)).toContain("Luis Ortega");
+    const review = apply(draft.state, [{ type: "double" }]);
+    expect(review.state.screen).toBe("book");
+    expect(review.commit).toBeNull();
+    expect(lensText(review.state)).toContain("Double-tap: Book");
+    const cancel = apply(review.state, [{ type: "tap" }]);
+    expect(cancel.state.screen).toBe("list");
+    expect(cancel.commit).toBeNull();
+    const booked = apply(review.state, [{ type: "double" }]);
+    expect(booked.commit).toBe("book");
+    expect(reduce(listed.state, { type: "double" }).exit).toBe(true);
+  });
+
   it("uses a temple tap as a click and keeps confirm from a single tap", () => {
-    const detail = apply(undefined, [{ type: "tap" }]).state;
+    const detail = apply(undefined, [{ type: "scroll", dir: 1 }, { type: "tap" }]).state;
+    expect(detail.screen).toBe("detail");
     const events = hubEvents({ sysEvent: {} }, detail.screen);
     expect(events).toEqual([{ type: "tap" }]);
     const confirm = apply(detail, events);

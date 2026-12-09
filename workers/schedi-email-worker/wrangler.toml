@@ -199,6 +199,9 @@ simple = { limit = 60, period = 60 }
 # The worker counts route+IP (10 / 60s) and route+sha256(normalized email) (5 / 60s)
 # before the password check. There is no global cap. Created on the next
 # email-worker deploy. If the object is missing, sign-in fails open.
+[ai]
+binding = "AI"
+
 [[durable_objects.bindings]]
 name = "AUTH_RATE_LIMIT"
 class_name = "AuthRateLimit"

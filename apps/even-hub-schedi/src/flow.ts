@@ -1,4 +1,4 @@
-export type Decision = "approve" | "deny";
+export type Decision = "approve" | "deny" | "book";
 
 export interface RequestRow {
   id: string;
@@ -9,7 +9,18 @@ export interface RequestRow {
   deposit: string;
 }
 
-export type Screen = "connect" | "loading" | "error" | "empty" | "list" | "detail" | "confirm";
+export type Screen = "connect" | "loading" | "error" | "empty" | "list" | "detail" | "confirm" | "record" | "draft" | "book" | "voicefail";
+
+export interface VoiceDraft {
+  transcript: string;
+  client: string;
+  service: string;
+  serviceId: string;
+  date: string;
+  time: string;
+  day: string;
+  when: string;
+}
 
 export interface UiState {
   screen: Screen;
@@ -19,6 +30,8 @@ export interface UiState {
   decision: Decision | null;
   banner: string;
   error: string;
+  draft: VoiceDraft | null;
+  voiceError: string;
 }
 
 export type UiEvent =
@@ -31,6 +44,9 @@ export type UiEvent =
   | { type: "tap" }
   | { type: "double" }
   | { type: "exit" }
+  | { type: "arm-record" }
+  | { type: "show-draft"; draft: VoiceDraft }
+  | { type: "show-voice-error"; message: string }
   | { type: "back" }
   | { type: "menu"; id: number }
   | { type: "drop"; id: string; banner: string };
@@ -51,7 +67,19 @@ export function initialState(): UiState {
     decision: null,
     banner: "",
     error: "",
+    draft: null,
+    voiceError: "",
   };
+}
+
+export const NEW_BOOKING_ID = "new-booking";
+
+export function voiceRow(): RequestRow {
+  return { id: NEW_BOOKING_ID, client: "New booking", service: "Voice", when: "Say a time", note: "", deposit: "" };
+}
+
+export function shownRows(state: UiState): RequestRow[] {
+  return [voiceRow(), ...state.rows].slice(0, 21);
 }
 
 /** List rows are capped at 60 UTF-8 bytes. The simulator rejects labels past 63. */
@@ -65,7 +93,7 @@ export function listLabel(row: RequestRow): string {
 }
 
 export function listLabels(state: UiState): string[] {
-  return state.rows.slice(0, 20).map(listLabel);
+  return shownRows(state).slice(0, 20).map(listLabel);
 }
 
 function openRow(state: UiState): RequestRow | null {
@@ -74,9 +102,8 @@ function openRow(state: UiState): RequestRow | null {
 }
 
 function clamp(state: UiState, index: number): UiState {
-  if (!state.rows.length) return { ...state, index: 0 };
-  const next = Math.max(0, Math.min(state.rows.length - 1, index));
-  return { ...state, index: next };
+  const max = Math.max(0, shownRows(state).length - 1);
+  return { ...state, index: Math.max(0, Math.min(max, index)) };
 }
 
 export function lensText(state: UiState): string {
@@ -86,9 +113,23 @@ export function lensText(state: UiState): string {
   if (state.screen === "loading") return "Schedi\n\nLoading requests…\n\nDouble-tap to exit.";
   if (state.screen === "error") return "Schedi\n\n" + (state.error || "Could not load.") + "\n\nTap to try again\nDouble-tap to exit.";
   if (state.screen === "empty") return "Schedi\n\nNo requests waiting." + (state.banner ? "\n\n" + state.banner : "") + "\n\nDouble-tap to exit.";
+  if (state.screen === "record") return "New booking\n\nListening…\nTap to stop";
+  if (state.screen === "voicefail") {
+    return "New booking\n\n" + (state.voiceError || "Couldn't understand.") + "\n\nTap to try again";
+  }
+  if (state.screen === "draft" && state.draft) {
+    const heard = state.draft.transcript ? state.draft.transcript.slice(0, 80) + "\n\n" : "";
+    return "Heard:\n" + heard + state.draft.client + "\n" + state.draft.service + "\n" + state.draft.when
+      + "\n\nDouble-tap: Review\nTap: Cancel";
+  }
+  if (state.screen === "book" && state.draft) {
+    return "Book " + state.draft.client + "?\n" + state.draft.service + "\n" + state.draft.when
+      + "\n\nDouble-tap: Book\nTap: Cancel";
+  }
   if (state.screen === "list") {
-    const lines = state.rows.slice(0, 6).map((row, i) => (i === state.index ? "> " : "  ") + listLabel(row));
-    const more = state.rows.length > 6 ? "\n+" + (state.rows.length - 6) + " more" : "";
+    const shown = shownRows(state);
+    const lines = shown.slice(0, 6).map((row, i) => (i === state.index ? "> " : "  ") + listLabel(row));
+    const more = shown.length > 6 ? "\n+" + (shown.length - 6) + " more" : "";
     return "Schedi · " + state.rows.length + " waiting\n" + lines.join("\n") + more + "\n\nTap to open";
   }
   const row = openRow(state);
@@ -111,7 +152,7 @@ function result(state: UiState, commit: Decision | null = null, retry = false, e
   return { state, commit, retry, exit };
 }
 
-/** The list and the setup screens are the root page. Detail and confirm are not. */
+/** The list and the setup screens are the root page. Detail, confirm, and voice are not. */
 export function isRootScreen(screen: Screen): boolean {
   return screen === "connect" || screen === "loading" || screen === "empty" || screen === "error" || screen === "list";
 }
@@ -157,6 +198,15 @@ export function hubEvents(event: HubEvent, screen: Screen): UiEvent[] {
 
 export function reduce(state: UiState, event: UiEvent): ReduceResult {
   if (event.type === "exit") return result(state, null, false, isRootScreen(state.screen));
+  if (event.type === "arm-record") {
+    return result({ ...state, screen: "record", openId: null, decision: null, voiceError: "", draft: null });
+  }
+  if (event.type === "show-draft") {
+    return result({ ...state, screen: "draft", draft: event.draft, voiceError: "", decision: null });
+  }
+  if (event.type === "show-voice-error") {
+    return result({ ...state, screen: "voicefail", voiceError: event.message.slice(0, 120), draft: null });
+  }
   if (event.type === "connect") return result({ ...initialState(), screen: "connect" });
   if (event.type === "loading") return result({ ...state, screen: "loading", error: "" });
   if (event.type === "error") return result({ ...state, screen: "error", error: event.message.slice(0, 80) });
@@ -168,12 +218,15 @@ export function reduce(state: UiState, event: UiEvent): ReduceResult {
       index: 0,
       openId: null,
       decision: null,
-      screen: rows.length ? "list" : "empty",
+      screen: "list",
       banner: event.banner,
     });
   }
   if (event.type === "rows") {
     const rows = event.rows.slice(0, 20);
+    if (state.screen === "record" || state.screen === "draft" || state.screen === "book" || state.screen === "voicefail") {
+      return result({ ...state, rows });
+    }
     if (state.screen === "detail" || state.screen === "confirm") {
       const still = state.openId && rows.some((row) => row.id === state.openId);
       if (still) {
@@ -186,17 +239,17 @@ export function reduce(state: UiState, event: UiEvent): ReduceResult {
         index: 0,
         openId: null,
         decision: null,
-        screen: rows.length ? "list" : "empty",
+        screen: "list",
         banner: "That request is no longer waiting.",
       });
     }
     return result({
       ...state,
       rows,
-      index: Math.max(0, Math.min(state.index, Math.max(0, rows.length - 1))),
+      index: Math.max(0, Math.min(state.index, rows.length)),
       openId: null,
       decision: null,
-      screen: rows.length ? "list" : "empty",
+      screen: "list",
       error: "",
     });
   }
@@ -207,15 +260,17 @@ export function reduce(state: UiState, event: UiEvent): ReduceResult {
     if (state.screen === "confirm") {
       return result({ ...state, screen: "detail", decision: null });
     }
-    if (state.screen === "detail") {
-      return result({ ...state, screen: state.rows.length ? "list" : "empty", openId: null, decision: null });
+    if (state.screen === "detail" || state.screen === "draft" || state.screen === "book" || state.screen === "record" || state.screen === "voicefail") {
+      return result({ ...state, screen: "list", openId: null, decision: null, index: 0 });
     }
     return result(state);
   }
 
   if (event.type === "back" || (event.type === "menu" && event.id === 3)) {
     if (state.screen === "confirm") return result({ ...state, screen: "detail", decision: null });
-    if (state.screen === "detail") return result({ ...state, screen: state.rows.length ? "list" : "empty", openId: null, decision: null });
+    if (state.screen === "detail" || state.screen === "draft" || state.screen === "book" || state.screen === "record" || state.screen === "voicefail") {
+      return result({ ...state, screen: "list", openId: null, decision: null, index: 0 });
+    }
     return result(state);
   }
 
@@ -228,9 +283,16 @@ export function reduce(state: UiState, event: UiEvent): ReduceResult {
 
   if (event.type === "tap") {
     if (state.screen === "error") return result({ ...state, screen: "loading", error: "" }, null, true);
+    if (state.screen === "voicefail" || state.screen === "draft") {
+      return result({ ...state, screen: "record", voiceError: "", draft: state.screen === "draft" ? null : state.draft });
+    }
+    if (state.screen === "book") {
+      return result({ ...state, screen: "list", index: 0, openId: null, decision: null, draft: null });
+    }
     if (state.screen === "list") {
-      const row = state.rows[state.index];
+      const row = shownRows(state)[state.index];
       if (!row) return result(state);
+      if (row.id === NEW_BOOKING_ID) return result({ ...state, screen: "record", openId: null, decision: null, voiceError: "" });
       return result({ ...state, screen: "detail", openId: row.id, decision: null, banner: "" });
     }
     if (state.screen === "detail") return result({ ...state, screen: "confirm", decision: "approve" });
@@ -239,11 +301,9 @@ export function reduce(state: UiState, event: UiEvent): ReduceResult {
   }
 
   if (event.type === "double") {
-    if (state.screen === "list") {
-      const row = state.rows[state.index];
-      if (!row) return result(state);
-      return result({ ...state, screen: "detail", openId: row.id, decision: null, banner: "" });
-    }
+    if (isRootScreen(state.screen)) return result(state, null, false, true);
+    if (state.screen === "draft" && state.draft) return result({ ...state, screen: "book" });
+    if (state.screen === "book" && state.draft) return result(state, "book");
     if (state.screen === "detail") return result({ ...state, screen: "confirm", decision: "deny" });
     if (state.screen === "confirm" && state.decision) return result(state, state.decision);
     return result(state);

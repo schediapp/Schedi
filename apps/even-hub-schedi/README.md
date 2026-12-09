@@ -22,6 +22,7 @@ Free-plan bookings confirm on their own, so the glasses have nothing to approve.
 
 - **Scroll** moves through waiting requests (client, service, and the time already stored in the business timezone).
 - **Tap** opens the one you are on.
+- **New booking** is the first row. Tap it, say the client, service, and time, then tap to stop. The glasses show a draft. Double-tap reviews it, and double-tap again books it as a confirmed visit. A single tap cancels. The microphone is on only while that screen says it is listening.
 - **Double-tap** on the list, or on the setup screen, asks the glasses to exit. That is the system exit dialog, not a deny.
 - **Tap** again asks to accept. **Double-tap** asks to deny.
 - On that confirm screen, **double-tap** sends it and **tap** cancels. A stray single tap does not deny anyone.
