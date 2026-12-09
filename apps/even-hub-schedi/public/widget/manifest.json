@@ -28,7 +28,7 @@
     "endpoint": "https://schedi.app/api/glasses/notify"
   },
   "defaultData": {
-    "config": { "token": "" },
+    "config": { "token": "preview" },
     "response": {
       "summary": "Connect Schedi",
       "detail": "Set up on phone"
