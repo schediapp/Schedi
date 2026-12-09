@@ -73,11 +73,29 @@ describe("glasses lens flow", () => {
     const yes = apply(armed.state, [{ type: "double" }]);
     expect(yes.commit).toBe("approve");
 
+    const openedFromList = hubEvents({ listEvent: { eventType: 0, currentSelectItemIndex: 1 } }, "list");
+    expect(openedFromList).toEqual([{ type: "focus", index: 1 }, { type: "tap" }]);
+    const fromTap = apply(undefined, openedFromList);
+    expect(fromTap.state.screen).toBe("detail");
+    expect(fromTap.state.openId).toBe("BK-2");
+    expect(fromTap.commit).toBeNull();
+
     const fromList = hubEvents({ listEvent: { eventType: 3, currentSelectItemIndex: 0 } }, "list");
-    expect(fromList).toEqual([{ type: "focus", index: 0 }, { type: "tap" }]);
-    const after = apply(undefined, fromList);
-    expect(after.state.screen).toBe("detail");
-    expect(after.commit).toBeNull();
+    expect(fromList).toEqual([{ type: "exit" }]);
+    const stayed = reduce(apply().state, fromList[0]);
+    expect(stayed.exit).toBe(true);
+    expect(stayed.state.screen).toBe("list");
+    expect(stayed.commit).toBeNull();
+
+    expect(hubEvents({ sysEvent: { eventType: 3 } }, "connect")).toEqual([{ type: "exit" }]);
+    expect(hubEvents({ sysEvent: { eventType: 3 } }, "detail")).toEqual([{ type: "double" }]);
+    const armedDeny = apply(fromTap.state, [{ type: "double" }]);
+    expect(armedDeny.state.screen).toBe("confirm");
+    expect(armedDeny.state.decision).toBe("deny");
+    expect(armedDeny.commit).toBeNull();
+    const stray = apply(armedDeny.state, [{ type: "tap" }]);
+    expect(stray.state.screen).toBe("detail");
+    expect(stray.commit).toBeNull();
   });
 
   it("uses a temple tap as a click and keeps confirm from a single tap", () => {

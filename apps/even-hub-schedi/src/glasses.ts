@@ -7,6 +7,7 @@ type Bridge = {
   onEvenHubEvent: (cb: (event: unknown) => void) => () => void;
   setLocalStorage: (key: string, value: string) => Promise<boolean>;
   getLocalStorage: (key: string) => Promise<string>;
+  shutDownPageContainer: (exitMode?: number) => Promise<boolean>;
 };
 
 type Sdk = {

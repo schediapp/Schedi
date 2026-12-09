@@ -1,7 +1,7 @@
 import "./style.css";
 import { apiBase, decide, loadFeed, savedToken, saveToken, type Feed } from "./api";
 import { connectBridge, mirrorToken, pushGlasses, readMirroredToken } from "./glasses";
-import { hubEvents, initialState, lensText, reduce, type UiState } from "./flow";
+import { hubEvents, initialState, isRootScreen, lensText, reduce, type RequestRow, type UiState } from "./flow";
 
 const app = document.querySelector<HTMLElement>("#app");
 if (!app) throw new Error("missing app");
@@ -31,7 +31,7 @@ app.innerHTML = `
     <button type="button" id="tap">Tap</button>
     <button type="button" id="double">Double-tap</button>
   </div>
-  <p class="hint">Scroll moves the list. Tap opens a request. Tap again asks to accept. Double-tap asks to deny. On that screen, double-tap confirms and a single tap cancels.</p>
+  <p class="hint">Tap opens a request. On the list, double-tap asks the glasses to exit. Tap again asks to accept. Double-tap asks to deny. On that screen, double-tap confirms and a single tap cancels. A single tap never denies anyone.</p>
   <ul id="notices" class="notices"></ul>
 `;
 
@@ -85,10 +85,26 @@ async function refresh() {
   paint();
 }
 
+async function exitGlasses() {
+  statusEl.textContent = glasses
+    ? "Confirm exit on the glasses."
+    : "Double-tap exits on the glasses. This preview stays open.";
+  if (!glasses) return;
+  try {
+    await glasses.bridge.shutDownPageContainer(1);
+  } catch {
+    statusEl.textContent = "The glasses did not open the exit dialog.";
+  }
+}
+
 async function apply(events: ReturnType<typeof hubEvents>) {
   for (const event of events) {
     const next = reduce(state, event);
     state = next.state;
+    if (next.exit) {
+      await exitGlasses();
+      return;
+    }
     if (next.retry) {
       paint();
       await refresh();
@@ -152,19 +168,44 @@ document.querySelector("#forget")!.addEventListener("click", async () => {
 document.querySelector("#up")!.addEventListener("click", () => { void apply([{ type: "scroll", dir: -1 }]); });
 document.querySelector("#down")!.addEventListener("click", () => { void apply([{ type: "scroll", dir: 1 }]); });
 document.querySelector("#tap")!.addEventListener("click", () => { void apply([{ type: "tap" }]); });
-document.querySelector("#double")!.addEventListener("click", () => { void apply([{ type: "double" }]); });
+document.querySelector("#double")!.addEventListener("click", () => {
+  if (isRootScreen(state.screen)) {
+    void exitGlasses();
+    return;
+  }
+  void apply([{ type: "double" }]);
+});
 
+function sampleRows(): RequestRow[] {
+  return [
+    { id: "BK-1", client: "Luis Ortega", service: "Portrait session", when: "Wed, Dec 9 · 3:00 PM", note: "Outdoor light", deposit: "" },
+    { id: "BK-2", client: "Ana Ruiz", service: "Headshot", when: "Thu, Dec 10 · 1:00 PM", note: "", deposit: "Deposit not paid" },
+  ];
+}
+
+const demo = new URLSearchParams(window.location.search).get("demo") === "1";
 tokenEl.value = savedToken();
+if (demo) {
+  feed = {
+    ok: true,
+    business: "Sample Studio",
+    timezone: "America/New_York",
+    pending: sampleRows(),
+    notices: [],
+  };
+  state = reduce(initialState(), { type: "rows", rows: feed.pending }).state;
+  statusEl.textContent = "Sample data. Nothing is sent.";
+}
 paint();
 
 void (async () => {
   const bridgePromise = connectBridge((event) => {
     void apply(hubEvents(event as Parameters<typeof hubEvents>[0], state.screen));
   }).catch(() => null);
-  await refresh();
+  if (!demo) await refresh();
   try { glasses = await bridgePromise; } catch { glasses = null; }
   if (!glasses) return;
-  if (!savedToken()) {
+  if (!demo && !savedToken()) {
     const mirrored = await readMirroredToken(glasses.bridge);
     if (mirrored) {
       saveToken(mirrored);
@@ -172,7 +213,7 @@ void (async () => {
       await refresh();
       return;
     }
-  } else {
+  } else if (!demo) {
     try { await mirrorToken(glasses.bridge, savedToken()); } catch { /* widget reads it on the next open */ }
   }
   await push();

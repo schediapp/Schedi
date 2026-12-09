@@ -30,6 +30,7 @@ export type UiEvent =
   | { type: "focus"; index: number }
   | { type: "tap" }
   | { type: "double" }
+  | { type: "exit" }
   | { type: "back" }
   | { type: "menu"; id: number }
   | { type: "drop"; id: string; banner: string };
@@ -38,6 +39,7 @@ export interface ReduceResult {
   state: UiState;
   commit: Decision | null;
   retry: boolean;
+  exit: boolean;
 }
 
 export function initialState(): UiState {
@@ -79,11 +81,11 @@ function clamp(state: UiState, index: number): UiState {
 
 export function lensText(state: UiState): string {
   if (state.screen === "connect") {
-    return "Schedi\n\nNo token yet.\nSet it up on your phone.";
+    return "Schedi\n\nNo token yet.\nSet it up on your phone.\n\nDouble-tap to exit.";
   }
-  if (state.screen === "loading") return "Schedi\n\nLoading requests…";
-  if (state.screen === "error") return "Schedi\n\n" + (state.error || "Could not load.") + "\n\nTap to try again";
-  if (state.screen === "empty") return "Schedi\n\nNo requests waiting." + (state.banner ? "\n\n" + state.banner : "");
+  if (state.screen === "loading") return "Schedi\n\nLoading requests…\n\nDouble-tap to exit.";
+  if (state.screen === "error") return "Schedi\n\n" + (state.error || "Could not load.") + "\n\nTap to try again\nDouble-tap to exit.";
+  if (state.screen === "empty") return "Schedi\n\nNo requests waiting." + (state.banner ? "\n\n" + state.banner : "") + "\n\nDouble-tap to exit.";
   if (state.screen === "list") {
     const lines = state.rows.slice(0, 6).map((row, i) => (i === state.index ? "> " : "  ") + listLabel(row));
     const more = state.rows.length > 6 ? "\n+" + (state.rows.length - 6) + " more" : "";
@@ -105,8 +107,13 @@ export function lensText(state: UiState): string {
     + "\n\nTap: Accept\nDouble-tap: Deny";
 }
 
-function result(state: UiState, commit: Decision | null = null, retry = false): ReduceResult {
-  return { state, commit, retry };
+function result(state: UiState, commit: Decision | null = null, retry = false, exit = false): ReduceResult {
+  return { state, commit, retry, exit };
+}
+
+/** The list and the setup screens are the root page. Detail and confirm are not. */
+export function isRootScreen(screen: Screen): boolean {
+  return screen === "connect" || screen === "loading" || screen === "empty" || screen === "error" || screen === "list";
 }
 
 const CLICK = 0;
@@ -128,24 +135,28 @@ export function hubEvents(event: HubEvent, screen: Screen): UiEvent[] {
   }
   if (screen === "list" && event.listEvent) {
     const type = event.listEvent.eventType ?? CLICK;
+    if (type === DOUBLE) return [{ type: "exit" }];
     const out: UiEvent[] = [];
     if (typeof event.listEvent.currentSelectItemIndex === "number") {
       out.push({ type: "focus", index: event.listEvent.currentSelectItemIndex });
     } else if (type === SCROLL_TOP) out.push({ type: "scroll", dir: -1 });
     else if (type === SCROLL_BOTTOM) out.push({ type: "scroll", dir: 1 });
-    if (type === CLICK || type === DOUBLE) out.push({ type: "tap" });
+    if (type === CLICK) out.push({ type: "tap" });
     return out;
   }
   const sysType = event.sysEvent ? (event.sysEvent.eventType ?? CLICK) : null;
-  if (sysType === CLICK) return [{ type: "tap" }];
-  if (sysType === DOUBLE) return [{ type: "double" }];
   const textType = event.textEvent ? event.textEvent.eventType : null;
-  if (textType === SCROLL_TOP) return [{ type: "scroll", dir: -1 }];
-  if (textType === SCROLL_BOTTOM) return [{ type: "scroll", dir: 1 }];
+  if (sysType === DOUBLE || textType === DOUBLE) {
+    return isRootScreen(screen) ? [{ type: "exit" }] : [{ type: "double" }];
+  }
+  if (sysType === CLICK || textType === CLICK) return [{ type: "tap" }];
+  if (textType === SCROLL_TOP || sysType === SCROLL_TOP) return [{ type: "scroll", dir: -1 }];
+  if (textType === SCROLL_BOTTOM || sysType === SCROLL_BOTTOM) return [{ type: "scroll", dir: 1 }];
   return [];
 }
 
 export function reduce(state: UiState, event: UiEvent): ReduceResult {
+  if (event.type === "exit") return result(state, null, false, isRootScreen(state.screen));
   if (event.type === "connect") return result({ ...initialState(), screen: "connect" });
   if (event.type === "loading") return result({ ...state, screen: "loading", error: "" });
   if (event.type === "error") return result({ ...state, screen: "error", error: event.message.slice(0, 80) });

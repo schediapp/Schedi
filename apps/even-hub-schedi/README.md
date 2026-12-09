@@ -22,6 +22,7 @@ Free-plan bookings confirm on their own, so the glasses have nothing to approve.
 
 - **Scroll** moves through waiting requests (client, service, and the time already stored in the business timezone).
 - **Tap** opens the one you are on.
+- **Double-tap** on the list, or on the setup screen, asks the glasses to exit. That is the system exit dialog, not a deny.
 - **Tap** again asks to accept. **Double-tap** asks to deny.
 - On that confirm screen, **double-tap** sends it and **tap** cancels. A stray single tap does not deny anyone.
 - Accept and deny use the same save as the portal roster. The client gets the same confirmation or "Request not accepted" email. A text goes out on accept when SMS is on. If a deposit is still unpaid, the visit is accepted and the confirmation email waits, same as the portal. Deny does not refund a payment. The email tells the client to contact the business if they already paid. The public slot updates, so that time opens when you deny.
@@ -81,4 +82,4 @@ npm run build
 evenhub pack
 ```
 
-`app.json` is the manifest (`com.schedi.glasses`, SDK `0.0.16`). A private or beta install does not need store review. Public listing does. This folder does not submit or deploy.
+`app.json` is the manifest (`com.schedi.glasses`, SDK `0.0.16`). It has no icon field. The 24×24 store icon is `icon.png` in this folder. Attach it in the developer portal, or with `evenhub update --icon icon.png`. A private or beta install does not need store review. Public listing does. This folder does not submit or deploy.
