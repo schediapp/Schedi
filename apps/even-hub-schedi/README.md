@@ -79,4 +79,4 @@ npm run build
 evenhub pack
 ```
 
-`app.json` is the manifest (`app.schedi.owner-glasses`, SDK `0.0.16`). Publish goes through Even Hub review. This folder does not submit or deploy.
+`app.json` is the manifest (`com.schedi.glasses`, SDK `0.0.16`). A private or beta install does not need store review. Public listing does. This folder does not submit or deploy.
