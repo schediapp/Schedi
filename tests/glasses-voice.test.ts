@@ -209,7 +209,7 @@ describe("glasses voice booking", () => {
   });
 
   it("uses a current Workers AI model and retries when the first call fails", async () => {
-    expect(VOICE_LLM_MODEL).toBe("@cf/google/gemma-4-26b-a4b-it");
+    expect(VOICE_LLM_MODEL).toBe("@cf/zai-org/glm-4.7-flash");
     const { env, deps, saved } = harness();
     delete deps.extract;
     let calls = 0;

@@ -17,8 +17,9 @@ import {
 } from './private-bookings.js';
 
 export const WHISPER_MODEL = '@cf/openai/whisper';
-// llama-3.1-8b-instruct returned 5028 after its 2026-05-30 deprecation.
-export const VOICE_LLM_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+// llama-3.1-8b-instruct was deprecated on 2026-05-30. Gemma 4 answered in prose
+// with no JSON object, so extraction uses the tool-calling model.
+export const VOICE_LLM_MODEL = '@cf/zai-org/glm-4.7-flash';
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
