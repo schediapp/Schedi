@@ -70,6 +70,33 @@ describe("auth rate limit counter", () => {
     expect(limits.store.get("/auth/tenant|ip:new")).toEqual([now]);
   });
 
+  it("keeps a live sign-in session while it drops expired counters", async () => {
+    const limits = memoryAuthLimits();
+    const now = Date.now();
+    const token = "ab".repeat(32);
+    limits.store.set("/auth/tenant|ip:old", [now - 120000]);
+    limits.store.set("session:" + token, {
+      exp: now + 60_000,
+      role: "owner",
+      email: "owner@example.com",
+      tenantId: "shop",
+    });
+    limits.store.set("session:" + "cd".repeat(32), {
+      exp: now - 1000,
+      role: "owner",
+      email: "owner@example.com",
+      tenantId: "shop",
+    });
+    const response = await limits.namespace.getByName("auth").fetch("https://auth-rate-limit/hit", {
+      method: "POST",
+      body: JSON.stringify({ checks: [] }),
+    });
+    expect(response.ok).toBe(true);
+    expect(limits.store.has("/auth/tenant|ip:old")).toBe(false);
+    expect(limits.store.has("session:" + token)).toBe(true);
+    expect(limits.store.has("session:" + "cd".repeat(32))).toBe(false);
+  });
+
   it("logs both keys when the IP and the email are already full", async () => {
     const { storage } = memoryStorage();
     const checks = [

@@ -12,7 +12,7 @@
  *   resetfor:<tenantId>         { hash }                   latest outstanding token hash (older one is deleted)
  *   rl:<bucket>:<key>:<window>  count                      short TTL rate-limit counters
  */
-import { saveOwnerSecret, authReady, readSession, passwordMatches } from './owner-auth.js';
+import { saveOwnerSecret, authReady, readSession, passwordMatches, persistSession } from './owner-auth.js';
 import { rejectIfAuthLimited } from './rate-limit.js';
 
 const RESET_TTL_SECONDS = 60 * 60; // link valid 60 minutes
@@ -49,12 +49,19 @@ function clientIp(request) {
 
 // Fixed-window counter. Returns true when the call is allowed.
 async function rateLimit(env, bucket, key, limit, windowSeconds) {
-  const windowId = Math.floor(Date.now() / 1000 / windowSeconds);
-  const k = 'rl:' + bucket + ':' + (await sha256Hex(key)).slice(0, 32) + ':' + windowId;
-  const current = Number((await env.AUTH_KV.get(k)) || 0);
-  if (current >= limit) return false;
-  await env.AUTH_KV.put(k, String(current + 1), { expirationTtl: Math.max(60, windowSeconds + 60) });
-  return true;
+  try {
+    const windowId = Math.floor(Date.now() / 1000 / windowSeconds);
+    const k = 'rl:' + bucket + ':' + (await sha256Hex(key)).slice(0, 32) + ':' + windowId;
+    const current = Number((await env.AUTH_KV.get(k)) || 0);
+    if (current >= limit) return false;
+    await env.AUTH_KV.put(k, String(current + 1), { expirationTtl: Math.max(60, windowSeconds + 60) });
+    return true;
+  } catch (e) {
+    // A full KV write allowance must not turn forgot-password into a Worker exception.
+    // The Durable Object sign-in limit still applies. This counter fails open.
+    console.warn('auth kv write failed');
+    return true;
+  }
 }
 
 // Failure-only counter (e.g. wrong current password): peek before, bump on failure.
@@ -105,10 +112,8 @@ async function markOwnerSessionsRevoked(env, tenantId) {
 
 // Same shape as owner-auth.js createSession.
 async function createOwnerSession(env, email, tenantId) {
-  const token = randomToken();
-  const exp = Date.now() + SESSION_TTL_SECONDS * 1000;
-  await env.AUTH_KV.put('session:' + token, JSON.stringify({ exp: exp, role: 'owner', email: email, tenantId: tenantId }), { expirationTtl: SESSION_TTL_SECONDS });
-  return token;
+  const session = await persistSession(env, { role: 'owner', email: email, tenantId: tenantId });
+  return session ? session.token : '';
 }
 
 // Delete owner sessions for a tenant (optionally keeping one). Sessions are session:<token> with a 12h TTL.
@@ -353,6 +358,7 @@ export async function handleOwnerResetRequest(request, env, origin, path, json, 
     // Sign out every owner session (this one included), then hand the caller a fresh session.
     await markOwnerSessionsRevoked(env, session.tenantId);
     const freshSession = await createOwnerSession(env, owner.email, session.tenantId);
+    if (!freshSession) return json({ ok: false, error: 'session_store_unavailable' }, 503, origin);
     const after = (async () => {
       try { await revokeOwnerSessions(env, session.tenantId, freshSession); } catch (e) {}
       const info = await tenantInfo(env, deps, session.tenantId);

@@ -65,9 +65,26 @@ async function kvGet(env, key) {
 }
 
 async function kvPut(env, key, value, ttlSec) {
-  if (!env || !env.AUTH_KV) return;
+  if (!env || !env.AUTH_KV) return false;
   const opts = ttlSec ? { expirationTtl: ttlSec } : undefined;
   await env.AUTH_KV.put(key, JSON.stringify(value), opts);
+  return true;
+}
+
+// Poll paths (widget, notify, feed) run every minute. A failed write must not
+// become error 1101, and an unchanged value must not spend a KV write.
+async function kvPutIfChanged(env, key, value, ttlSec) {
+  const next = JSON.stringify(value);
+  let current = null;
+  try { current = await env.AUTH_KV.get(key); } catch (e) { current = null; }
+  if (current === next) return false;
+  try {
+    await kvPut(env, key, value, ttlSec);
+    return true;
+  } catch (e) {
+    console.warn('auth kv write failed');
+    return false;
+  }
 }
 
 async function kvDelete(env, key) {
@@ -541,8 +558,14 @@ async function touchToken(env, record) {
   const rows = await tokenIndex(env, record.tenantId);
   const row = rows.find((item) => item && item.id === record.id);
   if (!row) return;
+  const at = Date.parse(row.lastUsedAt || '');
+  if (Number.isFinite(at) && Date.now() - at < 60 * 60 * 1000) return;
   row.lastUsedAt = new Date().toISOString();
-  await kvPut(env, INDEX_PREFIX + record.tenantId, rows);
+  try {
+    await kvPut(env, INDEX_PREFIX + record.tenantId, rows);
+  } catch (e) {
+    console.warn('auth kv write failed');
+  }
 }
 
 async function requireToken(request, env, body) {
@@ -786,7 +809,9 @@ async function syncQueue(env, tenant, now) {
   });
   live.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
   const trimmed = live.slice(-MAX_QUEUE);
-  await kvPut(env, key, { events: trimmed });
+  const previous = stored && Array.isArray(stored.events) ? stored.events : [];
+  if (!previous.length && !trimmed.length) return trimmed;
+  await kvPutIfChanged(env, key, { events: trimmed });
   return trimmed;
 }
 
@@ -803,10 +828,20 @@ async function ackQueue(env, tenantId, ids) {
   const want = new Set((Array.isArray(ids) ? ids : []).map((id) => clip(id, 80)).filter(Boolean));
   if (!want.size) return events;
   const now = new Date().toISOString();
+  let changed = false;
   for (const item of events) {
-    if (item && want.has(item.id) && !item.ackedAt) item.ackedAt = now;
+    if (item && want.has(item.id) && !item.ackedAt) {
+      item.ackedAt = now;
+      changed = true;
+    }
   }
-  await kvPut(env, key, { events });
+  if (changed) {
+    try {
+      await kvPut(env, key, { events });
+    } catch (e) {
+      console.warn('auth kv write failed');
+    }
+  }
   return events;
 }
 
@@ -818,12 +853,23 @@ function recipientId(request) {
 async function bindRecipient(env, request, record) {
   const id = recipientId(request);
   if (!id || !record) return;
-  await kvPut(env, BIND_PREFIX + id, {
-    tenantId: record.tenantId,
-    tokenId: record.id,
-    hash: record.hash,
-    updatedAt: new Date().toISOString(),
-  }, 180 * 24 * 60 * 60);
+  const existing = await kvGet(env, BIND_PREFIX + id);
+  if (
+    existing
+    && existing.tenantId === record.tenantId
+    && existing.tokenId === record.id
+    && existing.hash === record.hash
+  ) return;
+  try {
+    await kvPut(env, BIND_PREFIX + id, {
+      tenantId: record.tenantId,
+      tokenId: record.id,
+      hash: record.hash,
+      updatedAt: new Date().toISOString(),
+    }, 180 * 24 * 60 * 60);
+  } catch (e) {
+    console.warn('auth kv write failed');
+  }
 }
 
 async function boundTenant(env, request) {
