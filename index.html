@@ -1159,6 +1159,7 @@ html.schedi-light body.schedi-newdash .sd-pro-tag {
     background: #e0e7ff;
     border-color: #a5b4fc;
 }
+
 #tenantPortalSection.schedi-newdash .sd-more-menu button.sd-act-ok:hover,
 #tenantPortalSection.schedi-newdash .sd-more-menu button.sd-act-ok:focus-visible,
 #tenantPortalSection.schedi-newdash .sd-more-menu button.sd-act-ok:active {
@@ -5959,6 +5960,17 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
             </div>
 
             <div id="tenantDashboard" class="space-y-6 hidden">
+            <div id="schediUpgradeBanner" class="schedi-upgrade-banner" hidden role="status">
+                <div class="schedi-upgrade-copy">
+                    <p id="schediUpgradeBannerKicker" class="schedi-upgrade-kicker"></p>
+                    <p id="schediUpgradeBannerTitle" class="schedi-upgrade-title"></p>
+                    <p id="schediUpgradeBannerBody" class="schedi-upgrade-body"></p>
+                </div>
+                <div class="schedi-upgrade-actions">
+                    <button type="button" id="schediUpgradeBannerGo" class="schedi-upgrade-go"></button>
+                    <button type="button" id="schediUpgradeBannerDismiss" class="schedi-upgrade-dismiss">Not now</button>
+                </div>
+            </div>
                 <div id="schediDashChrome" hidden>
                     <aside id="schediDashSidebar" aria-label="Portal">
                         <a href="/" class="sd-brand" aria-label="Schedi home">
@@ -8067,6 +8079,361 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
         }
     </script>
 
+<style id="schediUpgradeStyle">
+        #schediUpgradeBanner[hidden],
+        #schediUpgradePrompt[hidden] { display: none !important; }
+        #schediUpgradeBanner {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px 16px;
+            margin: 0 0 16px;
+            padding: 14px 16px;
+            border-radius: 16px;
+            border: 1px solid rgba(16, 185, 129, 0.45);
+            background: rgba(16, 185, 129, 0.12);
+            color: #f8fafc;
+        }
+        #schediUpgradeBanner .schedi-upgrade-copy { min-width: 0; flex: 1 1 220px; }
+        .schedi-upgrade-kicker {
+            margin: 0 0 4px;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: #6ee7b7;
+        }
+        #schediUpgradeBanner .schedi-upgrade-title,
+        #schediUpgradePrompt .schedi-upgrade-title {
+            margin: 0;
+            font-size: 16px;
+            line-height: 1.3;
+            font-weight: 800;
+            color: inherit;
+        }
+        .schedi-upgrade-body { margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: #cbd5e1; }
+        .schedi-upgrade-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .schedi-upgrade-go {
+            min-height: 44px;
+            padding: 10px 16px;
+            border: 0;
+            border-radius: 12px;
+            background: #10b981;
+            color: #022c22;
+            font-weight: 800;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .schedi-upgrade-go:hover { background: #34d399; }
+        .schedi-upgrade-go:disabled { opacity: 0.7; cursor: progress; }
+        .schedi-upgrade-dismiss {
+            min-height: 44px;
+            padding: 8px 12px;
+            border: 0;
+            background: transparent;
+            color: #cbd5e1;
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        #schediUpgradePrompt {
+            position: fixed;
+            inset: 0;
+            z-index: 90;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding: 16px;
+            padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+            background: rgba(6, 8, 13, 0.72);
+        }
+        #schediUpgradePrompt .schedi-upgrade-card {
+            position: relative;
+            width: min(100%, 440px);
+            max-height: min(90vh, 640px);
+            overflow: auto;
+            padding: 22px 20px 18px;
+            border-radius: 20px;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            background: #0f172a;
+            color: #f8fafc;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+        }
+        #schediUpgradePrompt .schedi-upgrade-title { font-size: 22px; letter-spacing: -0.02em; }
+        #schediUpgradePrompt .schedi-upgrade-body { margin-top: 8px; }
+        #schediUpgradePrompt .schedi-upgrade-go { width: 100%; margin-top: 16px; }
+        #schediUpgradePrompt .schedi-upgrade-dismiss { width: 100%; margin-top: 4px; }
+        .schedi-upgrade-x {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 44px;
+            height: 44px;
+            border: 0;
+            border-radius: 12px;
+            background: rgba(148, 163, 184, 0.12);
+            color: #e2e8f0;
+            font-size: 22px;
+            line-height: 1;
+            cursor: pointer;
+        }
+        @media (min-width: 720px) {
+            #schediUpgradePrompt { align-items: center; }
+        }
+        @media (max-width: 640px) {
+            #schediUpgradeBanner .schedi-upgrade-go { width: 100%; }
+            .schedi-upgrade-actions { width: 100%; }
+        }
+        html.schedi-light #schediUpgradeBanner {
+            background: #ecfdf5;
+            color: #064e3b;
+            border-color: #6ee7b7;
+        }
+        html.schedi-light #schediUpgradeBanner .schedi-upgrade-body,
+        html.schedi-light #schediUpgradePrompt .schedi-upgrade-body { color: #334155; }
+        html.schedi-light .schedi-upgrade-kicker { color: #047857; }
+        html.schedi-light #schediUpgradePrompt .schedi-upgrade-card {
+            background: #ffffff;
+            color: #0f172a;
+            border-color: #a7f3d0;
+        }
+        html.schedi-light .schedi-upgrade-dismiss { color: #475569; }
+        html.schedi-light .schedi-upgrade-x { background: #f1f5f9; color: #0f172a; }
+</style>
+    <div id="schediUpgradePrompt" class="schedi-upgrade-modal" hidden role="dialog" aria-modal="true" aria-labelledby="schediUpgradeTitle">
+        <div class="schedi-upgrade-card">
+            <button type="button" id="schediUpgradeClose" class="schedi-upgrade-x" aria-label="Dismiss">&times;</button>
+            <p id="schediUpgradeKicker" class="schedi-upgrade-kicker"></p>
+            <h2 id="schediUpgradeTitle" class="schedi-upgrade-title"></h2>
+            <p id="schediUpgradeBody" class="schedi-upgrade-body"></p>
+            <button type="button" id="schediUpgradeGo" class="schedi-upgrade-go"></button>
+            <button type="button" id="schediUpgradeDismiss" class="schedi-upgrade-dismiss">Not now</button>
+        </div>
+    </div>
+    <script id="schedi-upgrade-engine">
+/* Schedi upgrade prompts.
+   Change COPY.active from "a" to "b" to swap every prompt's wording.
+   Prices match the existing Stripe plans: Starter $29/mo, Pro $49/mo.
+   Do not add prices here. Checkout uses the prices already on the worker. */
+(function (root) {
+  "use strict";
+  var FREE_WEEK_CAP = 5;
+  var META = {
+    service: { targetPlan: "starter", price: 29, plans: ["free"], presentation: "modal" },
+    week_near: { targetPlan: "starter", price: 29, plans: ["free"], presentation: "banner" },
+    week_cap: { targetPlan: "starter", price: 29, plans: ["free"], presentation: "banner" },
+    week_block: { targetPlan: "starter", price: 29, plans: ["free"], presentation: "modal" },
+    payment_cashapp: { targetPlan: "starter", price: 29, plans: ["free"], presentation: "modal" },
+    payment_venmo: { targetPlan: "starter", price: 29, plans: ["free"], presentation: "modal" },
+    payment_zelle: { targetPlan: "starter", price: 29, plans: ["free"], presentation: "modal" },
+    payment_paypal: { targetPlan: "starter", price: 29, plans: ["free"], presentation: "modal" },
+    payment_card: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" },
+    deposit: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" },
+    recurring: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" },
+    invoice: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" },
+    waitlist: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" }
+  };
+  var COPY = {
+    active: "a",
+    variants: {
+      a: {
+        service: {
+          title: "Free includes one service",
+          body: "A second service is not saved on Free. Starter is $29 a month and lets you add more services. Nothing is charged until checkout finishes."
+        },
+        week_near: {
+          title: "4 of 5 bookings this week",
+          body: "Free includes 5 bookings a week. One more will fill this week. Starter is $29 a month and removes that cap."
+        },
+        week_cap: {
+          title: "This week is full on Free",
+          body: "Free includes 5 bookings a week, and this week already has 5. Starter is $29 a month and removes that cap."
+        },
+        week_block: {
+          title: "That booking was not saved",
+          body: "Free includes 5 bookings a week. This one would go past the cap, so it was not saved. Starter is $29 a month and removes the cap."
+        },
+        payment_cashapp: {
+          title: "Cash App is on Starter",
+          body: "Free only takes pay at the appointment. Starter is $29 a month and adds Cash App, Venmo, Zelle, and PayPal."
+        },
+        payment_venmo: {
+          title: "Venmo is on Starter",
+          body: "Free only takes pay at the appointment. Starter is $29 a month and adds Cash App, Venmo, Zelle, and PayPal."
+        },
+        payment_zelle: {
+          title: "Zelle is on Starter",
+          body: "Free only takes pay at the appointment. Starter is $29 a month and adds Cash App, Venmo, Zelle, and PayPal."
+        },
+        payment_paypal: {
+          title: "PayPal is on Starter",
+          body: "Free only takes pay at the appointment. Starter is $29 a month and adds Cash App, Venmo, Zelle, and PayPal."
+        },
+        payment_card: {
+          title: "Card checkout is on Pro",
+          body: "Card checkout is part of Pro at $49 a month. Clients can still pay the other ways you turn on. Nothing is charged until checkout finishes."
+        },
+        deposit: {
+          title: "The card deposit is on Pro",
+          body: "Pro is $49 a month. The deposit stays off until you turn it on, and it does not replace other payment methods."
+        },
+        recurring: {
+          title: "Repeating appointments are on Pro",
+          body: "Pro is $49 a month and lets clients book a weekly, biweekly, or monthly series."
+        },
+        invoice: {
+          title: "Send invoice is on Pro",
+          body: "Pro is $49 a month. You can email the client an invoice with a payment link. Nothing was sent."
+        },
+        waitlist: {
+          title: "The cancellation list is on Pro",
+          body: "Pro is $49 a month and adds the waitlist, so a client can ask for a time after a cancellation."
+        }
+      },
+      b: {
+        service: {
+          title: "One service on the Free plan",
+          body: "Starter ($29 a month) is the plan that adds another service. Checkout is on Stripe, and you are not charged until it finishes."
+        },
+        week_near: {
+          title: "One booking left this week",
+          body: "You have used 4 of the 5 bookings Free includes each week. Starter ($29 a month) has no weekly cap."
+        },
+        week_cap: {
+          title: "Weekly booking cap reached",
+          body: "Free stops at 5 bookings a week, and this week is at 5. Starter ($29 a month) lifts the cap."
+        },
+        week_block: {
+          title: "Weekly cap stopped this booking",
+          body: "Free allows 5 bookings a week. This booking was not saved. Starter ($29 a month) does not have that cap."
+        },
+        payment_cashapp: {
+          title: "Cash App needs Starter",
+          body: "On Free, clients pay at the appointment. Starter is $29 a month and includes Cash App, Venmo, Zelle, and PayPal."
+        },
+        payment_venmo: {
+          title: "Venmo needs Starter",
+          body: "On Free, clients pay at the appointment. Starter is $29 a month and includes Cash App, Venmo, Zelle, and PayPal."
+        },
+        payment_zelle: {
+          title: "Zelle needs Starter",
+          body: "On Free, clients pay at the appointment. Starter is $29 a month and includes Cash App, Venmo, Zelle, and PayPal."
+        },
+        payment_paypal: {
+          title: "PayPal needs Starter",
+          body: "On Free, clients pay at the appointment. Starter is $29 a month and includes Cash App, Venmo, Zelle, and PayPal."
+        },
+        payment_card: {
+          title: "Cards unlock on Pro",
+          body: "Pro ($49 a month) adds card checkout. Other ways to pay stay available."
+        },
+        deposit: {
+          title: "Deposits unlock on Pro",
+          body: "The card deposit is a Pro feature ($49 a month). It stays off until you turn it on."
+        },
+        recurring: {
+          title: "Series bookings unlock on Pro",
+          body: "Weekly, biweekly, and monthly appointments are on Pro ($49 a month)."
+        },
+        invoice: {
+          title: "Invoices unlock on Pro",
+          body: "Sending an invoice with a payment link is on Pro ($49 a month). Nothing was sent."
+        },
+        waitlist: {
+          title: "The waitlist unlocks on Pro",
+          body: "The cancellation list is on Pro ($49 a month). Free and Starter booking pages do not show it."
+        }
+      }
+    }
+  };
+
+  function audience(facts) {
+    if (!facts || facts.complimentaryPro === true || facts.billingExempt === true) return "";
+    var plan = String(facts.plan || "").toLowerCase();
+    if (plan === "pro") return "";
+    if (plan === "starter") return "starter";
+    return "free";
+  }
+
+  function activeVariant(configActive, query) {
+    var asked = String(query || "").toLowerCase();
+    if (asked === "a" || asked === "b") return asked;
+    var set = String(configActive == null ? COPY.active : configActive).toLowerCase();
+    if (set === "a" || set === "b") return set;
+    return "a";
+  }
+
+  function planName(target) {
+    return target === "pro" ? "Pro" : "Starter";
+  }
+
+  function prompt(input) {
+    input = input || {};
+    var location = String(input.location || "");
+    var meta = META[location];
+    if (!meta) return null;
+    var who = audience(input.facts);
+    if (!who || meta.plans.indexOf(who) === -1) return null;
+    var variant = activeVariant(input.variant, "");
+    var words = COPY.variants[variant] && COPY.variants[variant][location];
+    if (!words || !words.title || !words.body) return null;
+    var verb = variant === "b" ? "Continue to" : "Upgrade to";
+    return {
+      location: location,
+      variant: variant,
+      plan: who,
+      targetPlan: meta.targetPlan,
+      price: meta.price,
+      presentation: meta.presentation,
+      kicker: planName(meta.targetPlan) + " · $" + meta.price + "/mo",
+      title: words.title,
+      body: words.body,
+      button: verb + " " + planName(meta.targetPlan) + " · $" + meta.price + "/mo",
+      dismiss: "Not now"
+    };
+  }
+
+  function weekBanner(facts, count) {
+    if (audience(facts) !== "free") return "";
+    var n = Number(count);
+    if (!isFinite(n)) return "";
+    if (n >= FREE_WEEK_CAP) return "week_cap";
+    if (n === FREE_WEEK_CAP - 1) return "week_near";
+    return "";
+  }
+
+  function eventRecord(kind, model, tenantId) {
+    if (!model || (kind !== "impression" && kind !== "click" && kind !== "dismiss")) return null;
+    if (!META[model.location] || (model.variant !== "a" && model.variant !== "b")) return null;
+    if (model.targetPlan !== META[model.location].targetPlan) return null;
+    var id = String(tenantId || "").trim().toLowerCase();
+    if (id && !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(id)) return null;
+    return {
+      event: kind,
+      location: model.location,
+      variant: model.variant,
+      plan: model.plan,
+      targetPlan: model.targetPlan,
+      price: META[model.location].price,
+      tenantId: id
+    };
+  }
+
+  var api = {
+    FREE_WEEK_CAP: FREE_WEEK_CAP,
+    META: META,
+    COPY: COPY,
+    audience: audience,
+    activeVariant: activeVariant,
+    prompt: prompt,
+    weekBanner: weekBanner,
+    eventRecord: eventRecord
+  };
+  if (typeof module === "object" && module && module.exports) module.exports = api;
+  if (root) root.SchediUpgrade = api;
+})(typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : this));
+    </script>
     <script>
         // Site-wide: set to true to show the SMS toggle in the owner Email settings panel.
         var SCHEDI_SMS_ENABLED = false;
@@ -12317,6 +12684,348 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
             renderTenantBilling(tenant);
         };
 
+        var SCHEDI_UPGRADE_SWITCHES = {
+            tenantPayCashAppCheck: 'payment_cashapp',
+            tenantPayVenmoCheck: 'payment_venmo',
+            tenantPayZelleCheck: 'payment_zelle',
+            tenantPayPaypalCheck: 'payment_paypal',
+            tenantPayCardCheck: 'payment_card',
+            tenantDepositEnabled: 'deposit',
+            tenantAllowRecurringCheck: 'recurring',
+            waitlistEnabledCheck: 'waitlist'
+        };
+
+        function schediUpgradePreviewHost() {
+            try {
+                var host = String(location.hostname || '').toLowerCase().replace(/\.$/, '');
+                if (host === 'localhost' || host === '127.0.0.1' || host === '::1') return true;
+                if (host.slice(-12) === '.workers.dev') return true;
+            } catch (errHost) {}
+            return false;
+        }
+
+        function schediUpgradeQuery(name) {
+            try { return new URLSearchParams(location.search || '').get(name) || ''; } catch (errQ) { return ''; }
+        }
+
+        function schediUpgradePreviewQuery() {
+            if (!schediUpgradePreviewHost()) return '';
+            var loc = String(schediUpgradeQuery('upgradePreview') || '');
+            if (!window.SchediUpgrade || !window.SchediUpgrade.META || !window.SchediUpgrade.META[loc]) return '';
+            return loc;
+        }
+
+        function schediUpgradeVariant() {
+            var engine = window.SchediUpgrade;
+            if (!engine) return 'a';
+            var query = schediUpgradePreviewHost() ? schediUpgradeQuery('upgradeVariant') : '';
+            return engine.activeVariant(engine.COPY && engine.COPY.active, query);
+        }
+
+        function schediUpgradeFacts(tenant) {
+            var plan = 'free';
+            try { plan = normalizePlan(tenant); } catch (errPlan) { plan = String(tenant && tenant.plan || 'free').toLowerCase(); }
+            return {
+                plan: plan,
+                complimentaryPro: !!(tenant && tenant.complimentaryPro === true),
+                billingExempt: !!(tenant && tenant.billingExempt === true)
+            };
+        }
+
+        function schediUpgradeOwnerSurface() {
+            try {
+                if (!platformState || platformState.isTenantOwnerLoggedIn !== true) return false;
+                if (platformState.currentMode !== 'tenant') return false;
+                var portal = document.getElementById('tenantPortalSection');
+                var dash = document.getElementById('tenantDashboard');
+                if (!portal || portal.classList.contains('hidden')) return false;
+                if (!dash || dash.classList.contains('hidden')) return false;
+                return true;
+            } catch (errSurface) { return false; }
+        }
+
+        function schediUpgradeTenantId(tenant) {
+            var id = String((tenant && (tenant.slug || tenant.id)) || '').trim().toLowerCase();
+            if (!/^[a-z0-9][a-z0-9_-]{0,79}$/.test(id)) return '';
+            return id;
+        }
+
+        function schediUpgradeTrack(kind, model) {
+            if (!model || !window.SchediUpgrade) return;
+            var tenant = null;
+            try { tenant = getTenant(); } catch (errTenant) { tenant = null; }
+            var row = window.SchediUpgrade.eventRecord(kind, model, schediUpgradeTenantId(tenant));
+            if (!row) return;
+            window.__schediUpgradeEvents = window.__schediUpgradeEvents || [];
+            window.__schediUpgradeEvents.push(row);
+            if (window.__schediUpgradeEvents.length > 200) window.__schediUpgradeEvents.shift();
+            try { sessionStorage.setItem('schedi.upgrade.events', JSON.stringify(window.__schediUpgradeEvents)); } catch (errStore) {}
+            if (window.__SCHEDI_DEMO || schediUpgradePreviewQuery()) return;
+            var payload = JSON.stringify(row);
+            try {
+                if (navigator.sendBeacon) {
+                    var blob = new Blob([payload], { type: 'application/json' });
+                    if (navigator.sendBeacon('/upgrade-event', blob)) return;
+                }
+            } catch (errBeacon) {}
+            try {
+                fetch('/upgrade-event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(function () {});
+            } catch (errFetch) {}
+        }
+
+        function schediUpgradeFill(model, prefix) {
+            var kicker = document.getElementById(prefix + 'Kicker');
+            var title = document.getElementById(prefix + 'Title');
+            var body = document.getElementById(prefix + 'Body');
+            var goId = prefix === 'schediUpgradeBanner' ? 'schediUpgradeBannerGo' : 'schediUpgradeGo';
+            var go = document.getElementById(goId);
+            if (kicker) kicker.textContent = model.kicker;
+            if (title) title.textContent = model.title;
+            if (body) body.textContent = model.body;
+            if (go) {
+                go.disabled = false;
+                go.textContent = model.button;
+            }
+        }
+
+        function schediUpgradePresent(model) {
+            if (!model) return;
+            if (model.presentation === 'banner') {
+                var banner = document.getElementById('schediUpgradeBanner');
+                if (!banner) return;
+                var same = banner.getAttribute('data-upgrade-location') === model.location && banner.getAttribute('data-upgrade-variant') === model.variant && !banner.hidden;
+                schediUpgradeFill(model, 'schediUpgradeBanner');
+                banner.setAttribute('data-upgrade-location', model.location);
+                banner.setAttribute('data-upgrade-variant', model.variant);
+                window.__schediUpgradeBannerModel = model;
+                banner.hidden = false;
+                if (!same) schediUpgradeTrack('impression', model);
+                return;
+            }
+            var modal = document.getElementById('schediUpgradePrompt');
+            if (!modal) return;
+            schediUpgradeFill(model, 'schediUpgrade');
+            window.__schediUpgradeModalModel = model;
+            modal.hidden = false;
+            schediUpgradeTrack('impression', model);
+            var go = document.getElementById('schediUpgradeGo');
+            if (go && go.focus) { try { go.focus(); } catch (errFocus) {} }
+        }
+
+        function schediUpgradeHideBanner() {
+            var banner = document.getElementById('schediUpgradeBanner');
+            if (!banner) return;
+            banner.hidden = true;
+            banner.removeAttribute('data-upgrade-location');
+        }
+
+        function schediUpgradeBannerKey(tenant, location) {
+            var today = '';
+            try { today = (typeof rosterTodayIso === 'function' && tenant) ? rosterTodayIso(tenant) : localISODate(); } catch (errDay) { try { today = localISODate(); } catch (errIso) { today = ''; } }
+            var week = '';
+            try { week = weekStartKey(today); } catch (errWeek) { week = ''; }
+            return 'schedi.upgrade.banner.v1.' + schediUpgradeTenantId(tenant) + '.' + location + '.' + week;
+        }
+
+        function schediUpgradeBannerDismissed(tenant, location) {
+            try { return localStorage.getItem(schediUpgradeBannerKey(tenant, location)) === '1'; } catch (errRead) { return false; }
+        }
+
+        function schediUpgradeWeekCount(tenant) {
+            var today = '';
+            try { today = (typeof rosterTodayIso === 'function') ? rosterTodayIso(tenant) : localISODate(); } catch (errDay) { try { today = localISODate(); } catch (errIso) { today = ''; } }
+            var key = weekStartKey(today);
+            if (!key) return 0;
+            var n = 0;
+            occupancyList(tenant).forEach(function (a) {
+                if (!a || !a.date || appointmentReleasesSlot(a)) return;
+                if (weekStartKey(a.date) === key) n += 1;
+            });
+            return n;
+        }
+
+        function schediUpgradeSyncBanner(tenant) {
+            schediUpgradeBind();
+            if (schediUpgradePreviewQuery()) return;
+            if (!window.SchediUpgrade || !schediUpgradeOwnerSurface()) {
+                schediUpgradeHideBanner();
+                return;
+            }
+            tenant = tenant || getTenant();
+            if (!tenant) { schediUpgradeHideBanner(); return; }
+            var count = schediUpgradeWeekCount(tenant);
+            var location = window.SchediUpgrade.weekBanner(schediUpgradeFacts(tenant), count);
+            if (!location || schediUpgradeBannerDismissed(tenant, location)) {
+                schediUpgradeHideBanner();
+                return;
+            }
+            var model = window.SchediUpgrade.prompt({
+                facts: schediUpgradeFacts(tenant),
+                location: location,
+                variant: schediUpgradeVariant(),
+                weekCount: count
+            });
+            if (!model) { schediUpgradeHideBanner(); return; }
+            schediUpgradePresent(model);
+        }
+
+        function schediUpgradeOffer(location, extra) {
+            schediUpgradeBind();
+            extra = extra || {};
+            if (!window.SchediUpgrade) return false;
+            if (!schediUpgradeOwnerSurface()) return false;
+            var tenant = null;
+            try { tenant = getTenant(); } catch (errTenant) { tenant = null; }
+            if (!tenant) return false;
+            var model = window.SchediUpgrade.prompt({
+                facts: schediUpgradeFacts(tenant),
+                location: location,
+                variant: schediUpgradeVariant(),
+                weekCount: extra.weekCount
+            });
+            if (!model) return false;
+            var nodeId = model.presentation === 'banner' ? 'schediUpgradeBanner' : 'schediUpgradePrompt';
+            if (!document.getElementById(nodeId)) return false;
+            schediUpgradePresent(model);
+            return true;
+        }
+
+        function schediUpgradePayLocation(methodOrStatus) {
+            var s = String(methodOrStatus || '').toLowerCase();
+            if (s.indexOf('card') !== -1) return 'payment_card';
+            if (s.indexOf('cash app') !== -1 || s.indexOf('cashapp') !== -1) return 'payment_cashapp';
+            if (s.indexOf('venmo') !== -1) return 'payment_venmo';
+            if (s.indexOf('zelle') !== -1) return 'payment_zelle';
+            if (s.indexOf('paypal') !== -1) return 'payment_paypal';
+            return '';
+        }
+
+        function schediUpgradeCheckout(model) {
+            if (!model) return;
+            schediUpgradeTrack('click', model);
+            var go = document.getElementById(model.presentation === 'banner' ? 'schediUpgradeBannerGo' : 'schediUpgradeGo');
+            if (go) {
+                go.disabled = true;
+                go.textContent = 'Opening Stripe...';
+            }
+            try {
+                if (typeof window.startSchediCheckout === 'function') {
+                    var started = window.startSchediCheckout(model.targetPlan);
+                    if (started && typeof started.then === 'function') {
+                        started.then(function () {
+                            if (go && go.isConnected) {
+                                go.disabled = false;
+                                go.textContent = model.button;
+                            }
+                        }, function () {
+                            if (go && go.isConnected) {
+                                go.disabled = false;
+                                go.textContent = model.button;
+                            }
+                        });
+                    }
+                    return;
+                }
+            } catch (errPay) {}
+            if (go) {
+                go.disabled = false;
+                go.textContent = model.button;
+            }
+        }
+
+        function schediUpgradeDismiss(which) {
+            var model = which === 'banner' ? window.__schediUpgradeBannerModel : window.__schediUpgradeModalModel;
+            if (model) schediUpgradeTrack('dismiss', model);
+            if (which === 'banner') {
+                var tenant = null;
+                try { tenant = getTenant(); } catch (errTenant) { tenant = null; }
+                if (model && tenant) {
+                    try { localStorage.setItem(schediUpgradeBannerKey(tenant, model.location), '1'); } catch (errSave) {}
+                }
+                schediUpgradeHideBanner();
+                return;
+            }
+            var modal = document.getElementById('schediUpgradePrompt');
+            if (modal) modal.hidden = true;
+            window.__schediUpgradeModalModel = null;
+        }
+
+        function schediUpgradeApplyPreview() {
+            var loc = schediUpgradePreviewQuery();
+            if (!loc || !window.SchediUpgrade) return;
+            var meta = window.SchediUpgrade.META[loc];
+            var plan = meta.plans.indexOf('free') === -1 ? (meta.plans[0] || 'starter') : 'free';
+            var count = (loc === 'week_cap' || loc === 'week_block') ? 5 : 4;
+            var model = window.SchediUpgrade.prompt({
+                facts: { plan: plan, complimentaryPro: false, billingExempt: false },
+                location: loc,
+                variant: schediUpgradeVariant(),
+                weekCount: count
+            });
+            if (!model) return;
+            if (model.presentation !== 'banner') schediUpgradeHideBanner();
+            schediUpgradePresent(model);
+        }
+
+        function schediUpgradeBind() {
+            if (window.__schediUpgradeBound) return;
+            window.__schediUpgradeBound = true;
+            document.addEventListener('click', function (ev) {
+                var node = ev.target;
+                if (!node || !node.closest) return;
+                if (node.id === 'schediUpgradeGo' || node.closest('#schediUpgradeGo')) {
+                    ev.preventDefault();
+                    schediUpgradeCheckout(window.__schediUpgradeModalModel);
+                    return;
+                }
+                if (node.id === 'schediUpgradeBannerGo' || node.closest('#schediUpgradeBannerGo')) {
+                    ev.preventDefault();
+                    schediUpgradeCheckout(window.__schediUpgradeBannerModel);
+                    return;
+                }
+                if (node.id === 'schediUpgradeDismiss' || node.id === 'schediUpgradeClose' || node.closest('#schediUpgradeDismiss') || node.closest('#schediUpgradeClose')) {
+                    ev.preventDefault();
+                    schediUpgradeDismiss('modal');
+                    return;
+                }
+                if (node.id === 'schediUpgradeBannerDismiss' || node.closest('#schediUpgradeBannerDismiss')) {
+                    ev.preventDefault();
+                    schediUpgradeDismiss('banner');
+                    return;
+                }
+                var modal = document.getElementById('schediUpgradePrompt');
+                if (modal && !modal.hidden && node === modal) {
+                    schediUpgradeDismiss('modal');
+                    return;
+                }
+                var label = node.closest('label');
+                var box = label ? label.querySelector('input[type="checkbox"]') : null;
+                if (!box && node.id && SCHEDI_UPGRADE_SWITCHES[node.id]) box = node;
+                if (!box || !box.disabled || !SCHEDI_UPGRADE_SWITCHES[box.id]) return;
+                ev.preventDefault();
+                schediUpgradeOffer(SCHEDI_UPGRADE_SWITCHES[box.id]);
+            }, true);
+            document.addEventListener('change', function (ev) {
+                var box = ev.target;
+                if (!box || !SCHEDI_UPGRADE_SWITCHES[box.id] || !box.checked) return;
+                if (schediUpgradeOffer(SCHEDI_UPGRADE_SWITCHES[box.id])) {
+                    box.checked = false;
+                    try { syncPaySwitchAria(box); } catch (errAria) {}
+                    if (box.setAttribute) box.setAttribute('aria-checked', 'false');
+                }
+            }, true);
+            document.addEventListener('keydown', function (ev) {
+                if (!ev || ev.key !== 'Escape') return;
+                var modal = document.getElementById('schediUpgradePrompt');
+                if (!modal || modal.hidden) return;
+                schediUpgradeDismiss('modal');
+            });
+        }
+
+        window.schediUpgradeOffer = schediUpgradeOffer;
+        window.schediUpgradeSyncBanner = schediUpgradeSyncBanner;
+        window.schediUpgradeApplyPreview = schediUpgradeApplyPreview;
+
         window.openSchediBillingPortal = async function() {
             var tenant = getTenant();
             if (!tenant) return;
@@ -16478,6 +17187,7 @@ function schediQrCardPixels(text, color) {
 
         function renderSchediToday(tenant) {
             if (!schediNewDashOn() || !tenant) return;
+            try { schediUpgradeSyncBanner(tenant); } catch (errUpgrade) {}
             if (typeof schediDenyUndoBoot === 'function') schediDenyUndoBoot(tenant);
             if (typeof schediDenyUndoReapply === 'function') schediDenyUndoReapply(tenant);
             if (typeof schediDenyUndoPaint === 'function') schediDenyUndoPaint(Date.now());
@@ -16833,6 +17543,7 @@ function schediQrCardPixels(text, color) {
                 }
                 if (page === 'waitlist') {
                     try { renderWaitlist(getTenant()); } catch (errWait) {}
+                    try { schediUpgradeOffer('waitlist'); } catch (errUp) {}
                 }
             } finally {
                 window.__schediDashLock = false;
@@ -17146,6 +17857,9 @@ function schediQrCardPixels(text, color) {
         window.openOwnerRecurringModal = function (prefill) {
             var tenant = getTenant();
             if (!tenant) return;
+            if (normalizePlan(tenant) !== 'pro') {
+                try { if (schediUpgradeOffer('recurring')) return; } catch (errUp) {}
+            }
             prefill = prefill || {};
             var name = document.getElementById('ownerRecurClient');
             var phone = document.getElementById('ownerRecurPhone');
@@ -17218,7 +17932,13 @@ function schediQrCardPixels(text, color) {
                 return { date: d, seriesId: 'probe', recurrence: { frequency: plan.freq, count: plan.dates.length, index: idx + 1, total: plan.dates.length } };
             });
             var planBlock = freeRecurringMessage(tenant, probe) || (normalizePlan(tenant) !== 'pro' ? 'Repeating appointments are on Pro only. This series was not saved.' : '') || freeWeekLimitMessage(tenant, plan.dates);
-            if (planBlock) { warn(planBlock); return; }
+            if (planBlock) {
+                try {
+                    if (normalizePlan(tenant) !== 'pro' && schediUpgradeOffer('recurring')) return;
+                    if (freeWeekLimitMessage(tenant, plan.dates) && schediUpgradeOffer('week_block')) return;
+                } catch (errPlan) {}
+                warn(planBlock); return;
+            }
             var conflict = null;
             for (var i = 0; i < plan.entries.length; i++) {
                 if (isSlotTaken(tenant, plan.entries[i].date, plan.entries[i].time, dur, '')) { conflict = plan.entries[i]; break; }
@@ -17876,9 +18596,11 @@ function schediQrCardPixels(text, color) {
             var box = document.getElementById('waitlistEnabledCheck');
             var want = !!(box && box.checked);
             if (normalizePlan(tenant) !== 'pro') {
+                if (want) {
+                    try { if (!schediUpgradeOffer('waitlist')) showToast('The cancellation list is on Pro only. That setting was not saved.', 'error'); } catch (errUp) { showToast('The cancellation list is on Pro only. That setting was not saved.', 'error'); }
+                }
                 want = false;
                 if (box) box.checked = false;
-                showToast('The cancellation list is on Pro only. That setting was not saved.', 'error');
             }
             tenant.waitlistEnabled = want;
             var hoursEl = document.getElementById('waitlistCutoffHours');
@@ -18059,6 +18781,7 @@ function schediQrCardPixels(text, color) {
             else if (typeof switchPlatformMode === 'function') switchPlatformMode('tenant');
             try { schediMountNewDash(); } catch (errMount) {}
             try { schediDashGo(ownerDashQueryPage() || 'today'); } catch (errGo) {}
+            try { schediUpgradeApplyPreview(); } catch (errPreview) {}
         }
 
         window.switchTenantTab = function(tab) {
@@ -18089,7 +18812,10 @@ function schediQrCardPixels(text, color) {
                 renderTenantClients(tenant);
                 if (tenant) loadOwnerClients(tenant, true).then(function () { renderTenantClients(tenant); });
             }
-            else if (tab === 'waitlist' && typeof renderWaitlist === 'function') renderWaitlist(tenant);
+            else if (tab === 'waitlist' && typeof renderWaitlist === 'function') {
+                renderWaitlist(tenant);
+                try { if (typeof schediNewDashOn !== 'function' || !schediNewDashOn()) schediUpgradeOffer('waitlist'); } catch (errUp) {}
+            }
         }
 
         var rosterCalendarView = 'list';
@@ -19038,6 +19764,7 @@ function schediQrCardPixels(text, color) {
         function renderTenantRoster(tenant) {
             const tbody = document.getElementById('tenantRosterTableBody');
             if (!tbody) return;
+            try { schediUpgradeSyncBanner(tenant); } catch (errUpgrade) {}
 
             try { renderRosterPayFilter(tenant); } catch (errFilter) {}
             var bookingsPhase = schediBookingsPhase(tenant);
@@ -24088,11 +24815,18 @@ function schediQrCardPixels(text, color) {
         function openInvoicePlanUpgrade() {
             try { if (typeof closeInvoiceSendModal === 'function') closeInvoiceSendModal(); } catch (errClose) {}
             var root = (typeof window !== 'undefined') ? window : globalThis;
+            try {
+                if (root && typeof root.startSchediCheckout === 'function') {
+                    root.startSchediCheckout('pro');
+                    return;
+                }
+            } catch (errPay) {}
             try { if (root && typeof root.schediDashGo === 'function') root.schediDashGo('billing'); } catch (errGo) {}
             try { if (root && typeof root.openComparePlansModal === 'function') root.openComparePlansModal(); } catch (errPlans) {}
         }
 
         function showInvoiceProUpgrade() {
+            try { if (typeof schediUpgradeOffer === 'function' && schediUpgradeOffer('invoice')) return; } catch (errOffer) {}
             var message = invoiceProOnlyMessage();
             var container = document.getElementById('toastContainer');
             if (!container) {
@@ -25731,7 +26465,7 @@ function schediQrCardPixels(text, color) {
                     recEl.checked = false;
                     syncPaySwitchAria(recEl);
                 }
-                showToast(normalizePlan(tenant) === 'free' ? 'Free plan does not include recurring appointments. That setting was not saved.' : 'Repeating appointments are on Pro only. That setting was not saved.', 'error');
+                try { if (!schediUpgradeOffer('recurring')) showToast(normalizePlan(tenant) === 'free' ? 'Free plan does not include recurring appointments. That setting was not saved.' : 'Repeating appointments are on Pro only. That setting was not saved.', 'error'); } catch (errRec) { showToast(normalizePlan(tenant) === 'free' ? 'Free plan does not include recurring appointments. That setting was not saved.' : 'Repeating appointments are on Pro only. That setting was not saved.', 'error'); }
             }
             tenant.allowRecurringBookings = wantRecurring;
             var remEl = document.getElementById('tenantRemindersEnabledCheck');
@@ -25789,10 +26523,11 @@ function schediQrCardPixels(text, color) {
             var wantLater = document.getElementById('tenantPayLaterCheck').checked;
             if (normalizePlan(tenant) !== 'pro' && wantCard) {
                 wantCard = false;
-                showToast('Card checkout is on Pro only. Card was turned off.', 'error');
+                try { if (!schediUpgradeOffer('payment_card')) showToast('Card checkout is on Pro only. Card was turned off.', 'error'); } catch (errCard) { showToast('Card checkout is on Pro only. Card was turned off.', 'error'); }
             }
             var wantSquare = SCHEDI_SQUARE_PUBLIC_ENABLED && normalizePlan(tenant) !== 'free' && !!(document.getElementById('tenantPaySquareCheck') && document.getElementById('tenantPaySquareCheck').checked);
             if (normalizePlan(tenant) === 'free' && (wantCard || wantCash || wantZelle || wantVenmo || wantPaypal || wantSquare)) {
+                var payLoc = wantCash ? 'payment_cashapp' : (wantVenmo ? 'payment_venmo' : (wantZelle ? 'payment_zelle' : (wantPaypal ? 'payment_paypal' : '')));
                 wantCard = false;
                 wantCash = false;
                 wantZelle = false;
@@ -25800,7 +26535,7 @@ function schediQrCardPixels(text, color) {
                 wantPaypal = false;
                 wantSquare = false;
                 wantLater = true;
-                showToast('Free plan only allows pay at the appointment. Payment collection was not saved.', 'error');
+                try { if (!payLoc || !schediUpgradeOffer(payLoc)) showToast('Free plan only allows pay at the appointment. Payment collection was not saved.', 'error'); } catch (errPay) { showToast('Free plan only allows pay at the appointment. Payment collection was not saved.', 'error'); }
             }
             tenant.paymentGateways.card = wantCard;
             tenant.paymentGateways.cashapp = wantCash;
@@ -25825,7 +26560,9 @@ function schediQrCardPixels(text, color) {
             var depRaw = document.getElementById('tenantDepositValue') ? Number(document.getElementById('tenantDepositValue').value) : 0;
             if (!isFinite(depRaw) || depRaw < 0) depRaw = 0;
             if (normalizePlan(tenant) !== 'pro') {
-                if (wantDeposit) showToast('Card deposits are on Pro only. The deposit was not turned on.', 'error');
+                if (wantDeposit) {
+                    try { if (!schediUpgradeOffer('deposit')) showToast('Card deposits are on Pro only. The deposit was not turned on.', 'error'); } catch (errDep) { showToast('Card deposits are on Pro only. The deposit was not turned on.', 'error'); }
+                }
                 wantDeposit = false;
             }
             if (wantDeposit && depType === 'percent' && (depRaw <= 0 || depRaw > 100)) {
@@ -26384,7 +27121,7 @@ function schediQrCardPixels(text, color) {
             const tenant = getTenant();
             if (!tenant) return;
             if (normalizePlan(tenant) === 'free' && (tenant.services || []).length >= 1) {
-                showToast('Free plan allows 1 service. Extra services are not saved.', 'error');
+                try { if (!schediUpgradeOffer('service')) showToast('Free plan allows 1 service. Extra services are not saved.', 'error'); } catch (errSvc) { showToast('Free plan allows 1 service. Extra services are not saved.', 'error'); }
                 return;
             }
 
@@ -26513,7 +27250,7 @@ function schediQrCardPixels(text, color) {
                 svc.desc = desc;
             } else {
                 if (normalizePlan(tenant) === 'free' && (tenant.services || []).length >= 1) {
-                    showToast('Free plan allows 1 service. Extra services are not saved.', 'error');
+                    try { if (!schediUpgradeOffer('service')) showToast('Free plan allows 1 service. Extra services are not saved.', 'error'); } catch (errSvc) { showToast('Free plan allows 1 service. Extra services are not saved.', 'error'); }
                     return;
                 }
                 const newId = editId ? (parseInt(editId, 10) || editId) : (tenant.services.length > 0 ? Math.max(...tenant.services.map(s => Number(s.id) || 0)) + 1 : 1);
@@ -26866,13 +27603,14 @@ function schediQrCardPixels(text, color) {
 
             var payBlock = freePaymentMessage(tenant, paymentStatus);
             if (payBlock) {
-                showToast(payBlock, 'error');
+                var payLoc = schediUpgradePayLocation(paymentStatus);
+                try { if (!payLoc || !schediUpgradeOffer(payLoc)) showToast(payBlock, 'error'); } catch (errPay) { showToast(payBlock, 'error'); }
                 return;
             }
             if (!existing) {
                 var weekBlock = freeWeekLimitMessage(tenant, [date]);
                 if (weekBlock) {
-                    showToast(weekBlock, 'error');
+                    try { if (!schediUpgradeOffer('week_block')) showToast(weekBlock, 'error'); } catch (errWeek) { showToast(weekBlock, 'error'); }
                     return;
                 }
             }
@@ -28858,6 +29596,8 @@ function schediQrCardPixels(text, color) {
             renderTenantAdminPortal();
             try { syncTenantAutoLogoffSelect(); } catch (errSel) {}
             try { startTenantOwnerIdleWatch(); } catch (errIdle) {}
+            try { schediUpgradeSyncBanner(tenant); } catch (errUpgrade) {}
+            try { schediUpgradeApplyPreview(); } catch (errPreview) {}
         }
 
         function setTenantLoginAlert(message) {

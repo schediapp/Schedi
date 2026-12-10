@@ -18,6 +18,7 @@ import {
 import { BOOKING_MASK_FIELDS } from "./booking-page-keep.js";
 import { decodeFirestoreFields, localBusinessJsonLd, localBusinessScript, tenantFromFirestore, type TenantSeo } from "./local-business";
 import { noteBookingVisit, type PageVisitDataset, shouldCountBookingVisit, visitDay } from "./page-visits";
+import { noteUpgradeEvent, readUpgradeEventRequest, type UpgradeEventPoint } from "../src/lib/upgrade-event";
 import {
   agencySessionToken,
   HQ_PATHS,
@@ -59,6 +60,8 @@ export interface SchediEnv {
   AUTH_KV?: AgencyKv;
   /** Workers Analytics Engine dataset schedi_page_visits. One point per counted booking-page view. */
   PAGE_VISITS?: PageVisitDataset;
+  /** Workers Analytics Engine dataset schedi_upgrade_events. One point per upgrade prompt impression, click, or dismissal. */
+  UPGRADE_EVENTS?: UpgradeEventPoint;
   /** IndexNow key file. Never hardcoded. 32–128 hex characters. */
   INDEXNOW_KEY?: string;
   INDEXNOW_ENABLED?: string;
@@ -580,6 +583,9 @@ function ownerLoginLocation(url: URL, dropPreviewParams: boolean): string {
 export async function handleRequest(request: Request, env: SchediEnv, ctx: SchediContext): Promise<Response> {
   const url = new URL(request.url);
   const method = request.method.toUpperCase();
+  if (stripTrailing(collapse(url.pathname)) === "/upgrade-event") {
+    return upgradeEventResponse(request, env);
+  }
   const logoResponse = await routeBusinessLogo(request, env);
   if (logoResponse) return logoResponse;
   // Production /portal with no business is not a booking page. The SPA would
@@ -746,6 +752,28 @@ function notFound(method: string, pageUrl: URL): Response {
   response.headers.set("X-Robots-Tag", "noindex, follow");
   response.headers.set("Cache-Control", "no-store");
   return response;
+}
+
+async function upgradeEventResponse(request: Request, env: SchediEnv): Promise<Response> {
+  const headers = new Headers();
+  applySecurityHeaders(headers, false);
+  headers.set("Content-Type", "application/json; charset=utf-8");
+  headers.set("Cache-Control", "no-store");
+  headers.set("X-Robots-Tag", "noindex, nofollow");
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+  if (request.method !== "POST") {
+    headers.set("Allow", "POST, OPTIONS");
+    return new Response(JSON.stringify({ ok: false, error: "method_not_allowed" }), { status: 405, headers });
+  }
+  const event = await readUpgradeEventRequest(request);
+  if (!event) return new Response(JSON.stringify({ ok: false, error: "invalid_event" }), { status: 400, headers });
+  let stored = false;
+  try {
+    stored = noteUpgradeEvent(env.UPGRADE_EVENTS, event);
+  } catch {
+    stored = false;
+  }
+  return new Response(JSON.stringify({ ok: true, stored }), { status: 200, headers });
 }
 
 function apiNotFound(method: string): Response {
