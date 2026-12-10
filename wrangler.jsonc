@@ -51,6 +51,10 @@
     {
       "binding": "PAGE_VISITS",
       "dataset": "schedi_page_visits"
+    },
+    {
+      "binding": "UPGRADE_EVENTS",
+      "dataset": "schedi_upgrade_events"
     }
   ],
   "routes": [
