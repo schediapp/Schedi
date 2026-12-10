@@ -93,6 +93,13 @@ async function pruneExpired(storage, nowMs) {
     const value = entry && entry[1];
     if (!key || key === 'pruneCursor') continue;
     last = String(key);
+    if (String(key).startsWith('session:')) {
+      const exp = value && typeof value === 'object' ? Number(value.exp) : 0;
+      if (!exp || exp <= nowMs) {
+        try { await storage.delete(key); } catch (e) { /* keep going */ }
+      }
+      continue;
+    }
     if (!freshTimes(value, nowMs).length) {
       try { await storage.delete(key); } catch (e) { /* keep going */ }
     }
@@ -111,6 +118,8 @@ export class AuthRateLimit {
 
   async fetch(request) {
     const storage = this.ctx && this.ctx.storage;
+    const url = new URL(request.url);
+    if (url.pathname === '/session') return handleSession(storage, request);
     const now = Date.now();
     await pruneExpired(storage, now);
     let body = {};
@@ -185,6 +194,94 @@ export async function authRateLimit(env, { route, ip, email }) {
     console.warn('auth rate limit unavailable');
     return { ok: true };
   }
+}
+
+function durableNamespace(env) {
+  const ns = env && env.AUTH_RATE_LIMIT;
+  if (!ns || typeof ns.getByName !== 'function') return null;
+  return ns;
+}
+
+function sessionRecord(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const role = raw.role === 'agency' ? 'agency' : (raw.role === 'owner' ? 'owner' : '');
+  if (!role) return null;
+  const exp = Number(raw.exp);
+  if (!Number.isFinite(exp)) return null;
+  const email = String(raw.email || '').trim().toLowerCase().slice(0, 200);
+  const tenantId = String(raw.tenantId || '').trim().slice(0, 80);
+  if (role === 'owner' && !tenantId) return null;
+  return { exp: exp, role: role, email: email, tenantId: tenantId };
+}
+
+async function sessionStub(env, body) {
+  const ns = durableNamespace(env);
+  if (!ns) return null;
+  try {
+    const stub = ns.getByName(OBJECT_NAME);
+    const response = await stub.fetch('https://auth-rate-limit/session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!response || !response.ok) return null;
+    return await response.json();
+  } catch (e) {
+    return null;
+  }
+}
+
+// Used when AUTH_KV refuses writes (daily write limit). The same Durable Object
+// that counts sign-in attempts stores the session. Rate-limit keys stay arrays
+// of timestamps; session keys are skipped by that pruner until they expire.
+export async function putDurableSession(env, token, record) {
+  const saved = sessionRecord(record);
+  if (!saved || !/^[a-f0-9]{64}$/.test(String(token || ''))) return false;
+  const result = await sessionStub(env, { op: 'put', token: token, record: saved });
+  return !!(result && result.ok);
+}
+
+export async function readDurableSession(env, token) {
+  if (!/^[a-f0-9]{64}$/.test(String(token || ''))) return null;
+  const result = await sessionStub(env, { op: 'get', token: token });
+  if (!result || !result.ok) return null;
+  return sessionRecord(result.record);
+}
+
+export async function deleteDurableSession(env, token) {
+  if (!/^[a-f0-9]{64}$/.test(String(token || ''))) return;
+  await sessionStub(env, { op: 'delete', token: token });
+}
+
+async function handleSession(storage, request) {
+  const now = Date.now();
+  await pruneExpired(storage, now);
+  let body = {};
+  try { body = await request.json(); } catch (e) { body = {}; }
+  const token = String(body.token || '');
+  if (!/^[a-f0-9]{64}$/.test(token) || !storage) {
+    return Response.json({ ok: false }, { status: 400 });
+  }
+  const key = 'session:' + token;
+  if (body.op === 'delete') {
+    try { await storage.delete(key); } catch (e) { /* already gone */ }
+    return Response.json({ ok: true });
+  }
+  if (body.op === 'get') {
+    let row = null;
+    try { row = await storage.get(key); } catch (e) { row = null; }
+    const record = sessionRecord(row);
+    if (!record || record.exp <= now) return Response.json({ ok: false });
+    return Response.json({ ok: true, record: record });
+  }
+  const record = sessionRecord(body.record);
+  if (!record || record.exp <= now) return Response.json({ ok: false }, { status: 400 });
+  try {
+    await storage.put(key, record);
+  } catch (e) {
+    return Response.json({ ok: false }, { status: 500 });
+  }
+  return Response.json({ ok: true });
 }
 
 export async function rejectIfAuthLimited(env, json, origin, input) {

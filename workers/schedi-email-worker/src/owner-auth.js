@@ -1,4 +1,5 @@
 import { clientIp, rejectIfAuthLimited } from './rate-limit.js';
+import { deleteDurableSession, putDurableSession, readDurableSession } from './auth-rate-limit.js';
 
 const PBKDF2_ITERATIONS = 100000;
 
@@ -139,19 +140,40 @@ async function passwordMatches(password, record, pepper) {
   return timingSafeEqual(actual, record.hash);
 }
 
-async function createSession(env, payload) {
+const SESSION_TTL_SECONDS = 12 * 60 * 60;
+
+// KV is the normal session store. When it refuses the write (the account write
+// allowance is used up), keep the session in the auth Durable Object so sign-in
+// still completes instead of throwing a Worker exception.
+export async function persistSession(env, payload) {
   const token = randomToken();
-  const exp = Date.now() + 12 * 60 * 60 * 1000;
-  await env.AUTH_KV.put('session:' + token, JSON.stringify(Object.assign({ exp: exp }, payload)), {
-    expirationTtl: 12 * 60 * 60,
-  });
+  const exp = Date.now() + SESSION_TTL_SECONDS * 1000;
+  const record = Object.assign({ exp: exp }, payload);
+  let stored = false;
+  try {
+    await env.AUTH_KV.put('session:' + token, JSON.stringify(record), {
+      expirationTtl: SESSION_TTL_SECONDS,
+    });
+    stored = true;
+  } catch (e) {
+    console.warn('session kv put failed');
+  }
+  if (!stored) {
+    const ok = await putDurableSession(env, token, record);
+    if (!ok) return null;
+  }
   return { token: token, expiresAt: exp };
+}
+
+async function createSession(env, payload) {
+  return persistSession(env, payload);
 }
 
 async function readLogoWriteSession(env, token) {
   const value = String(token || '').trim();
   if (!value || !env || !env.AUTH_KV) return null;
-  const session = await readJson(env.AUTH_KV, 'session:' + value);
+  let session = await readJson(env.AUTH_KV, 'session:' + value);
+  if (!session) session = await readDurableSession(env, value);
   if (!session) return null;
   if (Number(session.exp || 0) < Date.now()) {
     if (session.role === 'owner') return { role: 'owner', tenantId: session.tenantId, expired: true };
@@ -227,6 +249,7 @@ export async function handleAuthRequest(request, env, origin, path, json, deps) 
     const token = String((body && body.session) || cookieToken(request) || '').trim().slice(0, 256);
     if (token && env && env.AUTH_KV) {
       try { await env.AUTH_KV.delete('session:' + token); } catch (e) {}
+      try { await deleteDurableSession(env, token); } catch (e) {}
     }
     return withSetCookie(json({ ok: true }, 200, origin), agencySessionCookie('', true));
   }
@@ -253,6 +276,7 @@ export async function handleAuthRequest(request, env, origin, path, json, deps) 
       return json({ ok: false, error: 'invalid_login' }, 401, origin);
     }
     const session = await createSession(env, { role: 'agency', email: email });
+    if (!session) return json({ ok: false, error: 'session_store_unavailable' }, 503, origin);
     return withSetCookie(
       json({ ok: true, role: 'agency', email: email, session: session.token, expiresAt: session.expiresAt }, 200, origin),
       agencySessionCookie(session.token, false)
@@ -274,6 +298,7 @@ export async function handleAuthRequest(request, env, origin, path, json, deps) 
       return json({ ok: false, error: live.length > 1 ? 'ambiguous_login' : 'invalid_login' }, 401, origin);
     }
     const session = await createSession(env, { role: 'owner', email: email, tenantId: live[0] });
+    if (!session) return json({ ok: false, error: 'session_store_unavailable' }, 503, origin);
     return json({ ok: true, role: 'owner', email: email, tenantId: live[0], session: session.token, expiresAt: session.expiresAt }, 200, origin);
   }
 

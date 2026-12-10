@@ -620,6 +620,47 @@ describe("glasses owner token and booking decisions", () => {
     expect(strangerBody.notification.available).toBe(false);
   });
 
+  it("does not spend another KV write when a glasses poll is unchanged", async () => {
+    const store = kv();
+    const env = sessionEnv(store);
+    const created = await createToken(env);
+    const state = { appointments: [booking("BK-PEND0001")] };
+    const pollPuts = () => store.put.mock.calls.filter((call) => {
+      const key = String(call[0]);
+      return key.startsWith("glassesQueue:") || key.startsWith("glassesBind:");
+    }).length;
+
+    const widget = () => handleGlassesHttp(
+      request("/api/glasses/widget", {
+        origin: "https://schedi.app",
+        headers: { "X-EvenHub-Recipient-Id": "recipient-abc-123" },
+        body: { token: created.data.token },
+      }),
+      env,
+      "/api/glasses/widget",
+      deps(state),
+    );
+    expect((await widget()).status).toBe(200);
+    const afterFirst = pollPuts();
+    expect(afterFirst).toBeGreaterThan(0);
+    expect((await widget()).status).toBe(200);
+    expect(pollPuts()).toBe(afterFirst);
+
+    const notify = () => handleGlassesHttp(
+      request("/api/glasses/notify", {
+        headers: { "X-EvenHub-Recipient-Id": "recipient-abc-123" },
+        body: { receivedIds: [] },
+      }),
+      env,
+      "/api/glasses/notify",
+      deps(state),
+    );
+    expect((await notify()).status).toBe(200);
+    const afterNotify = pollPuts();
+    expect((await notify()).status).toBe(200);
+    expect(pollPuts()).toBe(afterNotify);
+  });
+
   it("matches the dashboard denial copy when a payment may already have been sent", () => {
     const mail = buildDecisionMail(
       tenant([booking("BK-PEND0001", { depositPaid: true, paymentMethod: "card" })]),
