@@ -2,6 +2,7 @@
  * Phase 1 "Fit me in" suggestions.
  * Advisory only. Confirming a time still goes through schedule_request.
  * Mapbox failures return an empty list and never block the manual picker.
+ * Geocoding is temporary: coordinates stay in memory for this one request.
  */
 import { readSession } from './owner-auth.js';
 import { tenantPlanName } from './entitlements.js';
@@ -12,19 +13,11 @@ import {
   sanitizeTimeWindows,
   visitsOverlap,
 } from './owner-schedule.js';
-import { loadPrivateRoster, savePrivateAppointments } from './private-bookings.js';
 import { resolveHoursForDate, slotAvailabilityProblem } from './slot-availability.js';
-import { patchPrivateTenant } from './tenant-private.js';
 import {
   addUsage,
-  driveCacheKey,
-  geocodeCacheKey,
   overRouteQuota,
-  readRouteCache,
   readUsage,
-  sha256Hex,
-  writeDriveCache,
-  writeGeocodeCache,
 } from './route-cache.js';
 import { mapboxGeocode, mapboxMatrix, mapboxToken } from './route-maps.js';
 import { normalizeAddress, roundCoord } from './route-settings.js';
@@ -36,6 +29,8 @@ const WINDOW_RANGES = {
 };
 const SUGGESTION_LIMIT = 5;
 const STEP_MINS = 15;
+/** Parallel Mapbox lookups inside one suggest call. Not a persistence cache. */
+export const GEOCODE_CONCURRENCY = 4;
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -317,22 +312,24 @@ function zonedParts(timeZone, now) {
   };
 }
 
-function bookingStops(appointments, date, ignoreId) {
+function isRouteStop(booking, date, ignoreId) {
+  if (!booking || String(booking.id || '') === String(ignoreId || '')) return false;
+  if (String(booking.date || '') !== date) return false;
+  if (booking.cancelled === true) return false;
+  const status = String(booking.status || '').toLowerCase();
+  if (status === 'cancelled' || status === 'canceled' || status === 'denied' || status === 'pending_schedule') return false;
+  return clockToMinutes(booking.time) !== null;
+}
+
+function bookingStops(appointments, date, ignoreId, coordsByAddress) {
   const stops = [];
   for (const booking of appointments || []) {
-    if (!booking || String(booking.id || '') === String(ignoreId || '')) continue;
-    if (String(booking.date || '') !== date) continue;
-    if (booking.cancelled === true) continue;
-    const status = String(booking.status || '').toLowerCase();
-    if (status === 'cancelled' || status === 'canceled' || status === 'denied' || status === 'pending_schedule') continue;
+    if (!isRouteStop(booking, date, ignoreId)) continue;
     const start = clockToMinutes(booking.time);
-    if (start === null) continue;
     const duration = Number(booking.durationMins) > 0 ? Math.round(Number(booking.durationMins)) : 60;
-    const lat = roundCoord(booking.lat, 5);
-    const lng = roundCoord(booking.lng, 5);
-    const hasCoords = lat !== null && lng !== null && booking.geocodeStatus !== 'failed'
-      && normalizeAddress(booking.serviceAddress) !== ''
-      && (!booking.geoAddressHash || booking.geocodeStatus === 'ok' || booking.geocodeStatus === 'approx');
+    const geo = coordsByAddress && coordsByAddress.get(normalizeAddress(booking.serviceAddress));
+    const lat = geo && geo.ok ? roundCoord(geo.lat, 5) : null;
+    const lng = geo && geo.ok ? roundCoord(geo.lng, 5) : null;
     stops.push({
       id: booking.id,
       startMins: start,
@@ -340,7 +337,7 @@ function bookingStops(appointments, date, ignoreId) {
       lat,
       lng,
       label: booking.serviceAddress || '',
-      hasCoords: !!(hasCoords && booking.geocodeStatus !== 'none'),
+      hasCoords: lat !== null && lng !== null,
     });
   }
   return stops;
@@ -358,134 +355,101 @@ function quiet(reason) {
   return { ok: true, suggestions: [], worstAddedMins: null, reason };
 }
 
-async function geocodeAddress(env, address, usage, day, tenantId, deps) {
-  const normalized = normalizeAddress(address);
-  if (!normalized || normalized.length < 5) return { ok: false, error: 'no_match' };
-  const key = await geocodeCacheKey(normalized, 'mapbox');
-  const cached = await readRouteCache(env, key);
-  if (cached && cached.ok === true && Number.isFinite(Number(cached.lat)) && Number.isFinite(Number(cached.lng))) {
-    return { ok: true, lat: Number(cached.lat), lng: Number(cached.lng), status: cached.status || 'ok', cached: true };
+function geoFailure(result) {
+  if (result && result.ok) return '';
+  const error = result && result.error;
+  if (error === 'quota') return 'quota';
+  if (error === 'no_token' || error === 'timeout' || error === 'maps_error') return 'maps_unavailable';
+  return 'geocode_failed';
+}
+
+/**
+ * Geocode each distinct normalized address once, in memory, for this request.
+ * Nothing is written to Firestore. Independent lookups run together, capped
+ * so a long day does not open dozens of Mapbox connections at once.
+ */
+async function geocodeAddresses(env, addresses, usage, day, tenantId, deps) {
+  const jobs = [];
+  const seen = new Set();
+  for (const address of addresses) {
+    const raw = clip(address, 240);
+    const normalized = normalizeAddress(raw);
+    if (!normalized || normalized.length < 5 || seen.has(normalized)) continue;
+    seen.add(normalized);
+    jobs.push({ raw, normalized });
   }
-  if (cached && cached.ok === false) return { ok: false, error: 'no_match', cached: true };
-  if (!mapboxToken(env)) return { ok: false, error: 'no_token' };
-  if (overRouteQuota(usage, { geocodes: 1 })) return { ok: false, error: 'quota' };
+  const results = new Map();
+  if (!jobs.length) return { results, billed: 0 };
+  if (!mapboxToken(env)) {
+    for (const job of jobs) results.set(job.normalized, { ok: false, error: 'no_token' });
+    return { results, billed: 0 };
+  }
   const geocode = deps && deps.geocode ? deps.geocode : mapboxGeocode;
-  const result = await geocode(env, address);
-  if (result && result.error === 'no_token') return result;
-  try {
-    if (result && result.ok) await writeGeocodeCache(env, key, result);
-    else if (result && result.error === 'no_match') await writeGeocodeCache(env, key, { ok: false });
-  } catch (_) { /* cache misses must not block scheduling */ }
-  if (result && result.ok) {
+  let cursor = 0;
+  let billed = 0;
+  async function worker() {
+    while (cursor < jobs.length) {
+      const job = jobs[cursor];
+      cursor += 1;
+      if (overRouteQuota(usage, { geocodes: billed + 1 })) {
+        results.set(job.normalized, { ok: false, error: 'quota' });
+        continue;
+      }
+      billed += 1;
+      let result;
+      try {
+        result = await geocode(env, job.raw);
+      } catch (_) {
+        result = { ok: false, error: 'maps_error' };
+      }
+      if (!result || result.ok !== true) billed -= 1;
+      results.set(job.normalized, result || { ok: false, error: 'maps_error' });
+    }
+  }
+  const workers = Math.min(GEOCODE_CONCURRENCY, jobs.length);
+  await Promise.all(Array.from({ length: workers }, () => worker()));
+  if (billed > 0) {
     try {
-      const next = await addUsage(env, tenantId, day, { geocodes: 1 });
+      const next = await addUsage(env, tenantId, day, { geocodes: billed });
       usage.geocodes = next.geocodes;
       usage.elements = next.elements;
-    } catch (_) {}
+    } catch (_) {
+      usage.geocodes += billed;
+    }
   }
-  return result || { ok: false, error: 'maps_error' };
+  return { results, billed };
 }
 
 async function driveTable(env, tenantId, day, points, usage, deps) {
-  const table = new Map();
-  const missingIdx = [];
-  const seen = new Set();
-  for (let i = 0; i < points.length; i += 1) {
-    for (let j = 0; j < points.length; j += 1) {
-      const key = pointKey(points[i]) + '>' + pointKey(points[j]);
-      if (i === j || samePoint(points[i], points[j])) {
-        table.set(key, 0);
-        continue;
-      }
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const cacheKey = driveCacheKey('mapbox', points[i], points[j]);
-      const cached = await readRouteCache(env, cacheKey);
-      if (cached && Number.isFinite(Number(cached.minutes))) table.set(key, Number(cached.minutes));
-      else missingIdx.push([i, j]);
-    }
-  }
-  if (!missingIdx.length) {
-    return (origin, destination) => {
-      const key = pointKey(origin) + '>' + pointKey(destination);
-      return table.has(key) ? table.get(key) : null;
-    };
+  const list = Array.isArray(points) ? points : [];
+  if (list.length < 2) {
+    return () => (list.length ? 0 : null);
   }
   if (!mapboxToken(env)) return null;
-  const elements = points.length * points.length;
+  const elements = list.length * list.length;
   if (overRouteQuota(usage, { elements })) return null;
   const matrix = deps && deps.matrix ? deps.matrix : mapboxMatrix;
-  const result = await matrix(env, points);
+  const result = await matrix(env, list);
   if (!result || !result.ok) return null;
   try {
     const next = await addUsage(env, tenantId, day, { elements: result.elements || elements });
     usage.geocodes = next.geocodes;
     usage.elements = next.elements;
-  } catch (_) {}
-  for (let i = 0; i < points.length; i += 1) {
-    for (let j = 0; j < points.length; j += 1) {
+  } catch (_) {
+    usage.elements += result.elements || elements;
+  }
+  const table = new Map();
+  for (let i = 0; i < list.length; i += 1) {
+    for (let j = 0; j < list.length; j += 1) {
       const minutes = result.minutes && result.minutes[i] ? result.minutes[i][j] : null;
       if (minutes === null || minutes === undefined) continue;
-      const key = pointKey(points[i]) + '>' + pointKey(points[j]);
-      table.set(key, minutes);
-      if (i !== j) {
-        const meters = result.meters && result.meters[i] ? result.meters[i][j] : null;
-        try { await writeDriveCache(env, driveCacheKey('mapbox', points[i], points[j]), minutes, meters); } catch (_) {}
-      }
+      table.set(pointKey(list[i]) + '>' + pointKey(list[j]), minutes);
     }
   }
   return (origin, destination) => {
     const key = pointKey(origin) + '>' + pointKey(destination);
     return table.has(key) ? table.get(key) : null;
   };
-}
-
-function geoStamp(address, result, hash) {
-  return {
-    lat: result.lat,
-    lng: result.lng,
-    geocodeStatus: result.status || 'ok',
-    geocodedAt: new Date().toISOString(),
-    geocodeProvider: 'mapbox',
-    geoAddressHash: hash,
-    serviceAddress: address,
-  };
-}
-
-async function stampBookings(env, tenantId, stamps) {
-  const ids = Object.keys(stamps || {});
-  if (!ids.length) return null;
-  const roster = await loadPrivateRoster(env, tenantId);
-  let changed = false;
-  const next = roster.appointments.map((booking) => {
-    if (!booking || !stamps[booking.id]) return booking;
-    const stamp = stamps[booking.id];
-    if (booking.lat === stamp.lat && booking.lng === stamp.lng && booking.geoAddressHash === stamp.geoAddressHash
-      && booking.geocodeStatus === stamp.geocodeStatus) return booking;
-    changed = true;
-    return Object.assign({}, booking, {
-      lat: stamp.lat,
-      lng: stamp.lng,
-      geocodeStatus: stamp.geocodeStatus,
-      geocodedAt: stamp.geocodedAt,
-      geocodeProvider: stamp.geocodeProvider,
-      geoAddressHash: stamp.geoAddressHash,
-    });
-  });
-  if (!changed) return roster.revision;
-  const saved = await savePrivateAppointments(env, tenantId, next, roster.revision);
-  return saved.rosterRevision;
-}
-
-function freshBookingCoords(booking, address) {
-  if (!booking) return null;
-  if (normalizeAddress(booking.serviceAddress) !== normalizeAddress(address)) return null;
-  if (booking.geocodeProvider !== 'mapbox') return null;
-  if (booking.geocodeStatus !== 'ok' && booking.geocodeStatus !== 'approx') return null;
-  const lat = roundCoord(booking.lat, 5);
-  const lng = roundCoord(booking.lng, 5);
-  if (lat === null || lng === null) return null;
-  return { ok: true, lat, lng, status: booking.geocodeStatus, cached: true };
 }
 
 export async function buildRouteSuggestions(env, tenant, target, deps) {
@@ -497,49 +461,32 @@ export async function buildRouteSuggestions(env, tenant, target, deps) {
   if (normalizeAddress(address).length < 5) return quiet('no_address');
   const zone = (tenant && (tenant.timezone || tenant.timeZone)) || 'America/New_York';
   const clock = zonedParts(zone, deps && deps.now ? deps.now : new Date());
-  let usage = { geocodes: 0, elements: 0 };
-  try { usage = await readUsage(env, tenant.id, clock.today); } catch (_) {}
-  const candidateGeo = freshBookingCoords(target && target.booking, address)
-    || await geocodeAddress(env, address, usage, clock.today, tenant.id, deps);
-  if (!candidateGeo || !candidateGeo.ok) {
-    if (candidateGeo && candidateGeo.error === 'quota') return quiet('quota');
-    if (candidateGeo && (candidateGeo.error === 'no_token' || candidateGeo.error === 'timeout' || candidateGeo.error === 'maps_error')) {
-      return quiet('maps_unavailable');
-    }
-    return quiet('geocode_failed');
-  }
-  const stamps = {};
-  if (target && target.booking && target.booking.id && !candidateGeo.cached) {
-    stamps[target.booking.id] = geoStamp(address, candidateGeo, await sha256Hex(normalizeAddress(address)));
-  } else if (target && target.booking && target.booking.id && candidateGeo.cached && target.booking.lat == null) {
-    stamps[target.booking.id] = geoStamp(address, candidateGeo, await sha256Hex(normalizeAddress(address)));
-  }
-  let home = null;
-  if (clip(settings.homeAddress, 240) && Number.isFinite(Number(settings.homeLat)) && Number.isFinite(Number(settings.homeLng))
-    && normalizeAddress(settings.homeAddress)) {
-    home = { lat: Number(settings.homeLat), lng: Number(settings.homeLng), hasCoords: true };
-  } else if (normalizeAddress(settings.homeAddress).length >= 5) {
-    const homeGeo = await geocodeAddress(env, settings.homeAddress, usage, clock.today, tenant.id, deps);
-    if (homeGeo && homeGeo.ok) {
-      home = { lat: homeGeo.lat, lng: homeGeo.lng, hasCoords: true };
-      if (!homeGeo.cached) {
-        try {
-          await patchPrivateTenant(env, tenant.id, {
-            routeSettings: Object.assign({}, settings, {
-              homeLat: homeGeo.lat,
-              homeLng: homeGeo.lng,
-              homeGeocodedAt: new Date().toISOString(),
-            }),
-          });
-        } catch (_) {}
-      }
-    } else if (homeGeo && (homeGeo.error === 'no_token' || homeGeo.error === 'timeout' || homeGeo.error === 'maps_error' || homeGeo.error === 'quota')) {
-      return quiet(homeGeo.error === 'quota' ? 'quota' : 'maps_unavailable');
-    }
-  }
   const days = sanitizePreferredDays(target.preferredDays).filter((day) => day >= clock.today).slice(0, 7);
   if (!days.length) return quiet('no_days');
   const appointments = Array.isArray(tenant.appointments) ? tenant.appointments : [];
+  const homeAddress = clip(settings.homeAddress, 240);
+  const addresses = [address];
+  if (normalizeAddress(homeAddress).length >= 5) addresses.push(homeAddress);
+  for (const date of days) {
+    for (const booking of appointments) {
+      if (!isRouteStop(booking, date, target.bookingId)) continue;
+      addresses.push(booking.serviceAddress || '');
+    }
+  }
+  let usage = { geocodes: 0, elements: 0 };
+  try { usage = await readUsage(env, tenant.id, clock.today); } catch (_) {}
+  const geocoded = await geocodeAddresses(env, addresses, usage, clock.today, tenant.id, deps);
+  const coordsByAddress = geocoded.results;
+  const candidateGeo = coordsByAddress.get(normalizeAddress(address));
+  const candidateFail = geoFailure(candidateGeo);
+  if (candidateFail) return quiet(candidateFail);
+  let home = null;
+  if (normalizeAddress(homeAddress).length >= 5) {
+    const homeGeo = coordsByAddress.get(normalizeAddress(homeAddress));
+    const homeFail = geoFailure(homeGeo);
+    if (homeFail === 'quota' || homeFail === 'maps_unavailable') return quiet(homeFail);
+    if (homeGeo && homeGeo.ok) home = { lat: homeGeo.lat, lng: homeGeo.lng, hasCoords: true };
+  }
   const busyFn = deps && deps.busyBlocksForTenant ? deps.busyBlocksForTenant : busyBlocksForTenant;
   let busy = [];
   try { busy = await busyFn(env, tenant.id, { timeoutMs: 1500 }); } catch (_) { busy = []; }
@@ -548,7 +495,7 @@ export async function buildRouteSuggestions(env, tenant, target, deps) {
   for (const date of days) {
     const hours = resolveHoursForDate(tenant, date);
     if (!hours || hours.closed) continue;
-    const stops = bookingStops(appointments, date, target.bookingId);
+    const stops = bookingStops(appointments, date, target.bookingId, coordsByAddress);
     const points = [];
     const pushPoint = (point) => {
       if (!point || !point.hasCoords) return;
@@ -593,16 +540,12 @@ export async function buildRouteSuggestions(env, tenant, target, deps) {
   }
   if (mapsFailed && !rows.length) return quiet('maps_unavailable');
   const ranked = rankRouteSuggestions(rows);
-  let rosterRevision = null;
-  if (Object.keys(stamps).length) {
-    try { rosterRevision = await stampBookings(env, tenant.id, stamps); } catch (_) { rosterRevision = null; }
-  }
   return {
     ok: true,
     suggestions: ranked.suggestions,
     worstAddedMins: ranked.worstAddedMins,
     reason: ranked.suggestions.length ? '' : (mapsFailed ? 'maps_unavailable' : 'none'),
-    rosterRevision,
+    rosterRevision: null,
   };
 }
 
