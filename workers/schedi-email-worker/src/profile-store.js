@@ -24,6 +24,7 @@ import {
 } from './tenant-private.js';
 import { applyOwnerEntitlementLock, preserveServerOwnedConnectFields, SERVER_OWNED_CONNECT_KEYS } from './entitlements.js';
 import { normalizeMinNoticeHours } from './booking-notice.js';
+import { sanitizeDepositRecord } from './deposit-scope.js';
 import { resolvePhiAcknowledgment } from './phi-ack.js';
 import { canonicalOwnerIdleMinutes, OWNER_IDLE_DEFAULT_MIN } from './owner-idle.js';
 
@@ -129,6 +130,7 @@ export function sanitizeProfile(raw, tenantId) {
   if (Array.isArray(out.services)) {
     out.services = out.services.map(sanitizeService).filter(Boolean).slice(0, 200);
   }
+  if (out.deposit && typeof out.deposit === 'object') out.deposit = sanitizeDepositRecord(out.deposit);
   // Public tenant doc. The booking page reads this to hide start times that are too soon.
   if (Object.prototype.hasOwnProperty.call(out, 'minNoticeHours')) {
     out.minNoticeHours = normalizeMinNoticeHours(out.minNoticeHours);

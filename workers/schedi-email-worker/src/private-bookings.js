@@ -23,6 +23,7 @@ import {
   quotedPayEmail,
 } from './card-quote-link.js';
 import { squareClientBookingError } from './deposit-methods.js';
+import { applyDepositToNewBooking } from './deposit-scope.js';
 import { rateLimitOk } from './rate-limit.js';
 import { bookingMakesClient, upsertClientsFromBookings } from './private-clients.js';
 import { bookingNoticeError } from './booking-notice.js';
@@ -1378,6 +1379,10 @@ export async function handlePrivateBookingHttp(request, env, origin, path, deps,
       }
       const itemsErr = normalizeBookingItems(tenant, booking);
       if (itemsErr) return respond(json, { ok: false, error: itemsErr }, 400, origin, isAllowedOrigin);
+      if (!staff.ok) {
+        const depositErr = applyDepositToNewBooking(tenant, booking);
+        if (depositErr) return respond(json, { ok: false, error: depositErr }, 400, origin, isAllowedOrigin);
+      }
       const planErr = proOnlyBookingError(tenant, booking);
       if (planErr) return respond(json, { ok: false, error: planErr }, 403, origin, isAllowedOrigin);
       const squareErr = squareClientBookingError(booking, tenant);
