@@ -779,7 +779,8 @@ async function syncQueue(env, tenant, now) {
   const stored = await kvGet(env, key);
   const events = stored && Array.isArray(stored.events) ? stored.events.slice() : [];
   const known = new Set(events.map((item) => item && item.id).filter(Boolean));
-  const clock = (now instanceof Date ? now : new Date()).toISOString();
+  const clockDate = now instanceof Date ? now : new Date();
+  const clock = clockDate.toISOString();
   function push(id, title, description) {
     if (known.has(id)) return;
     events.push({
@@ -804,7 +805,7 @@ async function syncQueue(env, tenant, now) {
     if (!item || !item.id) return false;
     if (item.id.indexOf('req-') === 0 && !item.ackedAt && !pendingIds.has(item.id)) return false;
     const at = Date.parse(item.createdAt || '');
-    if (Number.isFinite(at) && Date.now() - at > QUEUE_TTL_MS) return false;
+    if (Number.isFinite(at) && clockDate.getTime() - at > QUEUE_TTL_MS) return false;
     return true;
   });
   live.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));

@@ -42,6 +42,7 @@ export const PRIVATE_TENANT_KEYS = [
   'phiAcknowledgment',
   'ownerIdleTimeoutMin',
   'ownerIdleDefaultApplied',
+  'signupAttribution',
 ];
 /** Kept on the public doc after it is copied to the private doc. */
 export const PUBLIC_BOOKING_TIER_KEY = 'plan';
@@ -69,6 +70,7 @@ export const AGENCY_ONLY_PRIVATE_KEYS = new Set([
   'subscriptionStatus',
   'signupStartedAt',
   'stripeConnectStatus',
+  'signupAttribution',
 ]);
 
 /** Square seller ids belong on the private connection, not the world-readable doc. */
@@ -286,6 +288,7 @@ export function privateView(id, priv, role) {
   const out = { id };
   for (const k of PRIVATE_TENANT_KEYS) {
     if (k === 'hqTags' && role !== 'agency') continue; // HQ-only notes never go to owners
+    if (k === 'signupAttribution' && role !== 'agency') continue;
     if (WORKER_ONLY_PRIVATE_KEYS.includes(k)) continue;
     if (priv && Object.prototype.hasOwnProperty.call(priv, k)) out[k] = priv[k];
   }
