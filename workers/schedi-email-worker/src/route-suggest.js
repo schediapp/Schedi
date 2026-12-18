@@ -639,7 +639,10 @@ export async function handleRouteSuggest(request, env, origin, deps) {
   if (!tenantId) return respond(json, { ok: false, error: 'invalid_tenant' }, 400, origin, isAllowedOrigin);
   let tenant = null;
   try {
-    tenant = await deps.getTenantById(env, '', tenantId);
+    // Same anonymous ID token as owner-scheduled booking reads. Firestore rejects `Bearer ` with an empty token.
+    const idToken = await deps.firebaseAnonymousToken(env);
+    if (!String(idToken || '').trim()) throw new Error('missing_id_token');
+    tenant = await deps.getTenantById(env, idToken, tenantId);
   } catch (_) {
     tenant = null;
   }

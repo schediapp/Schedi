@@ -10771,8 +10771,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
         function schediPaintRosterDayRoute(tenant) {
             var today = '';
             try { today = rosterTodayIso(tenant); } catch (errToday) { today = ''; }
-            var apps = ((tenant && tenant.appointments) || []).filter(function (app) { return app && String(app.date || '') === today; });
-            schediPaintDayRouteLinks(tenant, apps);
+            schediPaintDayRouteLinks(tenant, (tenant && tenant.appointments) || [], today);
         }
 
         window.openTenantRescheduleModal = function(appId) {
@@ -13672,26 +13671,73 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             return hour * 60 + minute;
         }
 
-        function schediPaintDayRouteLinks(tenant, apps) {
+        function schediRouteDays(apps, today) {
+            var start = String(today || '');
+            var groups = {};
+            var order = [];
+            (apps || []).forEach(function (app) {
+                if (!app) return;
+                var date = String(app.date || '');
+                if (!date) return;
+                if (start && date < start) return;
+                if (!groups[date]) {
+                    groups[date] = [];
+                    order.push(date);
+                }
+                groups[date].push(app);
+            });
+            order.sort();
+            return order.map(function (date) { return { date: date, apps: groups[date] }; });
+        }
+
+        function schediRouteDayTitle(date, today) {
+            if (today && String(date) === String(today)) return "Open today's route";
+            var when = String(date || '');
+            try {
+                var dt = parseIsoDateLocal(date);
+                if (dt) {
+                    var weekday = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][dt.getDay()];
+                    var pretty = '';
+                    try { pretty = rosterPrettyDate(date); } catch (errPretty) { pretty = ''; }
+                    when = weekday + (pretty ? (' ' + pretty) : '');
+                }
+            } catch (errDay) {}
+            return when + " · Open day's route";
+        }
+
+        function schediPaintDayRouteLinks(tenant, apps, today) {
             var host = document.getElementById('schediDayRouteLinks');
             if (!host) return;
             var owner = String(tenant && tenant.bookingMode || '') === 'owner';
+            var start = String(today || '');
+            if (!start) {
+                try { start = rosterTodayIso(tenant); } catch (errToday) { start = ''; }
+            }
             var settings = (tenant && tenant.routeSettings) || {};
-            var built = owner ? schediBuildDayRouteLinks(schediDayRouteStops(apps), {
-                homeAddress: settings.homeAddress || '',
-                returnHome: settings.returnHome === true,
-                mobile: schediRouteLinksMobile()
-            }) : { legs: [] };
-            if (!built.legs.length) {
+            var days = owner ? schediRouteDays(apps, start) : [];
+            var blocks = [];
+            days.forEach(function (day) {
+                var built = schediBuildDayRouteLinks(schediDayRouteStops(day.apps), {
+                    homeAddress: settings.homeAddress || '',
+                    returnHome: settings.returnHome === true,
+                    mobile: schediRouteLinksMobile()
+                });
+                if (!built.legs.length) return;
+                var links = built.legs.map(function (leg) {
+                    return '<a class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-emerald-300 font-bold text-xs max-w-full break-words" href="' + esc(leg.googleHref) + '" target="_blank" rel="noopener noreferrer">' + esc(leg.googleLabel) + '</a>'
+                        + '<a class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 font-bold text-xs max-w-full break-words" href="' + esc(leg.appleHref) + '" target="_blank" rel="noopener noreferrer">' + esc(leg.appleLabel) + '</a>';
+                }).join('');
+                blocks.push('<div class="sd-route-day w-full min-w-0 flex flex-wrap gap-2">'
+                    + '<p class="w-full text-[11px] font-bold uppercase tracking-wider text-slate-400">' + esc(schediRouteDayTitle(day.date, start)) + '</p>'
+                    + links + '</div>');
+            });
+            if (!blocks.length) {
                 host.hidden = true;
                 host.innerHTML = '';
                 return;
             }
             host.hidden = false;
-            host.innerHTML = '<p class="w-full text-[11px] font-bold uppercase tracking-wider text-slate-400">Open today\'s route</p>' + built.legs.map(function (leg) {
-                return '<a class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-emerald-300 font-bold text-xs" href="' + esc(leg.googleHref) + '" target="_blank" rel="noopener noreferrer">' + esc(leg.googleLabel) + '</a>'
-                    + '<a class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 font-bold text-xs" href="' + esc(leg.appleHref) + '" target="_blank" rel="noopener noreferrer">' + esc(leg.appleLabel) + '</a>';
-            }).join('');
+            host.innerHTML = blocks.join('');
         }
 
         function schediRouteUnavailableNote() {
