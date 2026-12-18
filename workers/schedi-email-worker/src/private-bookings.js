@@ -45,6 +45,7 @@ import {
   sanitizePreferredDays,
   sanitizeTimeWindows,
 } from './owner-schedule.js';
+import { preserveRouteServerFields, roundCoord, stripRouteServerFields } from './route-settings.js';
 
 const PRIVATE_PREFIX = 'privateAppts:';
 // Same key as the hourly Square reconcile index in square.js.
@@ -543,6 +544,8 @@ export function mergeRosterSync(stored, incoming) {
     const id = String(item.id);
     if (seen.has(id)) continue;
     seen.add(id);
+    const prev = storedById.get(id);
+    if (prev) preserveRouteServerFields(item, prev);
     fromClient.push(item);
   }
   const unknown = [];
@@ -679,6 +682,7 @@ function bookingForClient(booking) {
   delete copy.stripePaymentMethodId;
   delete copy.stripePaymentIntentId;
   delete copy.cancellationFeePaymentIntentId;
+  stripRouteServerFields(copy);
   return copy;
 }
 
@@ -784,6 +788,22 @@ function applyServerOnlyFields(booking, prev, options) {
     if (stamp.paymentMethod === 'square') booking.paymentMethod = 'square';
     if (stamp.depositPaid === true) booking.depositPaid = true;
     if (stamp.paymentOptionLabel) booking.paymentOptionLabel = clip(stamp.paymentOptionLabel, 60);
+  }
+  preserveRouteServerFields(booking, prev);
+  const geoStamps = options && options.geoStamps;
+  const geo = geoStamps && geoStamps[String(booking.id)];
+  if (geo && typeof geo === 'object') {
+    const lat = roundCoord(geo.lat, 5);
+    const lng = roundCoord(geo.lng, 5);
+    const status = geo.geocodeStatus === 'approx' ? 'approx' : 'ok';
+    if (lat !== null && lng !== null && (geo.geocodeProvider === 'mapbox' || geo.geocodeProvider === 'google' || geo.geocodeProvider === 'ors')) {
+      booking.lat = lat;
+      booking.lng = lng;
+      booking.geocodeStatus = status;
+      booking.geocodedAt = clip(geo.geocodedAt, 40);
+      booking.geocodeProvider = geo.geocodeProvider;
+      booking.geoAddressHash = clip(geo.geoAddressHash, 80);
+    }
   }
   return booking;
 }

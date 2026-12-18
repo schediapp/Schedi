@@ -18,7 +18,8 @@
     deposit: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" },
     recurring: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" },
     invoice: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" },
-    waitlist: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" }
+    waitlist: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" },
+    route: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" }
   };
   var COPY = {
     active: "a",
@@ -75,6 +76,10 @@
         waitlist: {
           title: "The cancellation list is on Pro",
           body: "Pro is $49 a month and adds the waitlist, so a client can ask for a time after a cancellation."
+        },
+        route: {
+          title: "Drive-time suggestions are on Pro",
+          body: "Pro is $49 a month. Route suggestions stay off until you turn them on. You can still open the day's route in Google Maps or Apple Maps."
         }
       },
       b: {
@@ -129,6 +134,10 @@
         waitlist: {
           title: "The waitlist unlocks on Pro",
           body: "The cancellation list is on Pro ($49 a month). Free and Starter booking pages do not show it."
+        },
+        route: {
+          title: "Route suggestions unlock on Pro",
+          body: "Pro ($49 a month) suggests appointment times that add less driving. The suggestions stay off until you turn them on."
         }
       }
     }
