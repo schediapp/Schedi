@@ -3,7 +3,7 @@
 
 import { OWNER_SUBSCRIPTION_POLICY_TERMS } from "../src/lib/subscription-policy";
 import { AEO_FAQS, barberPage, cleaningPage, comparePage, featuresPage } from "./aeo-pages";
-import { DEMO_PATH, DEMO_SCRIPT_PATH, DEMO_SIGNUP_HREF } from "./demo-booking";
+import { DEMO_PATH, DEMO_SCRIPT_PATH, DEMO_SIGNUP_HREF, DEMO_STANDARD_LEDE, demoBookingBody } from "./demo-booking";
 
 export const APEX_ORIGIN = "https://schedi.app";
 
@@ -210,7 +210,7 @@ export const MARKETING_PAGES: MarketingPage[] = [
     description:
       "Try a sample barbershop booking page. Pick a service and a time. Confirm asks you to create an account. Nothing is booked.",
     h1: "Try a sample booking page",
-    lede: "This is Fresh Cuts Studio, a sample barbershop. Pick a service and a time. Nothing you choose is saved.",
+    lede: DEMO_STANDARD_LEDE,
     layout: "demo",
     scriptSrc: DEMO_SCRIPT_PATH,
     signupHref: DEMO_SIGNUP_HREF,
@@ -225,26 +225,13 @@ export const MARKETING_PAGES: MarketingPage[] = [
         answer:
           "The sample asks you to create a booking page at the Confirm step. Until then you can look through services and open times.",
       },
+      {
+        question: "Can I try a mobile route business?",
+        answer:
+          "Yes. Choose Mobile / Route Business on this page, or open /demo?mode=mobile. That sample is Apex Mobile Detailing in Pawtucket and Providence. Nothing is booked, and the page does not call a map service.",
+      },
     ],
-    bodyHtml: `<div id="demo-book" class="demo-book">
-      <p class="demo-note">Sample only. Nothing you pick is booked.</p>
-      <div class="demo-biz">
-        <span class="dot" aria-hidden="true"></span>
-        <div>
-          <p class="demo-biz-name">Fresh Cuts Studio</p>
-          <p class="muted small">Barbershop · Tuesday–Saturday</p>
-        </div>
-      </div>
-      <ol class="demo-steps" aria-label="Booking steps">
-        <li data-step="service" aria-current="step">1. Service</li>
-        <li data-step="time">2. Time</li>
-        <li data-step="confirm">3. Confirm</li>
-      </ol>
-      <div id="demo-panel" aria-live="polite"></div>
-      <noscript>
-        <p>This sample needs JavaScript to pick a service and a time. <a href="${DEMO_SIGNUP_HREF}">Create your booking page</a>.</p>
-      </noscript>
-    </div>`,
+    bodyHtml: demoBookingBody("standard"),
   },
   {
     path: "/pricing",

@@ -1,10 +1,17 @@
 // Public sample booking page at /demo.
-// Visitors pick a service and a time. Confirm does not create a booking.
-// The only way forward is the signup link, which carries ?ref=demo.
+// Standard mode: visitors pick a service and a time. Confirm does not create a booking.
+// Mobile mode: a route business places a requested stop. No booking is saved and no map API is called.
+// Signup links carry ?ref=demo.
 
 export const DEMO_PATH = "/demo";
 export const DEMO_SCRIPT_PATH = "/demo-booking.js";
 export const DEMO_SIGNUP_HREF = "/signup?ref=demo";
+
+export const DEMO_STANDARD_LEDE =
+  "This is Fresh Cuts Studio, a sample barbershop. Pick a service and a time. Nothing you choose is saved.";
+
+export const DEMO_MOBILE_LEDE =
+  "This is Apex Mobile Detailing, a sample mobile auto detailing business in Pawtucket and Providence, Rhode Island. Clients request a day and a window. You place the stop. Nothing is booked.";
 
 export const DEMO_SERVICES = [
   { id: "cut", name: "Classic cut", mins: 45, price: 35, blurb: "Scissor cut and a clean finish." },
@@ -12,12 +19,120 @@ export const DEMO_SERVICES = [
   { id: "both", name: "Cut and beard", mins: 60, price: 48, blurb: "A cut plus a beard trim." },
 ] as const;
 
+export const DEMO_MOBILE_HOME = "175 Main St, Pawtucket, RI 02860";
+
+export const DEMO_MOBILE_SERVICES = [
+  { id: "wash", name: "Maintenance wash", mins: 45, price: 80, blurb: "Exterior wash and dry at the driveway." },
+  { id: "exterior", name: "Exterior detail", mins: 60, price: 95, blurb: "Wash, wheels, and a clean finish." },
+  { id: "full", name: "Full detail", mins: 120, price: 220, blurb: "Interior and exterior, start to finish." },
+] as const;
+
+export const DEMO_MOBILE_TODAY = [
+  { id: "alex", time: "9:00 AM", client: "Alex Rivera", service: "Maintenance wash", mins: 45, address: "220 Main St, Pawtucket, RI 02860" },
+  { id: "priya", time: "11:30 AM", client: "Priya Shah", service: "Full detail", mins: 120, address: "1 Citizens Plaza, Providence, RI 02903" },
+  { id: "chris", time: "3:00 PM", client: "Chris Nguyen", service: "Interior detail", mins: 75, address: "15 Benefit St, Providence, RI 02904" },
+] as const;
+
+export const DEMO_MOBILE_MONDAY = [
+  { id: "jordan", time: "8:30 AM", client: "Jordan Hale", service: "Full detail", mins: 90, address: "25 Dorrance St, Providence, RI 02903" },
+  { id: "sam", time: "1:00 PM", client: "Sam Ortiz", service: "Maintenance wash", mins: 45, address: "100 Westminster St, Providence, RI 02903" },
+  { id: "dana", time: "3:30 PM", client: "Dana Brooks", service: "Interior detail", mins: 75, address: "45 Broad St, Pawtucket, RI 02860" },
+] as const;
+
+export const DEMO_MOBILE_REQUEST = {
+  id: "riley",
+  client: "Riley Santos",
+  service: "Exterior detail",
+  mins: 60,
+  price: 95,
+  phone: "(401) 555-0148",
+  address: "430 Waterman Ave, East Providence, RI 02914",
+  day: "Monday",
+  windows: ["Morning", "Afternoon"],
+} as const;
+
+export const DEMO_MOBILE_SUGGESTIONS = [
+  { time: "10:30 AM", timeValue: "10:30", added: 14, summary: "10 min from prior stop (25 Dorrance St) · adds 14 min driving" },
+  { time: "11:00 AM", timeValue: "11:00", added: 16, summary: "10 min from prior stop (25 Dorrance St) · adds 16 min driving" },
+  { time: "11:45 AM", timeValue: "11:45", added: 19, summary: "10 min from prior stop (25 Dorrance St) · adds 19 min driving" },
+  { time: "2:15 PM", timeValue: "14:15", added: 22, summary: "12 min from prior stop (100 Westminster St) · adds 22 min driving" },
+  { time: "5:00 PM", timeValue: "17:00", added: 26, summary: "16 min from prior stop (45 Broad St) · adds 26 min driving" },
+] as const;
+
+export function demoModeFromUrl(url: URL): "standard" | "mobile" {
+  return (url.searchParams.get("mode") || "").trim().toLowerCase() === "mobile" ? "mobile" : "standard";
+}
+
+export function demoBookingBody(mode: "standard" | "mobile" = "standard"): string {
+  const mobile = mode === "mobile";
+  const standardHidden = mobile ? " hidden" : "";
+  const mobileHidden = mobile ? "" : " hidden";
+  const standardSelected = mobile ? "false" : "true";
+  const mobileSelected = mobile ? "true" : "false";
+  return `<div id="demo-shell">
+  <div class="demo-modes" role="tablist" aria-label="Sample type">
+    <a id="demo-mode-standard" class="demo-mode" role="tab" href="/demo" data-demo-mode="standard" aria-selected="${standardSelected}" aria-controls="demo-standard">Standard booking</a>
+    <a id="demo-mode-mobile" class="demo-mode" role="tab" href="/demo?mode=mobile" data-demo-mode="mobile" aria-selected="${mobileSelected}" aria-controls="demo-mobile">Mobile / Route Business</a>
+  </div>
+  <div id="demo-standard"${standardHidden}>
+    <div id="demo-book" class="demo-book">
+      <p class="demo-note">Sample only. Nothing you pick is booked.</p>
+      <div class="demo-biz">
+        <span class="dot" aria-hidden="true"></span>
+        <div>
+          <p class="demo-biz-name">Fresh Cuts Studio</p>
+          <p class="muted small">Barbershop · Tuesday–Saturday</p>
+        </div>
+      </div>
+      <ol class="demo-steps" aria-label="Booking steps">
+        <li data-step="service" aria-current="step">1. Service</li>
+        <li data-step="time">2. Time</li>
+        <li data-step="confirm">3. Confirm</li>
+      </ol>
+      <div id="demo-panel" aria-live="polite"></div>
+      <noscript>
+        <p>This sample needs JavaScript to pick a service and a time. <a href="${DEMO_SIGNUP_HREF}">Create your booking page</a>.</p>
+      </noscript>
+    </div>
+  </div>
+  <div id="demo-mobile" class="demo-route"${mobileHidden}>
+    <p class="demo-note">Sample only. Nothing is booked, and no map service is called.</p>
+    <div class="demo-biz">
+      <span class="dot" aria-hidden="true"></span>
+      <div>
+        <p class="demo-biz-name">Apex Mobile Detailing</p>
+        <p class="muted small">Mobile auto detailing · Pawtucket and Providence, RI</p>
+      </div>
+    </div>
+    <div class="demo-views" role="tablist" aria-label="Route demo">
+      <button type="button" id="demo-view-owner" class="demo-mode" role="tab" data-demo-view="owner" aria-selected="true">Owner agenda</button>
+      <button type="button" id="demo-view-client" class="demo-mode" role="tab" data-demo-view="client" aria-selected="false">Client request</button>
+    </div>
+    <div id="demo-route-panel" aria-live="polite"></div>
+    <noscript>
+      <p>This sample needs JavaScript to place the stop. <a href="${DEMO_SIGNUP_HREF}">Create your booking page</a>.</p>
+    </noscript>
+  </div>
+</div>`;
+}
+
 export function renderDemoBookingScript(): string {
   const services = JSON.stringify(DEMO_SERVICES);
   const signup = JSON.stringify(DEMO_SIGNUP_HREF);
+  const route = JSON.stringify({
+    home: DEMO_MOBILE_HOME,
+    ledeStandard: DEMO_STANDARD_LEDE,
+    ledeMobile: DEMO_MOBILE_LEDE,
+    services: DEMO_MOBILE_SERVICES,
+    today: DEMO_MOBILE_TODAY,
+    monday: DEMO_MOBILE_MONDAY,
+    request: DEMO_MOBILE_REQUEST,
+    suggestions: DEMO_MOBILE_SUGGESTIONS,
+  });
   return `(function(){
 var SERVICES = ${services};
 var SIGNUP = ${signup};
+var ROUTE = ${route};
 var OPEN_START = 9 * 60;
 var OPEN_END = 17 * 60;
 var STEP = 30;
@@ -161,7 +276,7 @@ function attrFrom(node, panel, name) {
   return "";
 }
 
-function boot() {
+function bootStandard() {
   var root = document.getElementById("demo-book");
   var panel = document.getElementById("demo-panel");
   if (!root || !panel) return;
@@ -192,6 +307,589 @@ function boot() {
     }
     render(root, panel);
   });
+}
+
+var CLIENT_DAYS = [
+  { id: "mon", label: "Mon" },
+  { id: "tue", label: "Tue" },
+  { id: "wed", label: "Wed" },
+  { id: "thu", label: "Thu" },
+  { id: "fri", label: "Fri" },
+  { id: "sat", label: "Sat" }
+];
+var CLIENT_WINDOWS = [
+  { id: "morning", label: "Morning" },
+  { id: "afternoon", label: "Afternoon" },
+  { id: "evening", label: "Evening" }
+];
+
+function defaultClient() {
+  return {
+    serviceId: "exterior",
+    address: "",
+    days: ["mon"],
+    windows: ["morning", "afternoon"],
+    sent: false,
+    error: ""
+  };
+}
+
+var routeState = {
+  view: "owner",
+  confirmed: null,
+  banner: "",
+  modal: false,
+  modalError: "",
+  selectedTime: "",
+  note: "",
+  justConfirmed: false,
+  client: defaultClient()
+};
+
+function timeMins(label) {
+  var match = /^\\s*(\\d{1,2}):(\\d{2})\\s*(AM|PM)\\s*$/i.exec(String(label || ""));
+  if (!match) return 0;
+  var hour = parseInt(match[1], 10);
+  var minute = parseInt(match[2], 10);
+  var suffix = match[3].toUpperCase();
+  if (suffix === "PM" && hour !== 12) hour += 12;
+  if (suffix === "AM" && hour === 12) hour = 0;
+  return hour * 60 + minute;
+}
+
+function prettyDate(date) {
+  var days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return days[date.getDay()] + " " + months[date.getMonth()] + " " + date.getDate();
+}
+
+function mondayDate(now) {
+  var day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  day.setDate(day.getDate() + ((8 - day.getDay()) % 7));
+  return day;
+}
+
+function cloneStop(stop) {
+  return { id: stop.id, time: stop.time, client: stop.client, service: stop.service, mins: stop.mins, address: stop.address, fresh: false };
+}
+
+function mondayStops() {
+  var stops = ROUTE.monday.map(cloneStop);
+  if (routeState.confirmed) {
+    var req = ROUTE.request;
+    stops.push({
+      id: req.id,
+      time: routeState.confirmed.time,
+      client: req.client,
+      service: req.service,
+      mins: req.mins,
+      address: req.address,
+      fresh: true
+    });
+  }
+  stops.sort(function (a, b) { return timeMins(a.time) - timeMins(b.time); });
+  return stops;
+}
+
+function cleanAddress(value) {
+  return String(value == null ? "" : value).trim();
+}
+
+function sameAddress(left, right) {
+  return cleanAddress(left).toLowerCase() === cleanAddress(right).toLowerCase();
+}
+
+function routeAddresses(stops, options) {
+  var opts = options || {};
+  var addresses = [];
+  var home = cleanAddress(opts.homeAddress);
+  if (home) addresses.push(home);
+  var list = Array.isArray(stops) ? stops : [];
+  var i;
+  for (i = 0; i < list.length; i++) {
+    var stop = list[i];
+    var address = cleanAddress(stop && (stop.address || stop.serviceAddress));
+    if (!address) continue;
+    if (addresses.length && sameAddress(addresses[addresses.length - 1], address)) continue;
+    addresses.push(address);
+  }
+  if (opts.returnHome && home) {
+    if (!addresses.length || !sameAddress(addresses[addresses.length - 1], home)) addresses.push(home);
+  }
+  return addresses;
+}
+
+function chunkRouteAddresses(addresses, maxWaypoints) {
+  var points = (addresses || []).map(cleanAddress).filter(Boolean);
+  var waypoints = maxWaypoints === 0 || maxWaypoints > 0 ? Math.max(0, Math.floor(Number(maxWaypoints))) : 9;
+  var capacity = waypoints + 2;
+  if (points.length < 2) return [];
+  if (points.length <= capacity) return [points.slice()];
+  var legs = [];
+  var index = 0;
+  while (index < points.length - 1) {
+    var end = Math.min(points.length, index + capacity);
+    var leg = points.slice(index, end);
+    if (leg.length < 2) break;
+    legs.push(leg);
+    if (end >= points.length) break;
+    index = end - 1;
+  }
+  return legs;
+}
+
+function googleHref(leg) {
+  var origin = leg[0];
+  var destination = leg[leg.length - 1];
+  var middle = leg.slice(1, -1);
+  var href = "https://www.google.com/maps/dir/?api=1"
+    + "&origin=" + encodeURIComponent(origin)
+    + "&destination=" + encodeURIComponent(destination)
+    + "&travelmode=driving";
+  if (middle.length) href += "&waypoints=" + middle.map(function (item) { return encodeURIComponent(item); }).join("|");
+  return href;
+}
+
+function appleHref(leg) {
+  var origin = leg[0];
+  var destination = leg[leg.length - 1];
+  var middle = leg.slice(1, -1);
+  var href = "https://maps.apple.com/directions?source=" + encodeURIComponent(origin)
+    + "&destination=" + encodeURIComponent(destination)
+    + "&mode=driving";
+  var i;
+  for (i = 0; i < middle.length; i++) href += "&waypoint=" + encodeURIComponent(middle[i]);
+  return href;
+}
+
+function legLabel(provider, index, count) {
+  var name = provider === "apple" ? "Apple Maps" : "Google Maps";
+  if (count > 1) return "Leg " + index + " of " + count + " · Open in " + name;
+  if (provider === "apple") return "Open in Apple Maps";
+  return "Open day's route in Google Maps";
+}
+
+function routeLinksMobile() {
+  try {
+    if (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width: 768px)").matches) return true;
+    if (typeof navigator !== "undefined" && navigator && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "")) return true;
+  } catch (err) {}
+  return false;
+}
+
+function buildLinks(stops) {
+  var addresses = routeAddresses(stops, { homeAddress: ROUTE.home, returnHome: false });
+  var chunks = chunkRouteAddresses(addresses, routeLinksMobile() ? 3 : 9);
+  var count = chunks.length;
+  var legs = [];
+  var i;
+  for (i = 0; i < chunks.length; i++) {
+    legs.push({
+      googleHref: googleHref(chunks[i]),
+      appleHref: appleHref(chunks[i]),
+      googleLabel: legLabel("google", i + 1, count),
+      appleLabel: legLabel("apple", i + 1, count)
+    });
+  }
+  return legs;
+}
+
+function routeLinksHtml(day, stops) {
+  var legs = buildLinks(stops);
+  if (!legs.length) return "";
+  var label = day === "monday" ? "Open Monday's route" : "Open today's route";
+  var links = legs.map(function (leg) {
+    return '<a data-route="google" href="' + esc(leg.googleHref) + '" target="_blank" rel="noopener noreferrer">' + esc(leg.googleLabel) + "</a>" +
+      '<a data-route="apple" href="' + esc(leg.appleHref) + '" target="_blank" rel="noopener noreferrer">' + esc(leg.appleLabel) + "</a>";
+  }).join("");
+  return '<p class="demo-route-kicker">' + esc(label) + '</p><div class="demo-route-links">' + links + "</div>";
+}
+
+function stopHtml(stop) {
+  return '<article class="demo-stop' + (stop.fresh ? " is-new" : "") + '">' +
+    '<p class="demo-stop-time">' + esc(stop.time) + "</p>" +
+    '<div class="demo-stop-body">' +
+    '<p class="demo-stop-name">' + esc(stop.client) + "</p>" +
+    '<p class="demo-stop-meta">' + esc(stop.service + " · " + stop.mins + " min") + "</p>" +
+    '<p class="demo-stop-addr">' + esc(stop.address) + "</p>" +
+    "</div></article>";
+}
+
+function dayHtml(day, title, stops) {
+  var count = stops.length === 1 ? "1 stop" : String(stops.length) + " stops";
+  return '<section class="demo-day" id="demo-day-' + day + '" data-day-route="' + day + '">' +
+    '<h3 class="demo-day-title">' + esc(title) + "</h3>" +
+    '<p class="demo-day-sub">' + esc(count) + "</p>" +
+    stops.map(stopHtml).join("") +
+    routeLinksHtml(day, stops) +
+    "</section>";
+}
+
+function requestHtml() {
+  var req = ROUTE.request;
+  return '<article class="demo-request">' +
+    '<p class="demo-kicker">Incoming request</p>' +
+    '<p class="demo-stop-name">' + esc(req.client) + "</p>" +
+    '<p class="demo-stop-meta">' + esc(req.service + " · " + req.mins + " min · $" + req.price) + "</p>" +
+    '<p class="demo-stop-meta">' + esc(req.phone) + "</p>" +
+    '<p class="demo-stop-addr">Service address: ' + esc(req.address) + "</p>" +
+    '<p class="demo-stop-meta">Prefers ' + esc(req.day + " · " + req.windows.join(", ")) + " · pending schedule</p>" +
+    '<p class="demo-pending-note">No time is locked. Place the stop where the drive fits.</p>' +
+    '<div class="demo-actions"><button type="button" class="btn btn-primary" data-schedule="' + esc(req.id) + '">Schedule time</button></div>' +
+    "</article>";
+}
+
+function findSuggestion(time) {
+  var i;
+  for (i = 0; i < ROUTE.suggestions.length; i++) if (ROUTE.suggestions[i].time === time) return ROUTE.suggestions[i];
+  return null;
+}
+
+function worstAdded() {
+  var worst = 0;
+  var i;
+  for (i = 0; i < ROUTE.suggestions.length; i++) if (ROUTE.suggestions[i].added > worst) worst = ROUTE.suggestions[i].added;
+  return worst;
+}
+
+function modalHtml(now) {
+  if (!routeState.modal) return "";
+  var req = ROUTE.request;
+  var monday = mondayDate(now);
+  var selected = findSuggestion(routeState.selectedTime);
+  var chips = ROUTE.suggestions.map(function (row, index) {
+    var on = row.time === routeState.selectedTime;
+    var title = (index === 0 ? "Best route fit · " : "") + prettyDate(monday) + ", " + row.time;
+    return '<button type="button" class="demo-fit' + (on ? " on" : "") + '" data-suggest="' + esc(row.time) + '" aria-pressed="' + (on ? "true" : "false") + '">' +
+      '<span class="demo-fit-title">' + esc(title) + "</span>" +
+      '<span class="demo-fit-summary">' + esc(row.time + " · " + row.summary) + "</span>" +
+      "</button>";
+  }).join("");
+  var error = routeState.modalError ? '<p class="demo-error" role="alert">' + esc(routeState.modalError) + "</p>" : "";
+  return '<div class="demo-modal">' +
+    '<div class="demo-modal-card" role="dialog" aria-modal="true" aria-labelledby="demo-schedule-title">' +
+    '<div class="demo-modal-head"><div><p class="demo-kicker">Schedule time</p><h3 id="demo-schedule-title">Confirm the appointment</h3></div>' +
+    '<button type="button" class="demo-modal-x" data-close="schedule" aria-label="Close">&times;</button></div>' +
+    '<div class="demo-modal-scroll">' +
+    "<p>" + esc(req.client + " · " + req.service) + "</p>" +
+    '<p class="demo-duration">' + esc(String(req.mins)) + " min visit</p>" +
+    '<p class="demo-fit-kicker">Best route fit</p>' +
+    '<div class="demo-fit-list">' + chips + "</div>" +
+    '<p class="demo-fit-note">Worst option on your preferred days adds ' + esc(String(worstAdded())) + " min driving.</p>" +
+    '<div class="demo-field-row">' +
+    '<label class="demo-field">Date<input type="date" id="demo-schedule-date" value="' + esc(isoDate(monday)) + '"></label>' +
+    '<label class="demo-field">Start time<input type="time" id="demo-schedule-time" value="' + esc(selected ? selected.timeValue : "") + '"></label>' +
+    "</div>" +
+    '<label class="demo-field">Note to the client (optional)<textarea id="demo-schedule-note" maxlength="500" rows="2">' + esc(routeState.note) + "</textarea></label>" +
+    error +
+    "</div>" +
+    '<div class="demo-actions demo-modal-actions">' +
+    '<button type="button" class="btn btn-ghost" data-close="schedule">Cancel</button>' +
+    '<button type="button" class="btn btn-primary" data-confirm="schedule">Confirm &amp; notify client</button>' +
+    "</div></div></div>";
+}
+
+function footHtml() {
+  return '<div class="demo-foot">' +
+    '<button type="button" class="demo-reset" data-demo-reset="1">Reset demo</button>' +
+    '<a href="' + esc(SIGNUP) + '">Create your booking page</a>' +
+    "</div>";
+}
+
+function ownerHtml(now) {
+  var monday = mondayDate(now);
+  var same = isoDate(monday) === isoDate(now);
+  var mondayTitle = "Monday · " + prettyDate(monday) + (same ? " · today" : "");
+  var todayTitle = "Today · " + prettyDate(now);
+  var banner = routeState.banner ? '<p class="demo-banner" role="status">' + esc(routeState.banner) + "</p>" : "";
+  return banner +
+    (routeState.confirmed ? "" : requestHtml()) +
+    '<p class="demo-home">Home base ' + esc(ROUTE.home) + ". Eastern time. Clients request a day. You place the stop.</p>" +
+    '<div class="demo-agenda">' +
+    dayHtml("monday", mondayTitle, mondayStops()) +
+    dayHtml("today", todayTitle, ROUTE.today.map(cloneStop)) +
+    "</div>" +
+    footHtml() +
+    modalHtml(now);
+}
+
+function findMobileService(id) {
+  var i;
+  for (i = 0; i < ROUTE.services.length; i++) if (ROUTE.services[i].id === id) return ROUTE.services[i];
+  return ROUTE.services[0];
+}
+
+function toggleList(list, id) {
+  var index = list.indexOf(id);
+  if (index === -1) list.push(id);
+  else list.splice(index, 1);
+}
+
+function chipRow(items, selected, attr) {
+  return items.map(function (item) {
+    var on = selected.indexOf(item.id) !== -1;
+    return '<button type="button" class="demo-chip' + (on ? " on" : "") + '" ' + attr + '="' + esc(item.id) + '" aria-pressed="' + (on ? "true" : "false") + '">' + esc(item.label) + "</button>";
+  }).join("");
+}
+
+function clientHtml() {
+  if (routeState.client.sent) {
+    var svc = findMobileService(routeState.client.serviceId);
+    var days = CLIENT_DAYS.filter(function (item) { return routeState.client.days.indexOf(item.id) !== -1; }).map(function (item) { return item.label; }).join(", ");
+    var windows = CLIENT_WINDOWS.filter(function (item) { return routeState.client.windows.indexOf(item.id) !== -1; }).map(function (item) { return item.label; }).join(", ");
+    return '<p class="demo-kicker">Request preview</p>' +
+      '<div class="demo-summary"><strong>' + esc(svc.name) + "</strong><br>" +
+      esc(routeState.client.address) + "<br>Prefers " + esc(days + " · " + windows) + " · " + esc(svc.mins + " min · $" + svc.price) + "</div>" +
+      "<p>No time is locked. The owner places this stop. Riley is already waiting on the owner agenda. Nothing is booked.</p>" +
+      '<button type="button" class="btn btn-ghost" data-client-back="1">Edit the request</button>' +
+      footHtml();
+  }
+  var cards = ROUTE.services.map(function (svc) {
+    var on = routeState.client.serviceId === svc.id;
+    return '<button type="button" class="demo-choice' + (on ? " on" : "") + '" data-client-service="' + esc(svc.id) + '" aria-pressed="' + (on ? "true" : "false") + '">' +
+      '<span class="demo-choice-name">' + esc(svc.name) + "</span>" +
+      '<span class="demo-choice-meta">' + esc(svc.mins + " min · $" + svc.price) + "</span>" +
+      '<span class="demo-choice-blurb">' + esc(svc.blurb) + "</span>" +
+      "</button>";
+  }).join("");
+  var error = routeState.client.error ? '<p class="demo-error" role="alert">' + esc(routeState.client.error) + "</p>" : "";
+  return '<p class="demo-kicker">Client request</p>' +
+    '<p class="muted small">The client picks a service, enters a street address, and names preferred days and windows. A clock time is not locked.</p>' +
+    '<div class="demo-list">' + cards + "</div>" +
+    '<label class="demo-field" for="demo-client-address">Street address' +
+    '<input id="demo-client-address" class="demo-address" type="text" autocomplete="street-address" aria-required="true" maxlength="240" placeholder="' + esc(ROUTE.request.address) + '" value="' + esc(routeState.client.address) + '">' +
+    "</label>" +
+    '<button type="button" class="demo-reset" data-client-sample="1">Use the East Providence sample</button>' +
+    '<p class="demo-kicker">Preferred days</p><div class="demo-days">' + chipRow(CLIENT_DAYS, routeState.client.days, "data-client-day") + "</div>" +
+    '<p class="demo-kicker">Preferred windows</p><div class="demo-days">' + chipRow(CLIENT_WINDOWS, routeState.client.windows, "data-client-window") + "</div>" +
+    error +
+    '<div class="demo-actions"><button type="button" class="btn btn-primary" data-client-send="1">Send request preview</button></div>' +
+    footHtml();
+}
+
+function paintViews() {
+  var owner = document.getElementById("demo-view-owner");
+  var client = document.getElementById("demo-view-client");
+  var onClient = routeState.view === "client";
+  if (owner) owner.setAttribute("aria-selected", onClient ? "false" : "true");
+  if (client) client.setAttribute("aria-selected", onClient ? "true" : "false");
+}
+
+function renderRoute(panel) {
+  if (!panel) return;
+  var now = new Date();
+  panel.innerHTML = routeState.view === "client" ? clientHtml() : ownerHtml(now);
+  paintViews();
+  if (routeState.justConfirmed) {
+    routeState.justConfirmed = false;
+    var dayEl = document.getElementById("demo-day-monday");
+    if (dayEl && dayEl.scrollIntoView) {
+      try { dayEl.scrollIntoView({ block: "nearest" }); } catch (errScroll) {}
+    }
+  }
+}
+
+function captureFields() {
+  var address = document.getElementById("demo-client-address");
+  if (address && typeof address.value === "string") routeState.client.address = address.value;
+  var note = document.getElementById("demo-schedule-note");
+  if (note && typeof note.value === "string") routeState.note = note.value;
+}
+
+function sendClient() {
+  var address = String(routeState.client.address || "").trim();
+  routeState.client.address = address;
+  if (!routeState.client.serviceId) routeState.client.error = "Choose a service.";
+  else if (!address) routeState.client.error = "Enter the street address.";
+  else if (!routeState.client.days.length) routeState.client.error = "Pick at least one preferred day.";
+  else if (!routeState.client.windows.length) routeState.client.error = "Pick at least one time window.";
+  else {
+    routeState.client.error = "";
+    routeState.client.sent = true;
+  }
+}
+
+function resetRoute() {
+  routeState.view = "owner";
+  routeState.confirmed = null;
+  routeState.banner = "";
+  routeState.modal = false;
+  routeState.modalError = "";
+  routeState.selectedTime = "";
+  routeState.note = "";
+  routeState.justConfirmed = false;
+  routeState.client = defaultClient();
+}
+
+function onRouteClick(event) {
+  var panel = document.getElementById("demo-route-panel");
+  if (!panel) return;
+  captureFields();
+  var target = event.target;
+  var suggest = attrFrom(target, panel, "data-suggest");
+  var schedule = attrFrom(target, panel, "data-schedule");
+  var confirm = attrFrom(target, panel, "data-confirm");
+  var close = attrFrom(target, panel, "data-close");
+  var reset = attrFrom(target, panel, "data-demo-reset");
+  var service = attrFrom(target, panel, "data-client-service");
+  var day = attrFrom(target, panel, "data-client-day");
+  var win = attrFrom(target, panel, "data-client-window");
+  var sample = attrFrom(target, panel, "data-client-sample");
+  var send = attrFrom(target, panel, "data-client-send");
+  var back = attrFrom(target, panel, "data-client-back");
+  if (suggest) {
+    routeState.selectedTime = suggest;
+    routeState.modalError = "";
+  } else if (schedule) {
+    routeState.modal = true;
+    routeState.modalError = "";
+    routeState.selectedTime = "";
+    routeState.note = "";
+  } else if (confirm === "schedule") {
+    if (!routeState.selectedTime) routeState.modalError = "Pick a suggested time.";
+    else {
+      routeState.confirmed = { time: routeState.selectedTime };
+      routeState.banner = "Confirmed for Monday " + routeState.selectedTime + " · Client notified";
+      routeState.modal = false;
+      routeState.modalError = "";
+      routeState.selectedTime = "";
+      routeState.note = "";
+      routeState.justConfirmed = true;
+    }
+  } else if (close === "schedule") {
+    routeState.modal = false;
+    routeState.modalError = "";
+  } else if (reset) {
+    resetRoute();
+  } else if (service) {
+    routeState.client.serviceId = service;
+    routeState.client.sent = false;
+    routeState.client.error = "";
+  } else if (day) {
+    toggleList(routeState.client.days, day);
+    routeState.client.sent = false;
+  } else if (win) {
+    toggleList(routeState.client.windows, win);
+    routeState.client.sent = false;
+  } else if (sample) {
+    routeState.client.address = ROUTE.request.address;
+    routeState.client.error = "";
+  } else if (send) {
+    sendClient();
+  } else if (back) {
+    routeState.client.sent = false;
+  } else {
+    return;
+  }
+  renderRoute(panel);
+}
+
+function bootMobile() {
+  var panel = document.getElementById("demo-route-panel");
+  if (!panel) return;
+  renderRoute(panel);
+  panel.addEventListener("click", onRouteClick);
+}
+
+function readMode() {
+  var search = "";
+  var hash = "";
+  try {
+    if (typeof location !== "undefined" && location) {
+      search = String(location.search || "");
+      hash = String(location.hash || "");
+    }
+  } catch (err) {}
+  var mode = "";
+  var query = search.charAt(0) === "?" ? search.slice(1) : search;
+  var parts = query ? query.split("&") : [];
+  var i;
+  for (i = 0; i < parts.length; i++) {
+    var pair = parts[i].split("=");
+    var key = "";
+    var value = "";
+    try {
+      key = decodeURIComponent(pair[0] || "").replace(/\\+/g, " ").trim().toLowerCase();
+      value = decodeURIComponent((pair.slice(1).join("=")) || "").replace(/\\+/g, " ").trim().toLowerCase();
+    } catch (errDecode) {
+      key = "";
+      value = "";
+    }
+    if (key === "mode") mode = value;
+  }
+  var h = hash.toLowerCase();
+  if (h === "#mobile" || h === "#mode=mobile") mode = "mobile";
+  return mode === "mobile" ? "mobile" : "standard";
+}
+
+function applyMode(mode) {
+  var onMobile = mode === "mobile";
+  var standard = document.getElementById("demo-standard");
+  var mobile = document.getElementById("demo-mobile");
+  var tabStandard = document.getElementById("demo-mode-standard");
+  var tabMobile = document.getElementById("demo-mode-mobile");
+  if (standard) {
+    if (onMobile) standard.setAttribute("hidden", "");
+    else standard.removeAttribute("hidden");
+  }
+  if (mobile) {
+    if (onMobile) mobile.removeAttribute("hidden");
+    else mobile.setAttribute("hidden", "");
+  }
+  if (tabStandard) tabStandard.setAttribute("aria-selected", onMobile ? "false" : "true");
+  if (tabMobile) tabMobile.setAttribute("aria-selected", onMobile ? "true" : "false");
+}
+
+function updateLede(mode) {
+  var lede = document.getElementById("demo-lede");
+  if (!lede) return;
+  lede.textContent = mode === "mobile" ? ROUTE.ledeMobile : ROUTE.ledeStandard;
+}
+
+function writeMode(mode, push) {
+  applyMode(mode);
+  updateLede(mode);
+  if (!push) return;
+  try {
+    var next = mode === "mobile" ? "/demo?mode=mobile" : "/demo";
+    if (typeof history !== "undefined" && history && history.pushState) history.pushState({ demoMode: mode }, "", next);
+  } catch (err) {}
+}
+
+function onShellClick(event) {
+  var shell = document.getElementById("demo-shell");
+  if (!shell || !event) return;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
+  var mode = attrFrom(event.target, shell, "data-demo-mode");
+  var view = attrFrom(event.target, shell, "data-demo-view");
+  if (mode === "mobile" || mode === "standard") {
+    if (event.preventDefault) event.preventDefault();
+    writeMode(mode, true);
+    return;
+  }
+  if (view === "client" || view === "owner") {
+    captureFields();
+    routeState.view = view;
+    if (view !== "owner") routeState.modal = false;
+    renderRoute(document.getElementById("demo-route-panel"));
+  }
+}
+
+function boot() {
+  bootStandard();
+  bootMobile();
+  var shell = document.getElementById("demo-shell");
+  if (shell) shell.addEventListener("click", onShellClick);
+  var mode = readMode();
+  applyMode(mode);
+  updateLede(mode);
+  if (typeof window !== "undefined" && window.addEventListener) {
+    window.addEventListener("popstate", function () {
+      var next = readMode();
+      applyMode(next);
+      updateLede(next);
+    });
+  }
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
