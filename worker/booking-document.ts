@@ -52,6 +52,7 @@ const PRIVATE_KEYS = [
   "subscriptionStatus",
   "signupStartedAt",
   "signupRef",
+  "signupAttribution",
   "stripeConnectStatus",
   "phiAcknowledgment",
   "ownerIdleTimeoutMin",

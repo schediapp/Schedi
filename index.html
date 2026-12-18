@@ -3,6 +3,7 @@
 <head>
 <!-- schedi-deploy 7c4a91e0-no-store-html stale-first-paint-fix -->
     <meta charset="UTF-8">
+    <script src="/signup-attribution.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Schedi</title>
     <link rel="icon" href="/assets/homescreen-icon.png" type="image/png">
@@ -8782,7 +8783,7 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
         // Owner contact + billing fields are NOT on the public tenant docs anymore. The worker keeps them in an
         // Admin-only private doc. Signed-in owners (own business) and the agency (all) load them with
         // POST /api/profile {action:'private'}; they live in memory only (never localStorage, never the public page).
-        var SCHEDI_PRIVATE_TENANT_KEYS = ['ownerName', 'ownerEmail', 'ownerPhone', 'stripeCustomerId', 'stripeSubscriptionId', 'billingExempt', 'complimentaryPro', 'monthlyPrice', 'paymentForm', 'hqTags', 'subscriptionStatus', 'signupStartedAt', 'stripeConnectStatus', 'phiAcknowledgment', 'ownerIdleTimeoutMin', 'ownerIdleDefaultApplied'];
+        var SCHEDI_PRIVATE_TENANT_KEYS = ['ownerName', 'ownerEmail', 'ownerPhone', 'stripeCustomerId', 'stripeSubscriptionId', 'billingExempt', 'complimentaryPro', 'monthlyPrice', 'paymentForm', 'hqTags', 'subscriptionStatus', 'signupStartedAt', 'stripeConnectStatus', 'phiAcknowledgment', 'ownerIdleTimeoutMin', 'ownerIdleDefaultApplied', 'signupAttribution'];
         // HQ-only tags are saved only once the worker says it keeps them private (otherwise they stay local to this tab).
         var schediHqTagsServer = false;
         var SCHEDI_OWNER_SENTINEL = '__schedi_owner__';
@@ -11515,13 +11516,22 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
                 var refParam = new URLSearchParams(window.location.search || '').get('ref') || '';
                 if (/^[a-z0-9-]{1,32}$/i.test(refParam)) signupRef = refParam.toLowerCase();
             } catch (refErr) {}
+            var signupAttribution = null;
+            try {
+                if (typeof window.schediReadSignupAttribution === 'function') signupAttribution = window.schediReadSignupAttribution();
+                else {
+                    var rawAttr = window.localStorage.getItem('schedi.signupAttribution');
+                    signupAttribution = rawAttr ? JSON.parse(rawAttr) : null;
+                }
+                if (!signupAttribution || typeof signupAttribution !== 'object' || Array.isArray(signupAttribution)) signupAttribution = null;
+            } catch (attrErr) { signupAttribution = null; }
             try {
                 var res = await fetch('https://schedi.app/billing/signup', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'
                     },
-                    body: JSON.stringify({ businessName: businessName, ownerName: ownerName, ownerEmail: ownerEmail, plan: plan, industry: industry, phiAckAccepted: schediIsMedicalIndustry(industry), signupRef: signupRef })
+                    body: JSON.stringify({ businessName: businessName, ownerName: ownerName, ownerEmail: ownerEmail, plan: plan, industry: industry, phiAckAccepted: schediIsMedicalIndustry(industry), signupRef: signupRef, signupAttribution: signupAttribution })
                 });
                 var data = {};
                 try { data = await res.json(); } catch (errJson) { data = {}; }

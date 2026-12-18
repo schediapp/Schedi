@@ -9,6 +9,7 @@ import {
   publicPaths,
   type MarketingPage,
 } from "./content";
+import { SIGNUP_ATTRIBUTION_SCRIPT_PATH } from "./signup-attribution.js";
 
 export const HERO_PATH = "/assets/marketing/hero.svg";
 
@@ -732,6 +733,7 @@ export function renderMarketingPage(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="${THEME_SCRIPT_PATH}"></script>
+<script src="${SIGNUP_ATTRIBUTION_SCRIPT_PATH}"></script>
 <meta name="theme-color" content="#06080d" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)">
 <title>${title}</title>

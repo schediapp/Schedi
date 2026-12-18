@@ -5,6 +5,11 @@
 // that response stays 200 so a Firestore blip does not 404 live booking pages.
 
 import { publicDuplicateRedirect } from "./canonical";
+import {
+  attributionSetCookieHeader,
+  SIGNUP_ATTRIBUTION_SCRIPT_PATH,
+  signupAttributionScript,
+} from "./signup-attribution.js";
 import { marketingPage, publicPaths } from "./content";
 import { indexNowKey } from "./indexnow";
 import {
@@ -112,6 +117,7 @@ const RESERVED = new Set([
   "portal-preview",
   "marketing-boot.js",
   "marketing-theme.js",
+  "signup-attribution.js",
   "schedi-motion.js",
   "report-charts.js",
   "demo",
@@ -250,7 +256,7 @@ function hasFileExtension(pathname: string): boolean {
 }
 
 function isStaticFile(pathname: string): boolean {
-  if (pathname === HERO_PATH || pathname === "/marketing-boot.js" || pathname === THEME_SCRIPT_PATH || pathname === DEMO_SCRIPT_PATH || pathname === MOTION_SCRIPT_PATH || pathname === REPORT_CHARTS_PATH) return false;
+  if (pathname === HERO_PATH || pathname === "/marketing-boot.js" || pathname === THEME_SCRIPT_PATH || pathname === SIGNUP_ATTRIBUTION_SCRIPT_PATH || pathname === DEMO_SCRIPT_PATH || pathname === MOTION_SCRIPT_PATH || pathname === REPORT_CHARTS_PATH) return false;
   if (pathname === "/robots.txt" || pathname === "/sitemap.xml" || pathname.toLowerCase() === "/llms.txt") return false;
   if (pathname.toLowerCase() === "/.well-known/security.txt") return false;
   if (STATIC_TYPES[pathname]) return true;
@@ -484,11 +490,12 @@ function marketingResponse(html: string, method: string, pageUrl: URL, status = 
   return new Response(body, { status, headers });
 }
 
-function redirect(location: string, status: number): Response {
+function redirect(location: string, status: number, extra?: Headers): Response {
   const headers = new Headers();
   applySecurityHeaders(headers, false);
   headers.set("Location", location);
   headers.set("Cache-Control", "no-store");
+  if (extra) extra.forEach((value, key) => headers.append(key, value));
   return new Response(null, { status, headers });
 }
 
@@ -607,7 +614,12 @@ export async function handleRequest(request: Request, env: SchediEnv, ctx: Sched
     }
   }
   const canonicalLocation = publicDuplicateRedirect(url);
-  if (canonicalLocation) return redirect(canonicalLocation, 301);
+  if (canonicalLocation) {
+    const extra = new Headers();
+    const attributionCookie = attributionSetCookieHeader(url, request.headers.get("referer"));
+    if (attributionCookie) extra.append("Set-Cookie", attributionCookie);
+    return redirect(canonicalLocation, 301, extra);
+  }
   if (method !== "GET" && method !== "HEAD") {
     if (isApiOrBilling(url.pathname)) return apiNotFound(method);
     return textResponse("Method not allowed\n", 405, "text/plain; charset=utf-8", { Allow: "GET, HEAD" }, method);
@@ -640,6 +652,15 @@ export async function handleRequest(request: Request, env: SchediEnv, ctx: Sched
   if (collapsed === THEME_SCRIPT_PATH) {
     return textResponse(
       renderMarketingTheme(),
+      200,
+      "text/javascript; charset=utf-8",
+      { "Cache-Control": "public, max-age=3600" },
+      method,
+    );
+  }
+  if (collapsed === SIGNUP_ATTRIBUTION_SCRIPT_PATH) {
+    return textResponse(
+      signupAttributionScript(),
       200,
       "text/javascript; charset=utf-8",
       { "Cache-Control": "public, max-age=3600" },
