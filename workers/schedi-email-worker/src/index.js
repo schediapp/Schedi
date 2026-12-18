@@ -3308,6 +3308,7 @@ export default {
         json,
         isAllowedOrigin,
         getTenantById,
+        firebaseAnonymousToken,
       });
     }
     if (path === '/api/bookings' || path === '/api/manage') {

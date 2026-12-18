@@ -17,7 +17,8 @@ import {
 import { GEOCODE_CONCURRENCY, rankRouteSuggestions, suggestForDay } from "../workers/schedi-email-worker/src/route-suggest.js";
 import { handleRouteSuggest } from "../workers/schedi-email-worker/src/route-suggest.js";
 import { publicSlotFromBooking, persistTenantAppointments, loadPrivateRoster } from "../workers/schedi-email-worker/src/private-bookings.js";
-import { patchPrivateTenant, shapePublicBookingFields } from "../workers/schedi-email-worker/src/tenant-private.js";
+import { encodeValue, patchPrivateTenant, shapePublicBookingFields } from "../workers/schedi-email-worker/src/tenant-private.js";
+import worker from "../workers/schedi-email-worker/src/index.js";
 
 const indexHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const hqHtml = readFileSync(new URL("../site/hq.html", import.meta.url), "utf8");
@@ -51,6 +52,65 @@ function pageLinks(html: string) {
       legs: { googleHref: string; appleHref: string; googleLabel: string; appleLabel: string }[];
     };
   };
+}
+
+function parseIsoDateLocal(iso: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
+  if (!match) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  if (date.getFullYear() !== Number(match[1]) || date.getMonth() !== Number(match[2]) - 1 || date.getDate() !== Number(match[3])) return null;
+  return date;
+}
+
+function routeStops(href: string) {
+  const url = new URL(href);
+  const origin = url.searchParams.get("origin") || url.searchParams.get("source") || "";
+  const destination = url.searchParams.get("destination") || "";
+  const middle = url.searchParams.getAll("waypoint");
+  const packed = url.searchParams.get("waypoints");
+  if (packed) middle.push(...packed.split("|").filter(Boolean));
+  return [origin, ...middle, destination];
+}
+
+function routePage(html: string) {
+  const names = [
+    "schediChunkRouteAddresses",
+    "schediBuildDayRouteLinks",
+    "schediRouteLinksMobile",
+    "schediDayRouteStops",
+    "clockToSortable",
+    "schediRouteDays",
+    "schediRouteDayTitle",
+    "schediPaintDayRouteLinks",
+  ];
+  const src = names.map((name) => extractFunction(html, name)).join("\n");
+  const host = { hidden: true, innerHTML: "" };
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const api = new Function(
+    "document",
+    "esc",
+    "rosterPrettyDate",
+    "rosterTodayIso",
+    "parseIsoDateLocal",
+    `${src}\nreturn { schediPaintDayRouteLinks, schediBuildDayRouteLinks, schediRouteDays, schediRouteDayTitle };`,
+  )(
+    { getElementById: (id: string) => (id === "schediDayRouteLinks" ? host : null) },
+    (value: unknown) => String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch] || ch)),
+    (iso: string) => {
+      const date = parseIsoDateLocal(iso);
+      return date ? months[date.getMonth()] + " " + date.getDate() + ", " + date.getFullYear() : "";
+    },
+    () => "2026-12-18",
+    parseIsoDateLocal,
+  ) as {
+    schediPaintDayRouteLinks: (tenant: Record<string, unknown>, apps: unknown[], today?: string) => void;
+    schediBuildDayRouteLinks: (stops: { serviceAddress?: string }[], options?: Record<string, unknown>) => {
+      legs: { googleHref: string; appleHref: string; googleLabel: string }[];
+    };
+    schediRouteDays: (apps: unknown[], today: string) => { date: string; apps: unknown[] }[];
+    schediRouteDayTitle: (date: string, today: string) => string;
+  };
+  return { host, ...api };
 }
 
 describe("route feasibility", () => {
@@ -377,6 +437,7 @@ describe("suggest endpoint", () => {
       json,
       isAllowedOrigin: () => true,
       getTenantById: async () => current,
+      firebaseAnonymousToken: async () => "test-id-token",
       busyBlocksForTenant: async () => [],
       now: new Date("2026-12-22T13:00:00.000Z"),
       ...extraDeps,
@@ -579,6 +640,7 @@ describe("suggest endpoint", () => {
       json,
       isAllowedOrigin: () => true,
       getTenantById: async () => tenant("pro"),
+      firebaseAnonymousToken: async () => "test-id-token",
     });
     expect(res.status).toBe(403);
     vi.useRealTimers();
@@ -793,5 +855,277 @@ describe("day route links", () => {
     expect(indexHtml).not.toContain("hq-9h7p52");
     expect(workerIndex).toContain("path === '/api/route/suggest'");
     expect(workerIndex).toContain("cleanupExpiredRouteCache");
+  });
+
+  it("renders Google and Apple links for upcoming days, in stop order, from home", () => {
+    const today = "2026-12-18";
+    const apps = [
+      { id: "past-a", status: "accepted", date: "2026-12-17", time: "9:00 AM", serviceAddress: "1 Old Past St, Austin" },
+      { id: "past-b", status: "accepted", date: "2026-12-17", time: "11:00 AM", serviceAddress: "2 Old Past Ave, Austin" },
+      { id: "fri-b", status: "accepted", date: today, time: "11:00 AM", serviceAddress: "20 Friday Ave, Austin" },
+      { id: "fri-a", status: "accepted", date: today, time: "9:00 AM", serviceAddress: "10 Friday St, Austin" },
+      { id: "mon-late", status: "accepted", date: "2026-12-21", time: "2:00 PM", serviceAddress: "40 Elm St, Austin" },
+      { id: "mon-early", status: "accepted", date: "2026-12-21", time: "9:00 AM", serviceAddress: "10 Maple St, Austin" },
+      { id: "mon-mid", status: "accepted", date: "2026-12-21", time: "11:00 AM", serviceAddress: "20 Oak Ave, Austin" },
+      { id: "mon-wait", status: "pending_schedule", date: "2026-12-21", time: "8:00 AM", serviceAddress: "99 Pending Rd, Austin" },
+      { id: "tue-a", status: "accepted", date: "2026-12-22", time: "10:00 AM", serviceAddress: "" },
+      { id: "tue-b", status: "accepted", date: "2026-12-22", time: "1:00 PM", serviceName: "Studio" },
+      { id: "wed", status: "accepted", date: "2026-12-23", time: "1:00 PM", serviceAddress: "70 Birch St, Austin" },
+    ];
+    const tenant = {
+      bookingMode: "owner",
+      routeSettings: { homeAddress: "1 Home Rd, Austin", returnHome: false },
+    };
+    const shells = [indexHtml, hqHtml].map((html) => routePage(html));
+    for (const page of shells) {
+      page.schediPaintDayRouteLinks(tenant, apps, today);
+      expect(page.host.hidden).toBe(false);
+      const html = page.host.innerHTML;
+      const text = html.replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+      expect(text).toContain("Open today's route");
+      expect(text).toContain("Monday Dec 21, 2026 · Open day's route");
+      expect(text).toContain("Wednesday Dec 23, 2026 · Open day's route");
+      expect(text).not.toContain("Old Past");
+      expect(text).not.toContain("99 Pending");
+      expect(text).not.toContain("Tuesday");
+      const days = text.split('class="sd-route-day').slice(1);
+      expect(days).toHaveLength(3);
+      const mondayGoogle = routeStops((days[1].match(/href="(https:\/\/www\.google\.com\/maps\/dir\/[^"]+)"/) || [])[1]);
+      const mondayApple = routeStops((days[1].match(/href="(https:\/\/maps\.apple\.com\/directions[^"]+)"/) || [])[1]);
+      expect(mondayGoogle).toEqual([
+        "1 Home Rd, Austin",
+        "10 Maple St, Austin",
+        "20 Oak Ave, Austin",
+        "40 Elm St, Austin",
+      ]);
+      expect(mondayApple).toEqual(mondayGoogle);
+      expect(days[1]).toContain("travelmode=driving");
+      expect(days[1]).toContain("mode=driving");
+      expect(routeStops((days[0].match(/href="(https:\/\/www\.google\.com\/maps\/dir\/[^"]+)"/) || [])[1])).toEqual([
+        "1 Home Rd, Austin",
+        "10 Friday St, Austin",
+        "20 Friday Ave, Austin",
+      ]);
+      expect(days[0]).not.toContain("10 Maple");
+      expect(routeStops((days[2].match(/href="(https:\/\/www\.google\.com\/maps\/dir\/[^"]+)"/) || [])[1])).toEqual([
+        "1 Home Rd, Austin",
+        "70 Birch St, Austin",
+      ]);
+      expect(days[2]).not.toContain("waypoints=");
+    }
+    expect(shells[0].host.innerHTML).toBe(shells[1].host.innerHTML);
+
+    const longMonday = ["8:00 AM", "8:30 AM", "9:00 AM", "9:30 AM", "10:00 AM", "10:30 AM", "11:00 AM", "11:30 AM"].map((time, index) => ({
+      id: "long-" + index,
+      status: "accepted",
+      date: "2026-12-21",
+      time,
+      serviceAddress: (index + 1) + " Long Stop St, Austin",
+    }));
+    const previousWindow = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = { matchMedia: () => ({ matches: true }) };
+    try {
+      for (const html of [indexHtml, hqHtml]) {
+        const mobile = routePage(html);
+        mobile.schediPaintDayRouteLinks(tenant, longMonday, today);
+        expect(mobile.host.innerHTML).toContain("Leg 1 of ");
+        expect(mobile.host.innerHTML).toContain("Open in Apple Maps");
+        expect(mobile.host.innerHTML.match(/google\.com\/maps\/dir/g)?.length).toBeGreaterThan(1);
+      }
+    } finally {
+      (globalThis as { window?: unknown }).window = previousWindow;
+    }
+    const desktop = routePage(indexHtml);
+    desktop.schediPaintDayRouteLinks(tenant, longMonday, today);
+    expect(desktop.host.innerHTML.replace(/&#39;/g, "'")).toContain("Open day's route in Google Maps");
+    expect(desktop.host.innerHTML).not.toContain("Leg 1 of ");
+
+    const hidden = routePage(indexHtml);
+    hidden.schediPaintDayRouteLinks({ bookingMode: "instant", routeSettings: tenant.routeSettings }, apps, today);
+    expect(hidden.host.hidden).toBe(true);
+    expect(hidden.host.innerHTML).toBe("");
+    expect(indexHtml).toContain("schediPaintDayRouteLinks(tenant, coming, today)");
+    expect(hqHtml).toContain("schediPaintDayRouteLinks(tenant, (tenant && tenant.appointments) || [], today)");
+  });
+});
+
+describe("route suggest auth", () => {
+  const anonToken = "anon-id-token-live";
+  const adminToken = "access";
+  const realFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+    vi.useRealTimers();
+  });
+
+  function fsDoc(data: Record<string, unknown>) {
+    const fields: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(data)) fields[key] = encodeValue(value);
+    return { fields };
+  }
+
+  function requestUrl(input: RequestInfo | URL) {
+    if (typeof input === "string") return input;
+    if (input instanceof URL) return input.toString();
+    return input.url;
+  }
+
+  function requestAuth(input: RequestInfo | URL, init?: RequestInit) {
+    const headers = new Headers(
+      init && init.headers
+        ? init.headers
+        : (typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined),
+    );
+    return headers.get("Authorization") || "";
+  }
+
+  it("loads the tenant with a real token and returns ranked drive times", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-22T13:00:00.000Z"));
+    const calls: { url: string; method: string; authorization: string; body: string }[] = [];
+    const day = { open: true, start: "09:00 AM", end: "05:00 PM" };
+    const publicDoc = fsDoc({
+      id: "acme",
+      name: "Acme",
+      plan: "pro",
+      timezone: "America/New_York",
+      bookingMode: "owner",
+      appointmentBufferMins: 0,
+      operatingHours: { Sun: day, Mon: day, Tue: day, Wed: day, Thu: day, Fri: day, Sat: day },
+    });
+    const privateDoc = fsDoc({
+      plan: "pro",
+      routeSettings: {
+        enabled: true,
+        homeAddress: "",
+        travelBufferMin: 0,
+        returnHome: false,
+      },
+    });
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = requestUrl(input);
+      const method = String((init && init.method) || "GET").toUpperCase();
+      if (url.includes("identitytoolkit.googleapis.com")) {
+        return new Response(JSON.stringify({ idToken: anonToken }), { status: 200 });
+      }
+      if (url.includes("firestore.googleapis.com")) {
+        const authorization = requestAuth(input, init);
+        calls.push({ url, method, authorization, body: init && init.body ? String(init.body) : "" });
+        if (!/^Bearer \S+$/.test(authorization)) {
+          return new Response(JSON.stringify({ error: { status: "PERMISSION_DENIED", code: 403 } }), { status: 403 });
+        }
+        if (url.includes("/public/data/tenants/acme") && !url.includes("/slots")) {
+          return new Response(JSON.stringify(publicDoc), { status: 200 });
+        }
+        if (url.includes("/private/data/tenants/acme")) {
+          return new Response(JSON.stringify(privateDoc), { status: 200 });
+        }
+        if (method === "GET") return new Response("{}", { status: 404 });
+        return new Response("{}", { status: 200 });
+      }
+      if (url.includes("api.mapbox.com/search/geocode")) {
+        if (url.includes("permanent=")) throw new Error("temporary geocoding must not set permanent");
+        const pine = decodeURIComponent(url).includes("Pine");
+        return new Response(JSON.stringify({
+          features: [{
+            geometry: { coordinates: pine ? [-122.405, 37.79] : [-122.41, 37.78] },
+            properties: { match_code: { confidence: "high" } },
+          }],
+        }), { status: 200 });
+      }
+      if (url.includes("directions-matrix")) {
+        const path = decodeURIComponent(url.split("/driving/")[1].split("?")[0]);
+        const n = path.split(";").filter(Boolean).length;
+        const row = Array.from({ length: n }, (_, index) => (index === 0 ? 0 : 600));
+        return new Response(JSON.stringify({
+          durations: Array.from({ length: n }, () => row.slice()),
+          distances: Array.from({ length: n }, () => row.slice()),
+        }), { status: 200 });
+      }
+      return new Response("{}", { status: 200 });
+    }) as typeof fetch;
+
+    const store = kv();
+    store.store.set("session:owner-token", JSON.stringify({ role: "owner", tenantId: "acme", exp: Date.now() + 3600_000 }));
+    store.store.set("privateAppts:acme", JSON.stringify({
+      revision: 3,
+      appointments: [
+        {
+          id: "BK-REQ00001",
+          status: "pending_schedule",
+          serviceAddress: "30 Pine St, San Francisco",
+          durationMins: 60,
+          preferredDays: ["2026-12-22"],
+          preferredWindows: ["morning"],
+          clientName: "Ada",
+        },
+        {
+          id: "BK-STOP0001",
+          status: "accepted",
+          date: "2026-12-22",
+          time: "9:00 AM",
+          durationMins: 60,
+          serviceAddress: "10 Maple St",
+          lat: 37.78,
+          lng: -122.41,
+          geocodeStatus: "ok",
+          geocodeProvider: "mapbox",
+        },
+      ],
+    }));
+    const res = await worker.fetch(new Request("https://schedi.app/api/route/suggest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "https://schedi.app" },
+      body: JSON.stringify({ session: "owner-token", tenantId: "acme", bookingId: "BK-REQ00001" }),
+    }), {
+      FIREBASE_API_KEY: "test-key",
+      FIREBASE_PROJECT_ID: "siteforge-97699",
+      FIREBASE_APP_ID: "siteforge-97699",
+      MAPBOX_ACCESS_TOKEN: "test-token",
+      AUTH_KV: store,
+    }, { waitUntil() {} });
+    const data = await res.json() as {
+      ok?: boolean;
+      error?: string;
+      reason?: string;
+      suggestions?: { time: string; addedDriveMins: number; summary: string }[];
+    };
+    expect(res.status).toBe(200);
+    expect(data.ok).toBe(true);
+    expect(data.error).toBeUndefined();
+    expect(data.reason).toBe("");
+    expect(data.suggestions && data.suggestions.length).toBeGreaterThan(0);
+    expect(data.suggestions && data.suggestions.length).toBeLessThanOrEqual(5);
+    expect(typeof data.suggestions?.[0].addedDriveMins).toBe("number");
+    expect(data.suggestions?.[0].summary).toMatch(/\d+ min/);
+    expect(JSON.stringify(data)).not.toMatch(/"lat"|"lng"|serviceAddress/);
+
+    const firestore = calls.filter((call) => call.url.includes("firestore.googleapis.com"));
+    expect(firestore.length).toBeGreaterThan(0);
+    for (const call of firestore) {
+      expect(call.authorization).not.toBe("Bearer");
+      expect(call.authorization).not.toBe("Bearer ");
+      const token = call.authorization.replace(/^Bearer\s+/, "");
+      expect(token.length).toBeGreaterThan(0);
+      expect([anonToken, adminToken]).toContain(token);
+    }
+    const tenantReads = firestore.filter((call) => call.method === "GET" && call.url.includes("/public/data/tenants/acme") && !call.url.includes("/slots"));
+    expect(tenantReads.length).toBeGreaterThan(0);
+    expect(tenantReads.every((call) => call.authorization === "Bearer " + anonToken)).toBe(true);
+    const privateReads = firestore.filter((call) => call.url.includes("/private/data/tenants/acme"));
+    expect(privateReads.length).toBeGreaterThan(0);
+    expect(privateReads.every((call) => call.authorization === "Bearer " + adminToken)).toBe(true);
+    const publicWrites = firestore.filter((call) => call.method !== "GET" && call.url.includes("/public/"));
+    expect(publicWrites).toEqual([]);
+    for (const call of firestore.filter((item) => item.method !== "GET")) {
+      expect(call.body).not.toMatch(/"lat"|"lng"|homeLat|homeLng/);
+    }
+
+    const suggestSource = readFileSync(new URL("../workers/schedi-email-worker/src/route-suggest.js", import.meta.url), "utf8");
+    expect(suggestSource).not.toContain("getTenantById(env, ''");
+    expect(suggestSource).not.toContain('getTenantById(env, ""');
+    const wired = workerIndex.slice(workerIndex.indexOf("path === '/api/route/suggest'"), workerIndex.indexOf("path === '/api/route/suggest'") + 400);
+    expect(wired).toContain("firebaseAnonymousToken");
   });
 });
