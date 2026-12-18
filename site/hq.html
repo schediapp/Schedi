@@ -2004,6 +2004,16 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                                 <label id="tenantDepositValueLabel" class="block text-[11px] text-slate-400 mb-1" for="tenantDepositValue">Percent</label>
                                 <input type="number" id="tenantDepositValue" min="0" max="100" step="1" value="0" class="w-full px-3 py-2 rounded-lg glass-input font-mono">
                             </div>
+                            <div id="tenantDepositScopeBox" class="space-y-2" hidden>
+                                <div class="font-bold text-white text-sm">Which services need a deposit</div>
+                                <div class="flex flex-wrap gap-3 text-[11px] text-slate-300" role="radiogroup" aria-label="Which services need a deposit">
+                                    <label class="inline-flex items-center gap-1.5" for="tenantDepositScopeAll"><input type="radio" name="tenantDepositScope" id="tenantDepositScopeAll" value="all" class="accent-brand-500" checked> All services</label>
+                                    <label class="inline-flex items-center gap-1.5" for="tenantDepositScopeSelected"><input type="radio" name="tenantDepositScope" id="tenantDepositScopeSelected" value="selected" class="accent-brand-500"> Selected services</label>
+                                </div>
+                                <p id="tenantDepositScopeHelp" class="text-[11px] text-slate-400">A deposit applies to every service.</p>
+                                <div id="tenantDepositServiceList" class="hidden space-y-1" role="group" aria-label="Services that require a deposit"></div>
+                                <p id="tenantDepositScopeEmpty" class="hidden text-[11px] text-slate-400">Add a service first, then you can choose which ones need a deposit.</p>
+                            </div>
                         </div>
 
                         <div id="tenantCancelFeeBox" class="p-4 rounded-xl bg-slate-900/80 border border-amber-500/30 space-y-3">
@@ -4202,9 +4212,9 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                     if (catalogPrice !== null) booking.amount = catalogPrice;
                     else if (!hasPricedAmount(booking.amount)) delete booking.amount;
                     var choseCard = String(booking.paymentMethod || '').toLowerCase() === 'card';
-                    var depositQuote = quoteDepositForPrice(tenant, hasPricedAmount(booking.amount) ? booking.amount : null);
+                    var depositQuote = quoteDepositForPrice(tenant, hasPricedAmount(booking.amount) ? booking.amount : null, booking);
                     // A deposit or cancellation fee never rewrites the method the client picked.
-                    if (depositRequiredForTenant(tenant) && choseCard) {
+                    if (depositRequiredForTenant(tenant) && choseCard && !depositQuote.outOfScope) {
                         if (depositQuote.skippedNoPrice) {
                             // Percent deposit with no service price: skip charging, keep card as the chosen method.
                         } else if (!depositQuote.required) booking._depositTooSmall = true;
@@ -4219,6 +4229,10 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                         delete booking.depositAmount;
                         delete booking.depositPaid;
                         delete booking.balanceDue;
+                        if (choseCard && String(booking.paymentStatus || '').toUpperCase().indexOf('DEPOSIT') !== -1) {
+                            booking.paymentStatus = 'AWAITING CARD CHECKOUT';
+                            if (booking.paymentOptionLabel === 'Card deposit') booking.paymentOptionLabel = 'Card';
+                        }
                     }
                     if (raw && (raw.status === 'pending' || raw.status === 'accepted' || raw.status === 'denied')) booking.status = raw.status;
                     if (raw && raw.manageToken && /^[A-Za-z0-9_-]{16,128}$/.test(String(raw.manageToken))) {
@@ -4492,14 +4506,28 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             return '$' + (Number.isInteger(p) ? String(p) : p.toFixed(2));
         }
 
+        function readDepositServiceIds(d) {
+            var raw = d && (Array.isArray(d.serviceIds) ? d.serviceIds : (Array.isArray(d.depositServiceIds) ? d.depositServiceIds : []));
+            var ids = [];
+            for (var i = 0; i < raw.length; i++) {
+                var id = String(raw[i] == null ? '' : raw[i]).trim();
+                if (!id || ids.indexOf(id) !== -1) continue;
+                ids.push(id.slice(0, 80));
+                if (ids.length >= 200) break;
+            }
+            return ids;
+        }
+
         function readDepositSettings(tenant) {
             var d = tenant && tenant.deposit;
-            if (!d || typeof d !== 'object') return { enabled: false, type: 'percent', percent: 0, amount: 0 };
+            if (!d || typeof d !== 'object') d = {};
             return {
                 enabled: !!d.enabled,
                 type: d.type === 'fixed' ? 'fixed' : 'percent',
                 percent: Math.min(100, Math.max(0, Number(d.percent) || 0)),
-                amount: Math.max(0, roundMoney(d.amount))
+                amount: Math.max(0, roundMoney(d.amount)),
+                scope: d.scope === 'selected' ? 'selected' : 'all',
+                serviceIds: readDepositServiceIds(d)
             };
         }
 
@@ -4518,19 +4546,88 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             return d.percent > 0;
         }
 
-        function quoteDepositForPrice(tenant, price) {
+        function depositServiceKey(svc) {
+            if (!svc) return '';
+            if (svc.id !== undefined && svc.id !== null && String(svc.id).trim() !== '') return String(svc.id).trim();
+            return String(svc.name || '').trim();
+        }
+
+        function serviceMatchesDepositSelection(svc, ids) {
+            if (!svc || !ids || !ids.length) return false;
+            var key = depositServiceKey(svc);
+            var name = String(svc.name || '').trim();
+            if (key && ids.indexOf(key) !== -1) return true;
+            if (name && name !== key && ids.indexOf(name) !== -1) return true;
+            return false;
+        }
+
+        function bookingDepositCoverage(tenant, booking) {
+            var d = readDepositSettings(tenant);
+            if (d.scope !== 'selected') return { covered: true, usePrice: false, price: null };
+            var ids = d.serviceIds || [];
+            if (!ids.length || !booking) return { covered: false, usePrice: false, price: null };
+            var services = (tenant && tenant.services) || [];
+            function lookup(item) {
+                var byId = services.find(function (s) {
+                    return s && item && item.serviceId !== undefined && item.serviceId !== null && String(item.serviceId) !== '' && String(s.id) === String(item.serviceId);
+                });
+                if (byId) return byId;
+                return services.find(function (s) { return s && item && s.name && s.name === item.name; }) || null;
+            }
+            if (Array.isArray(booking.items) && booking.items.length) {
+                var covered = [];
+                booking.items.forEach(function (item) {
+                    var svc = lookup(item) || { id: item && item.serviceId, name: item && item.name };
+                    if (serviceMatchesDepositSelection(svc, ids)) covered.push({ svc: svc, item: item });
+                });
+                if (!covered.length) return { covered: false, usePrice: false, price: null };
+                var total = 0;
+                var any = false;
+                covered.forEach(function (row) {
+                    var price = servicePriceValue(row.svc);
+                    if (price === null && row.item && hasPricedAmount(row.item.price)) price = roundMoney(row.item.price);
+                    if (price === null) return;
+                    any = true;
+                    var qty = Math.max(1, Math.min(10, Math.round(Number(row.item && row.item.qty) || 1)));
+                    total += price * qty;
+                });
+                return { covered: true, usePrice: true, price: any ? roundMoney(total) : null };
+            }
+            var named = booking.serviceName || (!booking.clientName && !booking.clientEmail ? booking.name : '');
+            var sid = booking.serviceId;
+            var svc = null;
+            if (sid !== undefined && sid !== null && String(sid) !== '') {
+                svc = services.find(function (s) { return s && String(s.id) === String(sid); }) || null;
+            }
+            if (!svc && named) svc = services.find(function (s) { return s && s.name === named; }) || null;
+            var probe = svc || (named || (sid !== undefined && sid !== null && String(sid) !== '') ? { id: sid, name: named } : null);
+            if (!probe || !serviceMatchesDepositSelection(probe, ids)) return { covered: false, usePrice: false, price: null };
+            return { covered: true, usePrice: true, price: servicePriceValue(probe) };
+        }
+
+        function quoteDepositForPrice(tenant, price, booking) {
             var priced = hasPricedAmount(price);
             var p = priced ? roundMoney(price) : 0;
             if (!depositRequiredForTenant(tenant)) return { required: false, price: priced ? p : null, deposit: 0, balance: priced ? p : null, priced: priced };
+            var coverage = bookingDepositCoverage(tenant, booking);
+            if (!coverage.covered) return { required: false, price: priced ? p : null, deposit: 0, balance: priced ? p : null, priced: priced, outOfScope: true };
+            var basisPriced = priced;
+            var basis = p;
+            if (booking && coverage.usePrice) {
+                if (coverage.price === null) { basisPriced = false; basis = 0; }
+                else { basisPriced = true; basis = roundMoney(coverage.price); }
+            }
             var d = readDepositSettings(tenant);
             // Percent of an unset price cannot be charged — skip deposit for that service.
-            if (d.type !== 'fixed' && !priced) return { required: false, price: null, deposit: 0, balance: null, priced: false, skippedNoPrice: true };
-            var dep = d.type === 'fixed' ? d.amount : roundMoney(p * d.percent / 100);
-            if (priced && p > 0 && dep > p) dep = p;
+            if (d.type !== 'fixed' && !basisPriced) return { required: false, price: null, deposit: 0, balance: null, priced: false, skippedNoPrice: true };
+            var dep = d.type === 'fixed' ? d.amount : roundMoney(basis * d.percent / 100);
+            if (basisPriced && basis > 0 && dep > basis) dep = basis;
             dep = roundMoney(dep);
             var required = dep >= 0.5;
             var deposit = required ? dep : 0;
-            return { required: required, price: priced ? p : null, deposit: deposit, balance: priced ? roundMoney(Math.max(0, p - deposit)) : null, priced: priced };
+            var balance = priced ? roundMoney(Math.max(0, p - deposit)) : (basisPriced ? roundMoney(Math.max(0, basis - deposit)) : null);
+            var shown = priced ? p : (basisPriced ? basis : null);
+            return { required: required, price: shown, deposit: deposit, balance: balance, priced: priced || basisPriced };
         }
 
         function readCancellationFeeSettings(tenant) {
@@ -11141,6 +11238,106 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             return tenant;
         }
 
+        function renderDepositServiceList(tenant) {
+            var list = document.getElementById('tenantDepositServiceList');
+            if (!list) return;
+            var selected = {};
+            readDepositServiceIds(tenant && tenant.deposit).forEach(function (id) { selected[id] = true; });
+            list.textContent = '';
+            var services = (tenant && tenant.services) || [];
+            services.forEach(function (svc) {
+                if (!svc) return;
+                var key = depositServiceKey(svc);
+                if (!key) return;
+                var name = String(svc.name || key);
+                var priceLabel = (typeof formatServicePriceLabel === 'function') ? formatServicePriceLabel(svc) : '';
+                var label = document.createElement('label');
+                label.className = 'flex items-center justify-between gap-3 text-xs text-slate-200';
+                var span = document.createElement('span');
+                span.textContent = priceLabel ? (name + ' · ' + priceLabel) : name;
+                var input = document.createElement('input');
+                input.type = 'checkbox';
+                input.className = 'w-4 h-4 accent-brand-500 rounded cursor-pointer';
+                input.setAttribute('data-deposit-service-id', key);
+                var nameKey = String(svc.name || '').trim();
+                input.checked = !!selected[key] || (!!nameKey && nameKey !== key && !!selected[nameKey]);
+                label.appendChild(span);
+                label.appendChild(input);
+                list.appendChild(label);
+            });
+        }
+
+        function syncDepositScopeChrome() {
+            if (!window.__schediDepositScopeBound) {
+                window.__schediDepositScopeBound = true;
+                document.addEventListener('change', function (ev) {
+                    var target = ev && ev.target;
+                    if (!target) return;
+                    var id = target.id || '';
+                    var inList = false;
+                    var node = target;
+                    while (node) {
+                        if (node.id === 'tenantDepositServiceList') { inList = true; break; }
+                        node = node.parentNode;
+                    }
+                    if (id === 'tenantDepositEnabled' || id === 'tenantDepositScopeAll' || id === 'tenantDepositScopeSelected' || inList) {
+                        syncDepositScopeChrome();
+                    }
+                });
+            }
+            var enabled = document.getElementById('tenantDepositEnabled');
+            var box = document.getElementById('tenantDepositScopeBox');
+            var on = !!(enabled && enabled.checked && !enabled.disabled);
+            if (box) {
+                box.hidden = !on;
+                box.classList.toggle('hidden', !on);
+            }
+            var selected = document.getElementById('tenantDepositScopeSelected');
+            var all = document.getElementById('tenantDepositScopeAll');
+            if (all && selected && !selected.checked) all.checked = true;
+            var list = document.getElementById('tenantDepositServiceList');
+            var help = document.getElementById('tenantDepositScopeHelp');
+            var empty = document.getElementById('tenantDepositScopeEmpty');
+            var showList = on && !!(selected && selected.checked);
+            if (list) {
+                list.hidden = !showList;
+                list.classList.toggle('hidden', !showList);
+                var inputs = list.querySelectorAll('input');
+                for (var i = 0; i < inputs.length; i++) inputs[i].disabled = !on;
+            }
+            if (all) all.disabled = !on;
+            if (selected) selected.disabled = !on;
+            var count = 0;
+            if (list) {
+                var boxes = list.querySelectorAll('input');
+                for (var j = 0; j < boxes.length; j++) if (boxes[j].checked) count += 1;
+            }
+            var none = list ? list.querySelectorAll('input').length === 0 : true;
+            if (empty) {
+                empty.hidden = !(showList && none);
+                empty.classList.toggle('hidden', !(showList && none));
+            }
+            if (help) {
+                if (!showList) help.textContent = 'A deposit applies to every service.';
+                else if (none) help.textContent = 'Add a service first, then check the ones that need a deposit.';
+                else if (!count) help.textContent = 'No services are checked, so clients can book without a deposit. Check at least one service to require a deposit.';
+                else help.textContent = 'A deposit applies only to the services you check.';
+            }
+        }
+
+        function readDepositScopeFromForm() {
+            var scopeSelected = document.getElementById('tenantDepositScopeSelected');
+            var scope = (scopeSelected && scopeSelected.checked) ? 'selected' : 'all';
+            var picked = [];
+            var boxes = document.querySelectorAll('#tenantDepositServiceList [data-deposit-service-id]');
+            for (var i = 0; i < boxes.length; i++) {
+                if (!boxes[i].checked) continue;
+                var id = String(boxes[i].getAttribute('data-deposit-service-id') || '').trim();
+                if (id && picked.indexOf(id) === -1) picked.push(id);
+            }
+            return { scope: scope, serviceIds: picked };
+        }
+
         function renderTenantPayments(tenant) {
             ensurePaymentGateways(tenant);
             const cardCheck = document.getElementById('tenantPayCardCheck');
@@ -11207,8 +11404,14 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             var depLabel = document.getElementById('tenantDepositValueLabel');
             if (depLabel) depLabel.textContent = dep.type === 'fixed' ? 'Fixed amount (USD)' : 'Percent of the service price';
             if (depNote) depNote.textContent = proPlan
-                ? 'Off unless you turn it on. If a client chooses card, they pay this deposit before the appointment is confirmed. Card is not required. The rest is due at the appointment.'
+                ? 'Off unless you turn it on. Choose all services or only selected services. If a client chooses a method that takes a deposit, they pay it before the appointment is confirmed. Card is not required. The rest is due at the appointment.'
                 : 'Card deposits are on Pro only. Free and Starter cannot turn this on.';
+            var scopeAll = document.getElementById('tenantDepositScopeAll');
+            var scopeSelected = document.getElementById('tenantDepositScopeSelected');
+            if (scopeAll) scopeAll.checked = dep.scope !== 'selected';
+            if (scopeSelected) scopeSelected.checked = dep.scope === 'selected';
+            renderDepositServiceList(tenant);
+            syncDepositScopeChrome();
             var fee = ensureCancellationFeeSettings(tenant);
             var feeOn = document.getElementById('tenantCancelFeeEnabled');
             var feePercent = document.getElementById('tenantCancelFeeTypePercent');
@@ -12823,6 +13026,9 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 depSettings.percent = Math.round(depRaw);
                 depSettings.amount = 0;
             }
+            var scopePick = readDepositScopeFromForm();
+            depSettings.scope = scopePick.scope;
+            depSettings.serviceIds = scopePick.serviceIds;
             tenant.deposit = depSettings;
 
             var feeSettings = ensureCancellationFeeSettings(tenant);
@@ -16479,15 +16685,67 @@ function paintBizHeader() {
             return '$' + (Number.isInteger(p) ? String(p) : p.toFixed(2).replace(/\.00$/, ''));
         }
 
+        function depositServiceIdsPublic() {
+            var d = tenantData && tenantData.deposit;
+            var raw = d && (Array.isArray(d.serviceIds) ? d.serviceIds : (Array.isArray(d.depositServiceIds) ? d.depositServiceIds : []));
+            var out = [];
+            for (var i = 0; i < raw.length; i++) {
+                var id = String(raw[i] == null ? '' : raw[i]).trim();
+                if (!id || out.indexOf(id) !== -1) continue;
+                out.push(id);
+                if (out.length >= 200) break;
+            }
+            return out;
+        }
+
         function depositConfig() {
             var d = tenantData && tenantData.deposit;
-            if (!d || typeof d !== 'object') return { enabled: false, type: 'percent', percent: 0, amount: 0 };
+            if (!d || typeof d !== 'object') d = {};
             return {
                 enabled: !!d.enabled,
                 type: d.type === 'fixed' ? 'fixed' : 'percent',
                 percent: Math.min(100, Math.max(0, Number(d.percent) || 0)),
-                amount: Math.max(0, roundMoneyPublic(d.amount))
+                amount: Math.max(0, roundMoneyPublic(d.amount)),
+                scope: d.scope === 'selected' ? 'selected' : 'all',
+                serviceIds: depositServiceIdsPublic()
             };
+        }
+
+        function serviceCoveredByDepositPublic(svc) {
+            var d = depositConfig();
+            if (d.scope !== 'selected') return true;
+            var ids = d.serviceIds || [];
+            if (!ids.length || !svc) return false;
+            var id = (svc.id !== undefined && svc.id !== null && String(svc.id).trim() !== '') ? String(svc.id).trim() : '';
+            var name = String(svc.name || '').trim();
+            if (id && ids.indexOf(id) !== -1) return true;
+            if (name && ids.indexOf(name) !== -1) return true;
+            return false;
+        }
+
+        function cartDepositCoverage() {
+            var d = depositConfig();
+            if (d.scope !== 'selected') return { covered: true, usePrice: false, price: null };
+            var lines = (typeof cartLines === 'function') ? (cartLines() || []) : [];
+            if (!lines.length) {
+                var one = (typeof selectedSvc !== 'undefined') ? selectedSvc : null;
+                if (!one || !serviceCoveredByDepositPublic(one)) return { covered: false, usePrice: false, price: null };
+                return { covered: true, usePrice: true, price: servicePriceValuePublic(one) };
+            }
+            var covered = [];
+            for (var i = 0; i < lines.length; i++) {
+                if (lines[i] && serviceCoveredByDepositPublic(lines[i].svc)) covered.push(lines[i]);
+            }
+            if (!covered.length) return { covered: false, usePrice: false, price: null };
+            var total = 0;
+            var any = false;
+            for (var j = 0; j < covered.length; j++) {
+                var cp = servicePriceValuePublic(covered[j].svc);
+                if (cp === null) continue;
+                any = true;
+                total += cp * covered[j].qty;
+            }
+            return { covered: true, usePrice: true, price: any ? roundMoneyPublic(total) : null };
         }
 
         function depositRequiredNow() {
@@ -16502,14 +16760,24 @@ function paintBizHeader() {
             var priced = hasPricedAmountPublic(price);
             var p = priced ? roundMoneyPublic(price) : 0;
             if (!depositRequiredNow()) return { required: false, price: priced ? p : null, deposit: 0, balance: priced ? p : null, priced: priced };
+            var coverage = cartDepositCoverage();
+            if (!coverage.covered) return { required: false, price: priced ? p : null, deposit: 0, balance: priced ? p : null, priced: priced, outOfScope: true };
+            var basisPriced = priced;
+            var basis = p;
+            if (coverage.usePrice) {
+                if (coverage.price === null) { basisPriced = false; basis = 0; }
+                else { basisPriced = true; basis = roundMoneyPublic(coverage.price); }
+            }
             var d = depositConfig();
-            if (d.type !== 'fixed' && !priced) return { required: false, price: null, deposit: 0, balance: null, priced: false, skippedNoPrice: true };
-            var dep = d.type === 'fixed' ? d.amount : roundMoneyPublic(p * d.percent / 100);
-            if (priced && p > 0 && dep > p) dep = p;
+            if (d.type !== 'fixed' && !basisPriced) return { required: false, price: null, deposit: 0, balance: null, priced: false, skippedNoPrice: true };
+            var dep = d.type === 'fixed' ? d.amount : roundMoneyPublic(basis * d.percent / 100);
+            if (basisPriced && basis > 0 && dep > basis) dep = basis;
             dep = roundMoneyPublic(dep);
             var required = dep >= 0.5;
             var deposit = required ? dep : 0;
-            return { required: required, price: priced ? p : null, deposit: deposit, balance: priced ? roundMoneyPublic(Math.max(0, p - deposit)) : null, priced: priced };
+            var balance = priced ? roundMoneyPublic(Math.max(0, p - deposit)) : (basisPriced ? roundMoneyPublic(Math.max(0, basis - deposit)) : null);
+            var shown = priced ? p : (basisPriced ? basis : null);
+            return { required: required, price: shown, deposit: deposit, balance: balance, priced: priced || basisPriced };
         }
 
         function cancellationFeeConfigPublic() {
@@ -17197,11 +17465,15 @@ function paintBizHeader() {
                     side = '<button type="button" onclick="addSvc(' + Number(s.id) + ')" class="shrink-0 px-3 h-8 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 text-[11px] font-bold hover:bg-emerald-500/20" aria-label="Add ' + escHtml(s.name) + ' to this booking">+ Add</button>';
                 }
                 var blurb = publicServiceBlurb(s);
+                var depositTag = (depositRequiredNow() && serviceCoveredByDepositPublic(s))
+                    ? '<div class="svc-deposit-tag text-[10px] font-bold mt-1 text-indigo-300">Deposit required</div>'
+                    : '';
                 return '<div class="flex items-center gap-2 p-3 rounded-xl border transition-all ' +
                     (active ? 'bg-emerald-500/10 border-emerald-500 glow-emerald' : 'bg-slate-900 border-slate-800') + '">' +
                     '<button type="button" onclick="selectSvc(' + Number(s.id) + ')" aria-pressed="' + (active ? 'true' : 'false') + '" class="flex-1 min-w-0 text-left p-1 cursor-pointer">' +
                     '<div class="font-bold text-xs text-white">' + escHtml(s.name) + '</div>' +
                     blurb +
+                    depositTag +
                     '<div class="text-[11px] text-emerald-400 font-bold mt-1">' + info + '</div>' +
                     '</button>' + side + '</div>';
             }).join('');
@@ -17867,7 +18139,7 @@ function paintBizHeader() {
             }
             var servicePrice = cartPrice();
             var depositQuote = quoteDeposit(servicePrice);
-            if (selectedPay === 'card' && depositRequiredNow() && !depositQuote.required && !depositQuote.skippedNoPrice) {
+            if (selectedPay === 'card' && depositRequiredNow() && !depositQuote.outOfScope && !depositQuote.required && !depositQuote.skippedNoPrice) {
                 fail('The deposit for this service is under $0.50, so card checkout cannot take it. Choose another way to pay.');
                 return;
             }

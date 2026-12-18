@@ -1122,11 +1122,19 @@ async function handleCheckout(request, env, deps) {
     if (body.invoice === true) break;
     const price = deps.bookingPrice ? deps.bookingPrice(tenant, booking) : Number(booking.amount);
     const status = String(booking.paymentStatus || '').toUpperCase();
-    const wantsDeposit = depositOn && (Number(booking.depositAmount) > 0 || status.indexOf('DEPOSIT') !== -1);
+    const method = String(booking.paymentMethod || '').toLowerCase();
+    const asked = Number(booking.depositAmount) > 0 || status.indexOf('DEPOSIT') !== -1;
+    const quoted = typeof deps.depositQuote === 'function' ? deps.depositQuote(tenant, price, booking) : null;
+    if (quoted && quoted.tooSmall && (method === 'card' || asked)) {
+      return jsonResponse(deps, { ok: false, error: 'deposit_too_small' }, 400, '');
+    }
+    const wantsDeposit = quoted
+      ? (quoted.required === true && (method === 'card' || asked))
+      : (depositOn && asked);
     if (wantsDeposit) {
       if (booking.depositPaid === true) continue;
-      const quote = deps.depositQuote ? deps.depositQuote(tenant, price) : { required: false, deposit: 0 };
-      if (!quote.required) return jsonResponse(deps, { ok: false, error: 'deposit_too_small' }, 400, '');
+      const quote = quoted || { required: false, deposit: Number(booking.depositAmount) || 0 };
+      if (!quote.required && !(Number(quote.deposit) >= 0.5)) return jsonResponse(deps, { ok: false, error: 'deposit_too_small' }, 400, '');
       const cents = Math.round(Number(quote.deposit) * 100);
       if (cents < 50) return jsonResponse(deps, { ok: false, error: 'deposit_too_small' }, 400, '');
       totalCents += cents;

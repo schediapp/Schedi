@@ -2636,15 +2636,67 @@ function paintBizHeader() {
             return '$' + (Number.isInteger(p) ? String(p) : p.toFixed(2).replace(/.00$/, ''));
         }
 
+        function depositServiceIdsPublic() {
+            var d = tenantData && tenantData.deposit;
+            var raw = d && (Array.isArray(d.serviceIds) ? d.serviceIds : (Array.isArray(d.depositServiceIds) ? d.depositServiceIds : []));
+            var out = [];
+            for (var i = 0; i < raw.length; i++) {
+                var id = String(raw[i] == null ? '' : raw[i]).trim();
+                if (!id || out.indexOf(id) !== -1) continue;
+                out.push(id);
+                if (out.length >= 200) break;
+            }
+            return out;
+        }
+
         function depositConfig() {
             var d = tenantData && tenantData.deposit;
-            if (!d || typeof d !== 'object') return { enabled: false, type: 'percent', percent: 0, amount: 0 };
+            if (!d || typeof d !== 'object') d = {};
             return {
                 enabled: !!d.enabled,
                 type: d.type === 'fixed' ? 'fixed' : 'percent',
                 percent: Math.min(100, Math.max(0, Number(d.percent) || 0)),
-                amount: Math.max(0, roundMoneyPublic(d.amount))
+                amount: Math.max(0, roundMoneyPublic(d.amount)),
+                scope: d.scope === 'selected' ? 'selected' : 'all',
+                serviceIds: depositServiceIdsPublic()
             };
+        }
+
+        function serviceCoveredByDepositPublic(svc) {
+            var d = depositConfig();
+            if (d.scope !== 'selected') return true;
+            var ids = d.serviceIds || [];
+            if (!ids.length || !svc) return false;
+            var id = (svc.id !== undefined && svc.id !== null && String(svc.id).trim() !== '') ? String(svc.id).trim() : '';
+            var name = String(svc.name || '').trim();
+            if (id && ids.indexOf(id) !== -1) return true;
+            if (name && ids.indexOf(name) !== -1) return true;
+            return false;
+        }
+
+        function cartDepositCoverage() {
+            var d = depositConfig();
+            if (d.scope !== 'selected') return { covered: true, usePrice: false, price: null };
+            var lines = (typeof cartLines === 'function') ? (cartLines() || []) : [];
+            if (!lines.length) {
+                var one = (typeof selectedSvc !== 'undefined') ? selectedSvc : null;
+                if (!one || !serviceCoveredByDepositPublic(one)) return { covered: false, usePrice: false, price: null };
+                return { covered: true, usePrice: true, price: servicePriceValuePublic(one) };
+            }
+            var covered = [];
+            for (var i = 0; i < lines.length; i++) {
+                if (lines[i] && serviceCoveredByDepositPublic(lines[i].svc)) covered.push(lines[i]);
+            }
+            if (!covered.length) return { covered: false, usePrice: false, price: null };
+            var total = 0;
+            var any = false;
+            for (var j = 0; j < covered.length; j++) {
+                var cp = servicePriceValuePublic(covered[j].svc);
+                if (cp === null) continue;
+                any = true;
+                total += cp * covered[j].qty;
+            }
+            return { covered: true, usePrice: true, price: any ? roundMoneyPublic(total) : null };
         }
 
         function depositRequiredNow() {
@@ -2659,14 +2711,24 @@ function paintBizHeader() {
             var priced = hasPricedAmountPublic(price);
             var p = priced ? roundMoneyPublic(price) : 0;
             if (!depositRequiredNow()) return { required: false, price: priced ? p : null, deposit: 0, balance: priced ? p : null, priced: priced };
+            var coverage = cartDepositCoverage();
+            if (!coverage.covered) return { required: false, price: priced ? p : null, deposit: 0, balance: priced ? p : null, priced: priced, outOfScope: true };
+            var basisPriced = priced;
+            var basis = p;
+            if (coverage.usePrice) {
+                if (coverage.price === null) { basisPriced = false; basis = 0; }
+                else { basisPriced = true; basis = roundMoneyPublic(coverage.price); }
+            }
             var d = depositConfig();
-            if (d.type !== 'fixed' && !priced) return { required: false, price: null, deposit: 0, balance: null, priced: false, skippedNoPrice: true };
-            var dep = d.type === 'fixed' ? d.amount : roundMoneyPublic(p * d.percent / 100);
-            if (priced && p > 0 && dep > p) dep = p;
+            if (d.type !== 'fixed' && !basisPriced) return { required: false, price: null, deposit: 0, balance: null, priced: false, skippedNoPrice: true };
+            var dep = d.type === 'fixed' ? d.amount : roundMoneyPublic(basis * d.percent / 100);
+            if (basisPriced && basis > 0 && dep > basis) dep = basis;
             dep = roundMoneyPublic(dep);
             var required = dep >= 0.5;
             var deposit = required ? dep : 0;
-            return { required: required, price: priced ? p : null, deposit: deposit, balance: priced ? roundMoneyPublic(Math.max(0, p - deposit)) : null, priced: priced };
+            var balance = priced ? roundMoneyPublic(Math.max(0, p - deposit)) : (basisPriced ? roundMoneyPublic(Math.max(0, basis - deposit)) : null);
+            var shown = priced ? p : (basisPriced ? basis : null);
+            return { required: required, price: shown, deposit: deposit, balance: balance, priced: priced || basisPriced };
         }
 
         function cancellationFeeConfigPublic() {
@@ -3706,12 +3768,16 @@ function paintBizHeader() {
                     side = '<button type="button" onclick="addSvc(' + Number(s.id) + ')" class="shrink-0 px-3 h-8 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 text-[11px] font-bold hover:bg-emerald-500/20" aria-label="Add ' + escHtml(s.name) + ' to this booking">+ Add</button>';
                 }
                 var blurb = publicServiceBlurb(s);
+                var depositTag = (depositRequiredNow() && serviceCoveredByDepositPublic(s))
+                    ? '<div class="svc-deposit-tag text-[10px] font-bold mt-1 text-indigo-300">Deposit required</div>'
+                    : '';
                 return '<div class="flex items-center gap-2 p-3 rounded-xl border transition-all ' +
                     (active ? 'bg-emerald-500/10 border-emerald-500 glow-emerald' : 'bg-slate-900 border-slate-800') + '">' +
                     publicSvcIcon(s) +
                     '<button type="button" onclick="selectSvc(' + Number(s.id) + ')" aria-pressed="' + (active ? 'true' : 'false') + '" class="flex-1 min-w-0 text-left p-1 cursor-pointer">' +
                     '<div class="font-bold text-xs text-white">' + escHtml(s.name) + '</div>' +
                     blurb +
+                    depositTag +
                     '<div class="text-[11px] text-emerald-400 font-bold mt-1">' + info + '</div>' +
                     '</button>' + side + '</div>';
             }).join('');
@@ -4675,7 +4741,7 @@ function paintBizHeader() {
             }
             var servicePrice = cartPrice();
             var depositQuote = quoteDeposit(servicePrice);
-            if (selectedPay === 'card' && depositRequiredNow() && !depositQuote.required && !depositQuote.skippedNoPrice) {
+            if (selectedPay === 'card' && depositRequiredNow() && !depositQuote.outOfScope && !depositQuote.required && !depositQuote.skippedNoPrice) {
                 fail('The deposit for this service is under $0.50, so card checkout cannot take it. Choose another way to pay.');
                 return;
             }

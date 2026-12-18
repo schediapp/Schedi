@@ -40,6 +40,7 @@ import { handleLogoUpload } from './logo-upload.js';
 import { handlePushTokenHttp, handlePushTestHttp } from './owner-push.js';
 import { handleGlassesHttp } from './glasses-api.js';
 import { applyCancellationFee, cancellationFeeSentence } from './cancellation-fee.js';
+import { chooseCheckoutPurpose, depositFeatureOn, quoteDepositAmount } from './deposit-scope.js';
 import { handleOpsSnapshotHttp, runOpsSnapshotCron } from './ops-snapshot.js';
 import { handleDefaultPasswordAudit } from './default-password-audit.js';
 import { handleResendEventsHttp } from './email-events.js';
@@ -2408,21 +2409,8 @@ function tenantPlanName(tenant) {
   return 'free';
 }
 
-function readDepositSettings(tenant) {
-  const d = tenant && tenant.deposit;
-  if (!d || typeof d !== 'object') return { enabled: false, type: 'percent', percent: 0, amount: 0 };
-  const type = d.type === 'fixed' ? 'fixed' : 'percent';
-  const percent = Math.min(100, Math.max(0, Number(d.percent) || 0));
-  const amount = Math.max(0, roundMoney(d.amount));
-  return { enabled: !!d.enabled, type, percent, amount };
-}
-
 function depositRequiredForTenant(tenant) {
-  if (tenantPlanName(tenant) !== 'pro') return false;
-  const d = readDepositSettings(tenant);
-  if (!d.enabled) return false;
-  if (d.type === 'fixed') return d.amount >= 0.5;
-  return d.percent > 0;
+  return depositFeatureOn(tenant);
 }
 
 function hasPricedAmount(value) {
@@ -2439,29 +2427,8 @@ function catalogServicePrice(tenant, serviceName) {
   return roundMoney(svc.price);
 }
 
-function quoteDepositForPrice(tenant, price) {
-  const priced = hasPricedAmount(price);
-  const p = priced ? roundMoney(price) : 0;
-  if (!depositRequiredForTenant(tenant)) {
-    return { required: false, price: priced ? p : null, deposit: 0, balance: priced ? p : null, priced };
-  }
-  const d = readDepositSettings(tenant);
-  // Percent of an unset price cannot be charged — skip deposit for that service.
-  if (d.type !== 'fixed' && !priced) {
-    return { required: false, price: null, deposit: 0, balance: null, priced: false, skippedNoPrice: true };
-  }
-  let dep = d.type === 'fixed' ? d.amount : roundMoney((p * d.percent) / 100);
-  if (priced && p > 0 && dep > p) dep = p;
-  dep = roundMoney(dep);
-  const required = dep >= 0.5;
-  const deposit = required ? dep : 0;
-  return {
-    required,
-    price: priced ? p : null,
-    deposit,
-    balance: priced ? roundMoney(Math.max(0, p - deposit)) : null,
-    priced,
-  };
+function quoteDepositForPrice(tenant, price, subject) {
+  return quoteDepositAmount(tenant, price, subject);
 }
 
 function bookingPriceForCharge(tenant, booking) {
@@ -2719,7 +2686,7 @@ async function markBookingCheckoutPaid(env, { tenantId, bookingIds, purpose, car
     if (!booking || !ids.includes(String(booking.id || ''))) continue;
     matched += 1;
     const price = bookingPriceForCharge(tenant, booking);
-    const quote = quoteDepositForPrice(tenant, price);
+    const quote = quoteDepositForPrice(tenant, price, booking);
     const cents = Object.prototype.hasOwnProperty.call(amounts, String(booking.id)) ? amounts[String(booking.id)] : null;
     const applied = applyCardCheckoutPayment(booking, {
       purpose: payPurpose,
@@ -2854,14 +2821,17 @@ async function handleBookingCheckout(request, env, origin) {
   const selected = bookingIds.map((bid) => appts.find((b) => b && String(b.id) === bid)).filter(Boolean);
   if (selected.length !== bookingIds.length) return json({ ok: false, error: 'booking_not_found' }, 404, origin);
   if (data.invoice === true) return invoiceCardCheckout(env, origin, tenant, tenantId, selected);
-  const depositOn = depositRequiredForTenant(tenant);
   const gateways = tenant.paymentGateways && typeof tenant.paymentGateways === 'object' ? tenant.paymentGateways : {};
   const quotedFull = selected.length > 0 && selected.every((booking) => ownerQuotedDollars(booking, catalogChargeDollars(tenant, booking)) != null);
   let purpose = '';
   if (quotedFull) purpose = 'card';
-  else if (depositOn) purpose = 'deposit';
-  else if (gateways.card === true) purpose = 'card';
-  else return json({ ok: false, error: 'card_checkout_off' }, 400, origin);
+  else {
+    const plan = chooseCheckoutPurpose(tenant, selected, (booking) => bookingPriceForCharge(tenant, booking));
+    if (plan.error) return json({ ok: false, error: plan.error }, 400, origin);
+    if (plan.purpose === 'deposit') purpose = 'deposit';
+    else if (gateways.card === true) purpose = 'card';
+    else return json({ ok: false, error: 'card_checkout_off' }, 400, origin);
+  }
   const splits = [];
   let totalCents = 0;
   for (const booking of selected) {
@@ -2873,7 +2843,7 @@ async function handleBookingCheckout(request, env, origin) {
     let price = bookingPriceForCharge(tenant, booking);
     if (purpose === 'deposit') {
       if (booking.depositPaid === true) continue;
-      const quote = quoteDepositForPrice(tenant, price);
+      const quote = quoteDepositForPrice(tenant, price, booking);
       if (quote.skippedNoPrice) return json({ ok: false, error: 'service_has_no_price' }, 400, origin);
       const deposit = quote.required ? quote.deposit : 0;
       const cents = Math.round(deposit * 100);
