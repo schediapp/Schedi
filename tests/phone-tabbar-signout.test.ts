@@ -52,6 +52,8 @@ describe("phone tab bar does not sign out", () => {
     expect(html).toContain('onclick="schediDashClosePopovers(); handleTenantLogout()"');
     expect(html).toContain('class="sd-danger" onclick="handleTenantLogout()"');
     expect(html).toContain("if (node.closest('#schediDashTabbar'))");
+    expect(html).toContain("schediMoreGhostUntil");
+    expect(html).toContain("touch-action: manipulation;");
     expect(html).toContain("padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));");
     expect(html).toContain("#tenantPortalSection.schedi-newdash #schediDashMoreSheet {\n        z-index: 35;");
     expect(html).toContain('href="/assets/tailwind.css"');

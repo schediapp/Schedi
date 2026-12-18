@@ -189,12 +189,12 @@ describe.skipIf(!chrome)("booking document browser", () => {
       await page.setRequestInterception(true);
       page.on("request", (request) => {
         const url = request.url();
-        if (url.startsWith(`http://127.0.0.1:${port}`)) {
-          request.continue();
+        if (url.includes("/vendor/firebase/") || url.includes("firebasejs")) {
+          fulfill(request, 200, "application/javascript", firebaseStub);
           return;
         }
-        if (url.includes("firebasejs")) {
-          fulfill(request, 200, "application/javascript", firebaseStub);
+        if (url.startsWith(`http://127.0.0.1:${port}`)) {
+          request.continue();
           return;
         }
         if (url.includes("/api/calendar-busy")) {
@@ -314,12 +314,12 @@ describe.skipIf(!chrome)("booking document browser", () => {
       await limited.setRequestInterception(true);
       limited.on("request", (request) => {
         const url = request.url();
-        if (url.startsWith(`http://127.0.0.1:${port}`)) {
-          request.continue();
+        if (url.includes("/vendor/firebase/") || url.includes("firebasejs")) {
+          fulfill(request, 200, "application/javascript", firebaseStub);
           return;
         }
-        if (url.includes("firebasejs")) {
-          fulfill(request, 200, "application/javascript", firebaseStub);
+        if (url.startsWith(`http://127.0.0.1:${port}`)) {
+          request.continue();
           return;
         }
         if (url.includes("/api/calendar-busy")) {

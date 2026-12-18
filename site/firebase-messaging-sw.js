@@ -64,8 +64,8 @@ self.addEventListener('notificationclick', function (event) {
 });
 
 importScripts(
-  'https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js',
-  'https://www.gstatic.com/firebasejs/11.6.1/firebase-messaging-compat.js'
+  '/vendor/firebase/11.6.1/firebase-app-compat.js',
+  '/vendor/firebase/11.6.1/firebase-messaging-compat.js'
 );
 
 firebase.initializeApp({

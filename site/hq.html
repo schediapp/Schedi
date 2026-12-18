@@ -3089,9 +3089,9 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
         if (window.__SCHEDI_HQ_DEMO) {
             window.dispatchEvent(new Event('db_ready'));
         } else {
-        const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
-        const { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, signInAnonymously, signInWithCustomToken } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
-        const { getFirestore, doc, getDoc, onSnapshot, collection } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
+        const { initializeApp } = await import("/vendor/firebase/11.6.1/firebase-app.js");
+        const { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, signInAnonymously, signInWithCustomToken } = await import("/vendor/firebase/11.6.1/firebase-auth.js");
+        const { getFirestore, doc, getDoc, onSnapshot, collection } = await import("/vendor/firebase/11.6.1/firebase-firestore.js");
 
         // Safely parse injected configs to prevent [object Object] syntax crashes
         let firebaseConfig = {};
@@ -15075,9 +15075,9 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
 
     <script>var __firebase_config = ${configStr};<\/script>
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { initializeApp } from "/vendor/firebase/11.6.1/firebase-app.js";
+        import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, signInAnonymously } from "/vendor/firebase/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, onSnapshot, collection } from "/vendor/firebase/11.6.1/firebase-firestore.js";
 
         let firebaseConfig = {};
         if (typeof __firebase_config !== 'undefined') {
@@ -18474,7 +18474,7 @@ ${schediWebAnalytics}
 (function () {
     var C = window.Capacitor;
     if (C && typeof C.isNativePlatform === 'function' && C.isNativePlatform()) return;
-    var SDK = 'https://www.gstatic.com/firebasejs/11.6.1/';
+    var SDK = '/vendor/firebase/11.6.1/';
     var SW_URL = '/firebase-messaging-sw.js';
     var SW_SCOPE = '/firebase-cloud-messaging-push-scope';
     var STORE = 'schedi.webPush';
