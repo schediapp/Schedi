@@ -371,7 +371,41 @@ describe("marketing theme toggle", () => {
     const js = renderMarketingTheme();
     expect(THEME_SCRIPT_PATH).toBe("/marketing-theme.js");
     expect(js).toContain('"schedi.theme"');
+    expect(js).toContain("wireNav");
+    expect(js).toContain("Close menu");
     expect(js).not.toMatch(/location|replace\(|href\s*=/);
+  });
+});
+
+describe("marketing header and demo intro", () => {
+  it("keeps desktop links in the bar and adds a mobile menu that does not hide the signup button", () => {
+    const home = renderMarketingPage(MARKETING_PAGES.find((page) => page.path === "/")!);
+    expect(home).toContain('id="site-nav"');
+    expect(home).toContain('class="nav-toggle"');
+    expect(home).toContain('aria-controls="site-nav"');
+    expect(home).toContain('aria-label="Open menu"');
+    expect(home).toContain('href="/features"');
+    expect(home).toContain('href="/pricing"');
+    expect(home).toContain('href="/compare"');
+    expect(home).toContain('href="/help"');
+    expect(home).toContain('class="btn btn-primary btn-sm nav-cta"');
+    expect(home).toContain(">Get started free</span>");
+    expect(home).toContain(".nav-toggle{display:none");
+    expect(home).toContain(".nav-toggle{display:inline-flex}");
+    expect(home).toContain(".site-header.is-open .nav{display:flex}");
+    expect(home).not.toContain(".nav-link{display:none}");
+  });
+
+  it("left-aligns the demo intro and still centers the pricing intro", () => {
+    const demo = renderMarketingPage(MARKETING_PAGES.find((page) => page.path === "/demo")!);
+    const pricing = renderMarketingPage(MARKETING_PAGES.find((page) => page.path === "/pricing")!);
+    expect(demo).toContain(".hero-sec.slim .wrap.center .lede{margin-left:auto;margin-right:auto}");
+    expect(demo).not.toContain(".hero-sec.slim .lede{margin-left:auto;margin-right:auto}");
+    expect(demo).toContain("<h1>Try a sample booking page</h1>");
+    expect(demo).toContain("This is Fresh Cuts Studio, a sample barbershop.");
+    const demoHero = demo.slice(demo.indexOf('<section class="hero-sec slim">'), demo.indexOf('<div id="demo-book"'));
+    expect(demoHero).not.toContain('class="wrap center"');
+    expect(pricing).toContain('class="wrap center"');
   });
 });
 

@@ -129,7 +129,22 @@ function apply(m){d.setAttribute("data-theme",m);d.classList.add("theme-js");
 var c=m==="light"?"#f8fafc":"#06080d";var ms=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<ms.length;i++)ms[i].setAttribute("content",c);
 var bs=document.querySelectorAll(".theme-btn");for(var j=0;j<bs.length;j++){var b=bs[j],t=m==="light"?"Switch to dark theme":"Switch to light theme";b.title=t;b.setAttribute("aria-label",t);var l=b.querySelector(".theme-btn-label");if(l)l.textContent=m==="light"?"Dark":"Light";}}
 apply(stored()||sys());
-function wire(){apply(d.getAttribute("data-theme")||"dark");var bs=document.querySelectorAll(".theme-btn");for(var i=0;i<bs.length;i++)bs[i].addEventListener("click",function(){var n=d.getAttribute("data-theme")==="light"?"dark":"light";try{localStorage.setItem(K,n);}catch(e){}apply(n);});}
+function wire(){apply(d.getAttribute("data-theme")||"dark");var bs=document.querySelectorAll(".theme-btn");for(var i=0;i<bs.length;i++)bs[i].addEventListener("click",function(){var n=d.getAttribute("data-theme")==="light"?"dark":"light";try{localStorage.setItem(K,n);}catch(e){}apply(n);});wireNav();}
+function wireNav(){
+var header=document.querySelector(".site-header"),button=document.querySelector(".nav-toggle"),nav=document.getElementById("site-nav");
+if(!header||!button||!nav)return;
+function setOpen(open){
+header.classList.toggle("is-open",!!open);
+button.setAttribute("aria-expanded",open?"true":"false");
+button.setAttribute("aria-label",open?"Close menu":"Open menu");
+if(open){var first=nav.querySelector("a,button");if(first)first.focus();}
+else if(document.activeElement&&nav.contains(document.activeElement))button.focus();
+}
+button.addEventListener("click",function(){setOpen(!header.classList.contains("is-open"));});
+nav.addEventListener("click",function(event){var node=event.target;if(node&&node.closest&&node.closest("a"))setOpen(false);});
+document.addEventListener("keydown",function(event){if(event.key==="Escape")setOpen(false);});
+document.addEventListener("click",function(event){if(!header.classList.contains("is-open")||header.contains(event.target))return;setOpen(false);});
+}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",wire);else wire();
 })();
 `;
@@ -237,15 +252,16 @@ function siteHeader(signupHref = "/signup"): string {
       <img class="logo-dark" src="/assets/logo-dark.svg" alt="Schedi" width="120" height="32" loading="lazy" decoding="async">
       <img class="logo-light" src="/assets/logo-light.svg" alt="Schedi" width="120" height="32" loading="lazy" decoding="async">
     </a>
-    <nav class="nav" aria-label="Primary">
+    <nav id="site-nav" class="nav" aria-label="Primary">
       <a class="nav-link" href="/features">Features</a>
       <a class="nav-link" href="/pricing">Pricing</a>
       <a class="nav-link" href="/compare">Compare</a>
       <a class="nav-link" href="/help">Help</a>
       <button type="button" class="theme-btn" title="Switch theme" aria-label="Switch theme"><svg class="ico i-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><svg class="ico i-moon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><span class="theme-btn-label">Light</span></button>
       <a class="btn btn-ghost btn-sm login" href="${LOGIN_HREF}">${icon("login")}<span>Log in</span></a>
-      <a class="btn btn-primary btn-sm" href="${signup}"><span class="hide-xs">Get started free</span><span class="show-xs">Sign up</span></a>
     </nav>
+    <a class="btn btn-primary btn-sm nav-cta" href="${signup}"><span class="hide-xs">Get started free</span><span class="show-xs">Sign up</span></a>
+    <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu"><svg class="nav-toggle-open" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="nav-toggle-close" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
 </header>`;
 }
@@ -387,6 +403,7 @@ function homeSections(page: MarketingPage): string {
           <li>${icon("check")}Set up in minutes</li>
           <li>${icon("check")}Works on any phone</li>
         </ul>
+        <p class="hero-fee">No commission or per-booking fees. Just a flat monthly price. Stripe's standard card processing applies when you take card payments.</p>
       </div>
       ${phoneMock()}
     </div>
@@ -501,7 +518,14 @@ h3{font-size:1.1rem;margin:1rem 0 .3rem;font-weight:700}
 .site-header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line)}
 .bar{display:flex;justify-content:space-between;align-items:center;gap:.75rem;min-height:64px}
 .brand{display:flex;align-items:center;flex:none}.brand img{height:32px;width:auto;display:block}
-.nav{display:flex;align-items:center;gap:.4rem}
+.nav{display:flex;align-items:center;gap:.4rem;margin-left:auto}
+.nav-cta{flex:none}
+.nav-toggle{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--head);cursor:pointer;flex:none}
+.nav-toggle:hover{background:var(--brand-soft);border-color:var(--brand)}
+.nav-toggle:focus-visible{outline:3px solid var(--brand2);outline-offset:2px}
+.nav-toggle-close{display:none}
+.site-header.is-open .nav-toggle-open{display:none}
+.site-header.is-open .nav-toggle-close{display:block}
 .nav-link{color:var(--text);text-decoration:none;font-weight:600;font-size:.95rem;padding:.5rem .7rem;border-radius:10px}
 .nav-link:hover{background:var(--brand-soft);color:var(--head)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;font-weight:700;text-decoration:none;border-radius:12px;padding:.75rem 1.15rem;border:1px solid transparent;transition:transform .15s,background .15s,border-color .15s;white-space:nowrap;font-size:1rem}
@@ -517,7 +541,8 @@ h3{font-size:1.1rem;margin:1rem 0 .3rem;font-weight:700}
 .show-xs{display:none}
 .hero-sec{padding:4.5rem 0 3.5rem;background:radial-gradient(900px 420px at 85% -10%,rgba(16,185,129,.18),transparent 60%),radial-gradient(700px 380px at -10% 10%,rgba(56,189,248,.08),transparent 60%)}
 .hero-sec.slim{padding:3.5rem 0 1.5rem}
-.hero-sec.slim .lede{margin-left:auto;margin-right:auto}
+.hero-sec.slim .wrap.center .lede{margin-left:auto;margin-right:auto}
+.hero-fee{margin:1.15rem 0 0;max-width:36rem;color:var(--text);font-size:.98rem;line-height:1.5}
 .hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:3rem;align-items:center}
 .eyebrow{display:inline-flex;align-items:center;gap:.45rem;margin:0 0 1.1rem;padding:.35rem .8rem;border-radius:999px;background:var(--brand-soft);color:var(--brand2);font-weight:700;font-size:.85rem;border:1px solid color-mix(in srgb,var(--brand) 35%,transparent)}
 .lede{font-size:clamp(1.05rem,1.6vw,1.2rem);color:var(--muted);max-width:36rem;margin:0 0 1.75rem}
@@ -647,7 +672,7 @@ figure img,figure video{max-width:100%;height:auto;border-radius:12px}
 .site-footer a{color:var(--muted);text-decoration:none}.site-footer a:hover{color:var(--brand2)}
 @media (max-width:900px){.hero-grid{grid-template-columns:1fr;gap:2.5rem}.grid3,.steps{grid-template-columns:1fr 1fr}.plans{grid-template-columns:1fr;max-width:460px;margin-left:auto;margin-right:auto}.plan.popular{order:-1}.blurb{min-height:0}.foot-top{grid-template-columns:1fr 1fr}.foot-top>div:first-child{grid-column:1/-1}}
 @media (max-width:800px){.swipe-hint{display:block}.compare-wrap{max-height:72vh;overflow:auto}.compare-wrap thead th{position:sticky;top:0;z-index:3;background:var(--card)}.compare-wrap thead th:first-child,.compare-wrap thead th.col-schedi{z-index:4;background:var(--card)}.compare-wrap thead th.col-schedi{background:color-mix(in srgb,var(--brand) 16%,var(--card))}}
-@media (max-width:640px){.wrap{width:calc(100% - 2rem)}.nav-link{display:none}.hero-sec{padding:2.5rem 0 2.5rem}.grid3,.steps{grid-template-columns:1fr}.ctas .btn{flex:1 1 100%}.sec{padding:3rem 0}.band{padding:1.5rem}.band .ctas{flex-direction:column;align-items:stretch}.band .ctas .btn{width:100%}.toast{left:.25rem;bottom:.5rem}th,td{padding:.55rem .5rem}table{font-size:.82rem}.plan-table thead th{letter-spacing:0}.plan-table th,.plan-table td{padding:.5rem .3rem}}
+@media (max-width:640px){.wrap{width:calc(100% - 2rem)}.nav{display:none;position:absolute;z-index:30;top:100%;left:0;right:0;margin:0;flex-direction:column;align-items:stretch;gap:.15rem;padding:.65rem 1rem 1rem;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:var(--shadow)}.site-header.is-open .nav{display:flex}.nav-link{display:block;padding:.8rem .7rem}.nav .theme-btn,.nav .login{align-self:flex-start}.nav .theme-btn-label{display:inline}.nav-cta{margin-left:auto}.nav-toggle{display:inline-flex}.hero-sec{padding:2.5rem 0 2.5rem}.grid3,.steps{grid-template-columns:1fr}.ctas .btn{flex:1 1 100%}.sec{padding:3rem 0}.band{padding:1.5rem}.band .ctas{flex-direction:column;align-items:stretch}.band .ctas .btn{width:100%}.toast{left:.25rem;bottom:.5rem}th,td{padding:.55rem .5rem}table{font-size:.82rem}.plan-table thead th{letter-spacing:0}.plan-table th,.plan-table td{padding:.5rem .3rem}}
 @media (max-width:400px){.theme-btn{padding:.375rem .5rem}.theme-btn-label{display:none}.hide-xs{display:none}.show-xs{display:inline}.brand img{height:28px}.btn-sm{padding:.48rem .7rem;font-size:.86rem}.login .ico{display:none}.bar{gap:.4rem}}
 `;
 
