@@ -503,6 +503,23 @@ html.schedi-light #tenantPortalSection.schedi-newdash {
     cursor: pointer;
 }
 #tenantPortalSection.schedi-newdash .sd-nav button i { width: 1.1rem; text-align: center; color: var(--sd-faint); }
+#tenantPortalSection.schedi-newdash .sd-req-badge {
+    margin-left: auto;
+    min-width: 1.15rem;
+    height: 1.15rem;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #f59e0b;
+    color: #0f172a;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+#tenantPortalSection.schedi-newdash .sd-req-badge[hidden] { display: none !important; }
+#tenantPortalSection.schedi-newdash #schediDashTabbar .sd-req-badge { margin-left: 4px; }
 #tenantPortalSection.schedi-newdash .sd-nav button.is-on,
 #tenantPortalSection.schedi-newdash .sd-nav button[aria-current="page"] {
     background: rgba(16, 185, 129, 0.14);
@@ -5984,7 +6001,7 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
                         <nav class="sd-nav" aria-label="Dashboard">
                             <div class="sd-nav-group">
                                 <p class="sd-nav-label">Schedule</p>
-                                <button type="button" data-dash-go="today"><i class="fa-solid fa-clock" aria-hidden="true"></i><span>Agenda</span></button>
+                                <button type="button" data-dash-go="today"><i class="fa-solid fa-clock" aria-hidden="true"></i><span>Agenda</span><span id="schediRequestBadge" class="sd-req-badge" hidden></span></button>
                                 <button type="button" data-dash-go="appointments"><i class="fa-solid fa-calendar-week" aria-hidden="true"></i><span>Calendar</span></button>
                                 <button type="button" data-dash-go="clients"><i class="fa-solid fa-users" aria-hidden="true"></i><span>Clients</span></button>
                                 <button type="button" data-dash-go="waitlist"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i><span>Waitlist</span></button>
@@ -6092,7 +6109,7 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
                     </section>
                     <nav id="schediDashTabbar" aria-label="Portal">
                         <span class="sd-tab-indicator" aria-hidden="true"></span>
-                        <button type="button" data-dash-go="today" aria-current="page"><i class="fa-solid fa-clock" aria-hidden="true"></i><span>Agenda</span></button>
+                        <button type="button" data-dash-go="today" aria-current="page"><i class="fa-solid fa-clock" aria-hidden="true"></i><span>Agenda</span><span id="schediRequestBadgePhone" class="sd-req-badge" hidden></span></button>
                         <button type="button" data-dash-go="clients"><i class="fa-solid fa-users" aria-hidden="true"></i><span>Clients</span></button>
                         <button type="button" class="sd-fab" data-dash-add-open="1" onclick="schediDashToggleAdd(event)" aria-label="Add appointment"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
                         <button type="button" data-dash-go="appointments"><i class="fa-solid fa-calendar-week" aria-hidden="true"></i><span>Calendar</span></button>
@@ -6880,6 +6897,25 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
                     </div>
 
                     <form onsubmit="handleSaveTenantNotifications(event)" class="space-y-4 max-w-xl text-xs">
+                        <fieldset id="bookingModeCard" class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-3">
+                            <legend class="font-bold text-white text-sm px-1">Booking mode</legend>
+                            <p class="text-[11px] text-slate-400">Choose how clients book. Existing pages stay on exact times until you switch.</p>
+                            <label class="flex items-start gap-2" for="bookingModeClient">
+                                <input type="radio" name="bookingMode" id="bookingModeClient" value="client" class="mt-0.5" checked onchange="syncBookingModeFields()">
+                                <span><span class="font-bold text-white">Client picks exact time</span><span class="block text-slate-400">Clients choose an open day and time. This is the default.</span></span>
+                            </label>
+                            <label class="flex items-start gap-2" for="bookingModeOwner">
+                                <input type="radio" name="bookingMode" id="bookingModeOwner" value="owner" class="mt-0.5" onchange="syncBookingModeFields()">
+                                <span><span class="font-bold text-white">Owner sets the time</span><span class="block text-slate-400">For mobile and route-based businesses. Clients request a visit. You confirm the exact time.</span></span>
+                            </label>
+                            <label id="requireServiceAddressRow" class="sd-pay-switch-row" for="requireServiceAddressCheck" hidden>
+                                <span>
+                                    <span class="sd-pay-switch-title font-bold text-white" id="requireServiceAddressLabel">Require the client's service address</span>
+                                    <span class="sd-pay-switch-note text-slate-400">On by default in this mode. The address stays off the public booking page.</span>
+                                </span>
+                                <input type="checkbox" id="requireServiceAddressCheck" class="sd-pay-switch" role="switch" aria-checked="true" aria-labelledby="requireServiceAddressLabel" checked onchange="syncBookingModeFields()">
+                            </label>
+                        </fieldset>
                         <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800">
                             <label class="sd-pay-switch-row">
                                 <span class="sd-pay-switch-copy">
@@ -7786,6 +7822,48 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
                 <button type="button" id="bookingDecisionDeny" onclick="schediDecisionDeny()" class="bdm-btn bdm-deny px-4 py-2.5 rounded-xl font-bold text-sm transition-all sm:flex-1"><i class="fa-solid fa-xmark mr-1.5" aria-hidden="true"></i>Deny</button>
                 <button type="button" id="bookingDecisionLater" onclick="schediDecisionLater()" class="bdm-btn bdm-later px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition-all">Decide later</button>
             </div>
+        </div>
+    </div>
+
+    <div id="scheduleRequestModal" role="dialog" aria-modal="true" aria-labelledby="scheduleRequestTitle" tabindex="-1" class="fixed inset-0 z-[70] bg-slate-950/80 backdrop-blur-md flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain hidden" onclick="if (event.target === this) closeScheduleRequestModal()">
+        <div class="max-w-md w-full glass-card rounded-2xl p-5 sm:p-6 space-y-4 fade-in my-4 min-w-0 sd-form-sheet">
+            <div class="sd-form-head">
+                <div class="min-w-0">
+                    <p class="sd-kind-badge">Schedule time</p>
+                    <h3 id="scheduleRequestTitle" class="text-lg font-bold text-white">Confirm the appointment</h3>
+                </div>
+                <button type="button" class="sd-form-close" onclick="closeScheduleRequestModal()" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+            </div>
+            <p id="scheduleRequestSummary" class="text-xs text-slate-300"></p>
+            <p id="scheduleRequestDuration" class="text-xs font-bold text-emerald-300"></p>
+            <form id="scheduleRequestForm" onsubmit="confirmScheduleRequest(event)" class="space-y-3 text-xs">
+                <input type="hidden" id="scheduleRequestId" value="">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label class="block"><span class="block text-[11px] text-slate-400 mb-1" for="scheduleRequestDate">Date</span><input type="date" id="scheduleRequestDate" required class="w-full px-3 py-2 rounded-lg glass-input" onchange="paintScheduleConflict()"></label>
+                    <label class="block"><span class="block text-[11px] text-slate-400 mb-1" for="scheduleRequestTime">Start time</span><input type="time" id="scheduleRequestTime" required class="w-full px-3 py-2 rounded-lg glass-input" onchange="paintScheduleConflict()"></label>
+                </div>
+                <p id="scheduleRequestConflict" class="hidden p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-200 font-semibold" role="alert"></p>
+                <label class="block"><span class="block text-[11px] text-slate-400 mb-1" for="scheduleRequestNote">Note to the client (optional)</span><textarea id="scheduleRequestNote" rows="2" maxlength="500" class="w-full px-3 py-2 rounded-lg glass-input resize-none" placeholder="We'll arrive between the confirmed start and the end of the visit."></textarea></label>
+                <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+                    <button type="button" onclick="closeScheduleRequestModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">Cancel</button>
+                    <button type="submit" id="scheduleRequestConfirm" class="px-4 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-slate-950 font-bold">Confirm &amp; notify client</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="declineRequestModal" role="dialog" aria-modal="true" aria-labelledby="declineRequestTitle" tabindex="-1" class="fixed inset-0 z-[70] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain hidden" onclick="if (event.target === this) closeDeclineRequestModal()">
+        <div class="max-w-sm w-full glass-card rounded-2xl p-5 sm:p-6 space-y-4 fade-in border border-rose-500/30 my-4 min-w-0">
+            <h3 id="declineRequestTitle" class="text-lg font-bold text-white">Decline this request?</h3>
+            <p id="declineRequestBody" class="text-sm text-slate-300">The client gets an email. No calendar time is held.</p>
+            <form id="declineRequestForm" onsubmit="confirmDeclineRequest(event)" class="space-y-3 text-xs">
+                <input type="hidden" id="declineRequestId" value="">
+                <label class="block"><span class="block text-[11px] text-slate-400 mb-1" for="declineRequestNote">Note to the client (optional)</span><textarea id="declineRequestNote" rows="2" maxlength="500" class="w-full px-3 py-2 rounded-lg glass-input resize-none"></textarea></label>
+                <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+                    <button type="button" onclick="closeDeclineRequestModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">Keep the request</button>
+                    <button type="submit" id="declineRequestConfirm" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold">Decline</button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -8749,6 +8827,7 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
         function publicSlotFromAppointment(a) {
             if (!a || typeof a !== 'object') return null;
             var status = String(a.status || '').toLowerCase().slice(0, 20);
+            if (status === 'pending_schedule' || !a.date || !a.time) return null;
             return {
                 id: String(a.id || '').slice(0, 40),
                 date: String(a.date || '').slice(0, 10),
@@ -9528,6 +9607,10 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
             } catch (errForgotQ) {}
 
             window.addEventListener('message', function (event) {
+                if (event.data && event.data.type === 'SCHEDULE_REQUEST_SAVED') {
+                    try { refreshPrivateBookings(); } catch (errRefresh) {}
+                    return;
+                }
                 // Accept NEW_BOOKING_SUBMITTED from live preview OR public booking iframes
                 // (public mode uses an anonymous srcdoc iframe, not #livePreviewIframe).
                 if (!event.data || event.data.type !== 'NEW_BOOKING_SUBMITTED') return;
@@ -10177,7 +10260,8 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
         function appointmentReleasesSlot(app) {
             if (!app) return true;
             if (appointmentIsCancelled(app)) return true;
-            return String(app.status || '').toLowerCase() === 'denied';
+            var status = String(app.status || '').toLowerCase();
+            return status === 'denied' || status === 'pending_schedule';
         }
 
         function markAppointmentCancelled(app, by) {
@@ -17070,7 +17154,7 @@ function schediQrCardPixels(text, color) {
             if (!app || appointmentIsCancelled(app)) return false;
             var st = String(app.status == null ? '' : app.status).replace(/[\s-]+/g, ' ').trim().toLowerCase();
             // today and nowMins stay so callers do not change. A missing status is not a request.
-            return st === 'pending' || st === 'requested';
+            return st === 'pending' || st === 'requested' || st === 'pending_schedule';
         }
 
         function schediSortVisits(a, b) {
@@ -17200,6 +17284,55 @@ function schediQrCardPixels(text, color) {
             return who + ' is first, at ' + time + '.';
         }
 
+        function schediPaintRequestBadge(count) {
+            var n = Number(count) > 0 ? String(count) : '';
+            ['schediRequestBadge', 'schediRequestBadgePhone'].forEach(function (id) {
+                var el = document.getElementById(id);
+                if (!el) return;
+                el.textContent = n;
+                el.hidden = !n;
+            });
+        }
+
+        function schediWindowLabel(id) {
+            if (id === 'morning') return 'Morning';
+            if (id === 'afternoon') return 'Afternoon';
+            if (id === 'evening') return 'Evening';
+            return '';
+        }
+
+        function schediMapHref(address) {
+            var query = String(address || '').trim();
+            if (!query) return '';
+            return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
+        }
+
+        function schediUnscheduledRequestHtml(tenant, app) {
+            var id = esc(jsArg(app.id));
+            var days = (Array.isArray(app.preferredDays) ? app.preferredDays : []).map(function (day) {
+                var pretty = '';
+                try { pretty = rosterPrettyDate(day); } catch (errDay) { pretty = ''; }
+                return pretty || day;
+            }).filter(Boolean).join(', ');
+            var windows = (Array.isArray(app.preferredWindows) ? app.preferredWindows : []).map(schediWindowLabel).filter(Boolean).join(', ');
+            var address = String(app.serviceAddress || '').trim();
+            var map = schediMapHref(address);
+            var dur = 0;
+            try { dur = appointmentDurationMins(tenant, app); } catch (errDur) { dur = Number(app.durationMins) || 0; }
+            return '<article class="sd-card sd-request">' +
+                '<div><h4>' + esc(app.clientName || 'Client') + '</h4>' +
+                '<p class="sd-meta"><span class="sd-svc-line">' + serviceMarkHtml(tenant, app.serviceName) + '<span>' + esc(app.serviceName || 'Appointment') + (dur ? (' · ' + dur + ' min') : '') + '</span></span></p>' +
+                '<p class="sd-meta">' + esc([app.clientPhone || '', app.clientEmail || ''].filter(Boolean).join(' · ')) + '</p>' +
+                (address ? ('<p class="sd-meta">Service address: ' + esc(address) + (map ? (' · <a href="' + esc(map) + '" target="_blank" rel="noopener noreferrer">Map</a>') : '') + '</p>') : '') +
+                ((days || windows) ? ('<p class="sd-meta">Prefers ' + esc([days, windows].filter(Boolean).join(' · ')) + '</p>') : '') +
+                (app.notes ? ('<p class="sd-meta">' + esc(app.notes) + '</p>') : '') +
+                '</div>' +
+                '<div class="sd-actions">' +
+                '<button type="button" class="sd-btn sd-btn-no" onclick="openDeclineRequestModal(' + id + ')">Decline</button>' +
+                '<button type="button" class="sd-btn sd-btn-ok" onclick="openScheduleRequestModal(' + id + ')">Schedule time</button>' +
+                '</div></article>';
+        }
+
         function renderSchediToday(tenant) {
             if (!schediNewDashOn() || !tenant) return;
             try { schediUpgradeSyncBanner(tenant); } catch (errUpgrade) {}
@@ -17237,6 +17370,7 @@ function schediQrCardPixels(text, color) {
                 if (lead) lead.textContent = phase === 'error' ? 'Could not load bookings.' : 'Loading bookings…';
                 if (requests) requests.innerHTML = hold;
                 if (schedule) schedule.innerHTML = hold;
+                schediPaintRequestBadge(0);
                 schediHidePastAgenda();
             } else {
             var nowMins = null;
@@ -17275,8 +17409,10 @@ function schediQrCardPixels(text, color) {
             }
             if (lead) lead.textContent = schediNextVisitLine(coming[0], today);
             var requests = document.getElementById('schediTodayRequests');
+            schediPaintRequestBadge(pending.length);
             if (requests) {
                 requests.innerHTML = pending.length ? pending.map(function (app) {
+                    if (String(app.status || '').toLowerCase() === 'pending_schedule') return schediUnscheduledRequestHtml(tenant, app);
                     var when = (app.date === today ? '' : (rosterPrettyDate(app.date) + ' · ')) + (app.time || '');
                     return '<article class="sd-card sd-request">' +
                         '<div><h4>' + esc(app.clientName || 'Client') + '</h4>' +
@@ -19156,7 +19292,7 @@ function schediQrCardPixels(text, color) {
             var cancelled = appointmentIsCancelled(app);
             var denied = st === 'denied';
             var declined = st === 'declined';
-            var pending = !cancelled && !denied && !declined && st === 'pending';
+            var pending = !cancelled && !denied && !declined && (st === 'pending' || st === 'pending_schedule');
             var requested = !cancelled && !denied && !declined && st === 'requested';
             var noShow = appointmentIsNoShow(app);
             var done = st === 'completed' || st === 'complete' || st === 'checked_in' || st === 'checkedin' || st === 'done' || st === 'marked_done';
@@ -26200,6 +26336,27 @@ function schediQrCardPixels(text, color) {
             return dispatchTenantMail(tenant, booking, buildOwnerRescheduleNotice(tenant, booking, prev), 'owner_booking_reschedule', { to: to });
         }
 
+        function syncBookingModeFields() {
+            var owner = document.getElementById('bookingModeOwner');
+            var row = document.getElementById('requireServiceAddressRow');
+            var box = document.getElementById('requireServiceAddressCheck');
+            var on = !!(owner && owner.checked);
+            if (row) row.hidden = !on;
+            if (box) box.setAttribute('aria-checked', box.checked ? 'true' : 'false');
+        }
+        window.syncBookingModeFields = syncBookingModeFields;
+
+        function paintBookingMode(tenant) {
+            var owner = String(tenant && tenant.bookingMode || '') === 'owner';
+            var clientRadio = document.getElementById('bookingModeClient');
+            var ownerRadio = document.getElementById('bookingModeOwner');
+            if (clientRadio) clientRadio.checked = !owner;
+            if (ownerRadio) ownerRadio.checked = owner;
+            var addressRequired = document.getElementById('requireServiceAddressCheck');
+            if (addressRequired) addressRequired.checked = !tenant || tenant.requireServiceAddress !== false;
+            syncBookingModeFields();
+        }
+
         function renderTenantNotifications(tenant) {
             ensureTenantNotifications(tenant);
             var rem = ensureTenantReminderSettings(tenant);
@@ -26217,6 +26374,7 @@ function schediQrCardPixels(text, color) {
             }
             var recNote = document.getElementById('tenantRecurringNote');
             if (recNote) recNote.textContent = normalizePlan(tenant) === 'pro' ? 'Let clients book weekly, biweekly, or monthly series on your public page.' : 'Repeating appointments are on Pro only.';
+            paintBookingMode(tenant);
             var remCheck = document.getElementById('tenantRemindersEnabledCheck');
             if (remCheck) remCheck.checked = rem.remindersEnabled;
             var smsCheck = document.getElementById('tenantSmsEnabledCheck');
@@ -26503,6 +26661,10 @@ function schediQrCardPixels(text, color) {
                 try { if (!schediUpgradeOffer('recurring')) showToast(normalizePlan(tenant) === 'free' ? 'Free plan does not include recurring appointments. That setting was not saved.' : 'Repeating appointments are on Pro only. That setting was not saved.', 'error'); } catch (errRec) { showToast(normalizePlan(tenant) === 'free' ? 'Free plan does not include recurring appointments. That setting was not saved.' : 'Repeating appointments are on Pro only. That setting was not saved.', 'error'); }
             }
             tenant.allowRecurringBookings = wantRecurring;
+            var modePick = document.querySelector('input[name="bookingMode"]:checked');
+            tenant.bookingMode = modePick && modePick.value === 'owner' ? 'owner' : 'client';
+            var addressRequired = document.getElementById('requireServiceAddressCheck');
+            tenant.requireServiceAddress = addressRequired ? !!addressRequired.checked : true;
             var remEl = document.getElementById('tenantRemindersEnabledCheck');
             tenant.remindersEnabled = remEl ? !!remEl.checked : true;
             var hourEl = document.getElementById('tenantReminderHourSelect');
@@ -29050,6 +29212,199 @@ function schediQrCardPixels(text, color) {
             schediDenyUndoArm();
         };
 
+        function clockLabelFromTimeInput(value) {
+            var parts = String(value || '').split(':');
+            if (parts.length < 2) return '';
+            var hour = parseInt(parts[0], 10);
+            var minute = parseInt(parts[1], 10);
+            if (!isFinite(hour) || !isFinite(minute)) return '';
+            return fromMinutes(hour * 60 + minute);
+        }
+
+        function findScheduleRequest(id) {
+            var tenant = null;
+            try { tenant = getTenant(); } catch (errTenant) { tenant = null; }
+            if (!tenant || !Array.isArray(tenant.appointments)) return null;
+            var app = tenant.appointments.find(function (row) { return row && String(row.id) === String(id); });
+            if (!app || String(app.status || '').toLowerCase() !== 'pending_schedule') return null;
+            return { tenant: tenant, app: app };
+        }
+
+        window.openScheduleRequestModal = function (appId) {
+            var found = findScheduleRequest(appId);
+            if (!found) return;
+            var app = found.app;
+            document.getElementById('scheduleRequestId').value = app.id;
+            var summary = document.getElementById('scheduleRequestSummary');
+            if (summary) summary.textContent = (app.clientName || 'Client') + ' · ' + (app.serviceName || 'Appointment');
+            var durEl = document.getElementById('scheduleRequestDuration');
+            var dur = appointmentDurationMins(found.tenant, app);
+            if (durEl) durEl.textContent = dur ? (dur + ' min visit') : '';
+            var dateEl = document.getElementById('scheduleRequestDate');
+            var timeEl = document.getElementById('scheduleRequestTime');
+            var firstDay = Array.isArray(app.preferredDays) && app.preferredDays[0] ? app.preferredDays[0] : '';
+            if (dateEl) dateEl.value = firstDay;
+            if (timeEl) timeEl.value = '';
+            var note = document.getElementById('scheduleRequestNote');
+            if (note) note.value = '';
+            paintScheduleConflict();
+            var modal = document.getElementById('scheduleRequestModal');
+            if (modal) modal.classList.remove('hidden');
+        };
+
+        window.closeScheduleRequestModal = function () {
+            var modal = document.getElementById('scheduleRequestModal');
+            if (modal) modal.classList.add('hidden');
+        };
+
+        window.paintScheduleConflict = function () {
+            var warn = document.getElementById('scheduleRequestConflict');
+            var confirmBtn = document.getElementById('scheduleRequestConfirm');
+            var found = findScheduleRequest((document.getElementById('scheduleRequestId') || {}).value);
+            var date = (document.getElementById('scheduleRequestDate') || {}).value || '';
+            var time = clockLabelFromTimeInput((document.getElementById('scheduleRequestTime') || {}).value || '');
+            var taken = false;
+            if (found && date && time) {
+                try { taken = isSlotTaken(found.tenant, date, time, appointmentDurationMins(found.tenant, found.app), found.app.id); } catch (errSlot) { taken = false; }
+            }
+            if (warn) {
+                warn.textContent = taken ? bufferConflictMessage(found.tenant) : '';
+                warn.classList.toggle('hidden', !taken);
+            }
+            if (confirmBtn) confirmBtn.disabled = !!taken;
+        };
+
+        window.confirmScheduleRequest = function (event) {
+            if (event && event.preventDefault) event.preventDefault();
+            var found = findScheduleRequest((document.getElementById('scheduleRequestId') || {}).value);
+            if (!found) return;
+            var date = (document.getElementById('scheduleRequestDate') || {}).value || '';
+            var time = clockLabelFromTimeInput((document.getElementById('scheduleRequestTime') || {}).value || '');
+            var note = ((document.getElementById('scheduleRequestNote') || {}).value || '').trim();
+            if (!date || !time) {
+                showToast('Pick a date and start time.', 'error');
+                return;
+            }
+            paintScheduleConflict();
+            if (isSlotTaken(found.tenant, date, time, appointmentDurationMins(found.tenant, found.app), found.app.id)) {
+                showToast(bufferConflictMessage(found.tenant), 'error');
+                return;
+            }
+            if (window.__SCHEDI_DEMO) {
+                found.app.date = date;
+                found.app.time = time;
+                found.app.status = 'accepted';
+                if (note) found.app.scheduleNote = note;
+                closeScheduleRequestModal();
+                try { renderSchediToday(found.tenant); } catch (errPaint) {}
+                showToast('Demo only. Nothing was saved or emailed.', 'info');
+                return;
+            }
+            var session = (typeof schediAuthSession === 'function') ? schediAuthSession() : '';
+            var btn = document.getElementById('scheduleRequestConfirm');
+            if (btn) btn.disabled = true;
+            fetch('https://schedi.app/api/bookings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'schedule_request',
+                    session: session,
+                    tenantId: found.tenant.id,
+                    bookingId: found.app.id,
+                    date: date,
+                    time: time,
+                    note: note
+                })
+            }).then(function (res) {
+                return res.json().then(function (data) { return { ok: res.ok, data: data || {} }; }, function () { return { ok: false, data: {} }; });
+            }).then(function (out) {
+                if (btn) btn.disabled = false;
+                if (!out.ok || !out.data || out.data.ok !== true) {
+                    var message = out.data && out.data.error === 'slot_taken' ? (out.data.message || 'That time overlaps another appointment.') : 'Could not confirm this time.';
+                    showToast(message, 'error');
+                    return;
+                }
+                var saved = out.data.booking || {};
+                found.app.date = saved.date || date;
+                found.app.time = saved.time || time;
+                found.app.status = 'accepted';
+                found.app.acceptedAt = saved.acceptedAt || new Date().toISOString();
+                if (note) found.app.scheduleNote = note;
+                rememberRosterRevision(found.tenant, out.data);
+                closeScheduleRequestModal();
+                try { renderSchediToday(found.tenant); } catch (errToday) {}
+                try { renderTenantRoster(found.tenant); } catch (errRoster) {}
+                showToast(out.data.clientMailed ? 'Time confirmed. The client was emailed.' : 'Time confirmed. The confirmation email could not be sent.', out.data.clientMailed ? 'success' : 'info');
+            }).catch(function () {
+                if (btn) btn.disabled = false;
+                showToast('Could not confirm this time.', 'error');
+            });
+        };
+
+        window.openDeclineRequestModal = function (appId) {
+            var found = findScheduleRequest(appId);
+            if (!found) return;
+            document.getElementById('declineRequestId').value = found.app.id;
+            var body = document.getElementById('declineRequestBody');
+            if (body) body.textContent = (found.app.clientName || 'This client') + ' will get an email. No calendar time is held.';
+            var note = document.getElementById('declineRequestNote');
+            if (note) note.value = '';
+            var modal = document.getElementById('declineRequestModal');
+            if (modal) modal.classList.remove('hidden');
+        };
+
+        window.closeDeclineRequestModal = function () {
+            var modal = document.getElementById('declineRequestModal');
+            if (modal) modal.classList.add('hidden');
+        };
+
+        window.confirmDeclineRequest = function (event) {
+            if (event && event.preventDefault) event.preventDefault();
+            var found = findScheduleRequest((document.getElementById('declineRequestId') || {}).value);
+            if (!found) return;
+            var note = ((document.getElementById('declineRequestNote') || {}).value || '').trim();
+            if (window.__SCHEDI_DEMO) {
+                found.app.status = 'denied';
+                if (note) found.app.scheduleNote = note;
+                closeDeclineRequestModal();
+                try { renderSchediToday(found.tenant); } catch (errPaint) {}
+                showToast('Demo only. Nothing was saved or emailed.', 'info');
+                return;
+            }
+            var session = (typeof schediAuthSession === 'function') ? schediAuthSession() : '';
+            var btn = document.getElementById('declineRequestConfirm');
+            if (btn) btn.disabled = true;
+            fetch('https://schedi.app/api/bookings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'decline_request',
+                    session: session,
+                    tenantId: found.tenant.id,
+                    bookingId: found.app.id,
+                    note: note
+                })
+            }).then(function (res) {
+                return res.json().then(function (data) { return { ok: res.ok, data: data || {} }; }, function () { return { ok: false, data: {} }; });
+            }).then(function (out) {
+                if (btn) btn.disabled = false;
+                if (!out.ok || !out.data || out.data.ok !== true) {
+                    showToast('Could not decline this request.', 'error');
+                    return;
+                }
+                found.app.status = 'denied';
+                if (note) found.app.scheduleNote = note;
+                rememberRosterRevision(found.tenant, out.data);
+                closeDeclineRequestModal();
+                try { renderSchediToday(found.tenant); } catch (errToday) {}
+                try { renderTenantRoster(found.tenant); } catch (errRoster) {}
+                showToast(out.data.clientMailed ? 'Request declined. The client was emailed.' : 'Request declined. The email could not be sent.', 'info');
+            }).catch(function () {
+                if (btn) btn.disabled = false;
+                showToast('Could not decline this request.', 'error');
+            });
+        };
+
         window.denyAppointment = function denyAppointment(appId) {
             openDenyConfirmModal(appId);
         };
@@ -30741,7 +31096,7 @@ function schediQrCardPixels(text, color) {
                 <a href="${clientHelpHref}" target="_blank" rel="noopener" class="text-xs text-slate-300 underline">Help</a>
                 ${schediPlanBadge}
                 <span class="text-xs text-emerald-400 font-semibold bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
-                    <i class="fa-solid fa-circle text-[8px] mr-1"></i> Live Booking Open
+                    <i class="fa-solid fa-circle text-[8px] mr-1"></i> <span id="liveBookingPillText">Live Booking Open</span>
                 </span>
             </span>
         </div>
@@ -30778,10 +31133,10 @@ function schediQrCardPixels(text, color) {
             <div id="svcCartSummary" class="hidden p-3 rounded-xl bg-slate-900/80 border border-slate-800" aria-live="polite"></div>
         </div>
 
-        <div class="glass-card rounded-2xl p-6 space-y-6">
+        <div id="slotPickerCard" class="glass-card rounded-2xl p-6 space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
                 <div>
-                    <h2 class="text-xl font-extrabold text-white">2. Select Date & Time Slot</h2>
+                    <h2 id="slotStepTitle" class="text-xl font-extrabold text-white">2. Select Date & Time Slot</h2>
                     <p class="text-xs text-slate-400 mt-0.5">Pick a day, then choose a time that works for you.</p>
                 </div>
                 <div class="flex items-center space-x-2">
@@ -30825,6 +31180,25 @@ function schediQrCardPixels(text, color) {
                 </div>
                 <div id="timeSlotsContainer" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
             </div>
+        </div>
+
+        <div id="ownerScheduleCard" class="glass-card rounded-2xl p-6 space-y-4 hidden">
+            <div>
+                <h2 class="text-xl font-extrabold text-white">2. Preferred days and times</h2>
+                <p class="text-xs text-slate-400 mt-0.5">Pick the days that work and a time of day. The business confirms the exact time after they see your location.</p>
+            </div>
+            <div>
+                <p class="text-xs font-bold text-white uppercase tracking-wider">Preferred days</p>
+                <div id="prefDayGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2"></div>
+            </div>
+            <fieldset>
+                <legend class="text-xs font-bold text-white uppercase tracking-wider">Preferred time windows</legend>
+                <div class="flex flex-wrap gap-2 mt-2 text-xs">
+                    <label class="px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-slate-300 font-bold"><input type="checkbox" name="prefWindow" value="morning" class="mr-1"> Morning</label>
+                    <label class="px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-slate-300 font-bold"><input type="checkbox" name="prefWindow" value="afternoon" class="mr-1"> Afternoon</label>
+                    <label class="px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-slate-300 font-bold"><input type="checkbox" name="prefWindow" value="evening" class="mr-1"> Evening</label>
+                </div>
+            </fieldset>
         </div>
 
         <div id="recurrenceCard" class="glass-card rounded-2xl p-6 space-y-4 hidden">
@@ -30880,8 +31254,8 @@ function schediQrCardPixels(text, color) {
 
         <div class="glass-card rounded-2xl p-6 space-y-5">
             <div>
-                <h2 class="text-xl font-extrabold text-white">3. Client Info & Payment Gateway</h2>
-                <p class="text-xs text-slate-400 mt-0.5">Enter your contact details to lock in your appointment.</p>
+                <h2 id="clientStepTitle" class="text-xl font-extrabold text-white">3. Client Info & Payment Gateway</h2>
+                <p id="clientStepLead" class="text-xs text-slate-400 mt-0.5">Enter your contact details to lock in your appointment.</p>
             </div>
 
             <form onsubmit="handlePublicBookingSubmit(event)" class="space-y-4">
@@ -30901,6 +31275,16 @@ function schediQrCardPixels(text, color) {
                         <input type="email" id="pubClientEmail" required autocomplete="email" inputmode="email" aria-describedby="pubClientEmailHint" oninput="noteDuplicatedEmailTld(this.value)" placeholder="jane@example.com" class="w-full px-3 py-2 rounded-xl glass-input text-xs">
                         <p id="pubClientEmailHint" class="text-[11px] text-slate-400 mt-1">We'll send your confirmation here, plus a link to change or cancel if plans shift.</p>
                     </div>
+                </div>
+
+                <div id="pubServiceAddressWrap" class="hidden">
+                    <label class="block text-xs text-slate-300 mb-1" for="pubServiceAddress">Service address</label>
+                    <input type="text" id="pubServiceAddress" autocomplete="street-address" maxlength="240" placeholder="Street, city, and ZIP" class="w-full px-3 py-2 rounded-xl glass-input text-xs">
+                    <p class="text-[11px] text-slate-400 mt-1">Where the visit should happen. Only the business sees this.</p>
+                </div>
+                <div id="pubRequestNotesWrap" class="hidden">
+                    <label class="block text-xs text-slate-300 mb-1" for="pubRequestNotes">Notes (optional)</label>
+                    <textarea id="pubRequestNotes" rows="2" maxlength="500" placeholder="Gate code, parking, or what you need done." class="w-full px-3 py-2 rounded-xl glass-input text-xs resize-none"></textarea>
                 </div>
 
                 <div id="depositNoticeBox" class="hidden p-3 rounded-xl bg-indigo-950/40 border border-indigo-500/40 text-xs space-y-1">
@@ -31026,7 +31410,8 @@ function schediQrCardPixels(text, color) {
             <h2 id="confirmationHeading" class="text-xl font-extrabold text-white">Booking Requested</h2>
             <p id="confirmationNote" class="text-xs text-slate-400 hidden"></p>
             <p class="text-xs text-slate-400">Confirmation code: <strong id="resCode" class="text-white font-mono"></strong></p>
-            <p class="text-xs text-brand-400 font-bold">Scheduled for: <span id="resDateDisplay" class="text-white"></span> at <span id="resTimeDisplay" class="text-white"></span></p>
+            <p id="resScheduleLine" class="text-xs text-brand-400 font-bold">Scheduled for: <span id="resDateDisplay" class="text-white"></span> at <span id="resTimeDisplay" class="text-white"></span></p>
+            <p id="resPreferenceLine" class="hidden text-xs text-brand-400 font-bold"></p>
             <p id="resTzNote" class="tz-note"></p>
             <p id="resServiceLine" class="hidden text-xs text-slate-300 font-semibold"></p>
             <p id="resWhereLine" class="hidden text-xs text-slate-300"></p>
@@ -33469,8 +33854,8 @@ function paintBizHeader() {
         window.updateRecurrencePreview = function() {
             var card = document.getElementById('recurrenceCard');
             if (card) {
-                if (recurrenceEnabled()) card.classList.remove('hidden');
-                else card.classList.add('hidden');
+                if (ownerSetsTime() || !recurrenceEnabled()) card.classList.add('hidden');
+                else card.classList.remove('hidden');
             }
             var freq = getSelectedRecurrenceFreq();
             var countWrap = document.getElementById('recurrenceCountWrap');
@@ -33747,6 +34132,10 @@ function paintBizHeader() {
 
         function bootPublicWaitlist() {
             var card = document.getElementById('waitlistCard');
+            if (ownerSetsTime() && !waitlistQuery('leave') && !waitlistQuery('claim')) {
+                if (card) card.classList.add('hidden');
+                return;
+            }
             if (publicWaitlistOn() && card) {
                 card.classList.remove('hidden');
                 setupWaitlistForm();
@@ -33782,6 +34171,7 @@ function paintBizHeader() {
             generateDynamicTimeSlots();
             renderPay();
             updateRecurrencePreview();
+            applyOwnerScheduleMode();
             try { bootPublicWaitlist(); } catch (errWaitlist) {}
             if (typeof SCHEDULE_PAY_RETURN !== 'undefined' && (SCHEDULE_PAY_RETURN === 'success' || SCHEDULE_PAY_RETURN === 'cancel')) {
                 var payBanner = document.createElement('div');
@@ -34471,6 +34861,7 @@ function paintBizHeader() {
             renderSvc();
             renderPay();
             updateRecurrencePreview();
+            applyOwnerScheduleMode();
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
@@ -34560,6 +34951,223 @@ function paintBizHeader() {
             return suggestion;
         }
 
+        function ownerSetsTime() {
+            return String(tenantData && tenantData.bookingMode || '').toLowerCase() === 'owner';
+        }
+
+        function serviceAddressRequired() {
+            return ownerSetsTime() && tenantData.requireServiceAddress !== false;
+        }
+
+        function prefAddDays(iso, days) {
+            var parts = String(iso || '').split('-');
+            var dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+            if (!dt || !dt.getFullYear()) return '';
+            dt.setDate(dt.getDate() + days);
+            var month = dt.getMonth() + 1;
+            var day = dt.getDate();
+            return dt.getFullYear() + '-' + (month < 10 ? '0' : '') + month + '-' + (day < 10 ? '0' : '') + day;
+        }
+
+        var preferredDaySet = {};
+
+        function paintPreferredDays() {
+            var grid = document.getElementById('prefDayGrid');
+            if (!grid) return;
+            var today = bizTodayIso();
+            var html = '';
+            for (var i = 0; i < 14; i++) {
+                var iso = prefAddDays(today, i);
+                var on = !!preferredDaySet[iso];
+                var label = '';
+                try { label = prettyDatePub(iso); } catch (errDay) { label = iso; }
+                html += '<button type="button" class="cal-day ' + (on ? 'cal-day-selected' : 'cal-day-open') + '" data-pref-day="' + iso + '" onclick="togglePrefDay(this.getAttribute(\\\'data-pref-day\\\'))">' +
+                    '<span class="cal-day-num">' + label + '</span></button>';
+            }
+            grid.innerHTML = html;
+        }
+
+        window.togglePrefDay = function (iso) {
+            if (!iso) return;
+            if (preferredDaySet[iso]) delete preferredDaySet[iso];
+            else preferredDaySet[iso] = true;
+            paintPreferredDays();
+        };
+
+        function selectedPrefDays() {
+            return Object.keys(preferredDaySet).sort();
+        }
+
+        function selectedPrefWindows() {
+            var boxes = document.querySelectorAll('input[name="prefWindow"]:checked');
+            var out = [];
+            for (var i = 0; i < boxes.length; i++) out.push(boxes[i].value);
+            return out;
+        }
+
+        function applyOwnerScheduleMode() {
+            var on = ownerSetsTime();
+            var slotCard = document.getElementById('slotPickerCard');
+            var requestCard = document.getElementById('ownerScheduleCard');
+            var addressWrap = document.getElementById('pubServiceAddressWrap');
+            var notesWrap = document.getElementById('pubRequestNotesWrap');
+            var address = document.getElementById('pubServiceAddress');
+            var title = document.getElementById('clientStepTitle');
+            var lead = document.getElementById('clientStepLead');
+            var button = document.getElementById('pubSubmitBtnText');
+            var pill = document.getElementById('liveBookingPillText');
+            if (slotCard) slotCard.classList.toggle('hidden', on);
+            if (requestCard) requestCard.classList.toggle('hidden', !on);
+            if (addressWrap) addressWrap.classList.toggle('hidden', !on);
+            if (notesWrap) notesWrap.classList.toggle('hidden', !on);
+            if (address) address.required = on && serviceAddressRequired();
+            var addressLabel = addressWrap && addressWrap.querySelector('label');
+            if (addressLabel) addressLabel.textContent = (on && serviceAddressRequired()) ? 'Service address *' : 'Service address';
+            if (title) title.textContent = on ? '3. Your details' : '3. Client Info & Payment Gateway';
+            if (lead) lead.textContent = on ? 'Enter your contact details and where the visit should happen.' : 'Enter your contact details to lock in your appointment.';
+            if (button && button.textContent.indexOf('Reserv') !== 0 && button.textContent.indexOf('Sending') !== 0) {
+                button.textContent = on ? 'Request appointment' : 'Confirm & Reserve Appointment';
+            }
+            if (pill) pill.textContent = on ? 'Request an appointment' : 'Live Booking Open';
+            if (on) paintPreferredDays();
+        }
+
+        function showOwnerRequestConfirmation(refId, days, windows) {
+            var cards = document.querySelectorAll('main > .glass-card');
+            cards.forEach(function (card) {
+                if (card.id !== 'confirmationCard') card.classList.add('hidden');
+            });
+            var confirmCard = document.getElementById('confirmationCard');
+            if (confirmCard) confirmCard.classList.remove('hidden');
+            var heading = document.getElementById('confirmationHeading');
+            if (heading) heading.textContent = 'Request received';
+            var note = document.getElementById('confirmationNote');
+            if (note) {
+                note.textContent = 'The business will review your location and preferred times and confirm the exact appointment time by email.';
+                note.classList.remove('hidden');
+            }
+            var code = document.getElementById('resCode');
+            if (code) code.textContent = '#' + refId;
+            var scheduleLine = document.getElementById('resScheduleLine');
+            if (scheduleLine) scheduleLine.classList.add('hidden');
+            var prefLine = document.getElementById('resPreferenceLine');
+            if (prefLine) {
+                var dayText = days.join(', ');
+                var windowText = windows.map(function (id) {
+                    if (id === 'morning') return 'Morning';
+                    if (id === 'afternoon') return 'Afternoon';
+                    if (id === 'evening') return 'Evening';
+                    return id;
+                }).join(', ');
+                prefLine.textContent = 'Preferred: ' + dayText + (windowText ? (' · ' + windowText) : '');
+                prefLine.classList.remove('hidden');
+            }
+            var payBoxes = ['resCardReceiptBox', 'cashAppPayBox', 'zellePayBox', 'venmoPayBox', 'paypalPayBox', 'resSeriesBox'];
+            payBoxes.forEach(function (id) {
+                var el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function submitOwnerScheduleRequest(name, phone, email, fail) {
+            if (bookingPlan() === 'free' && selectedPay !== 'later') {
+                fail('Free plan only allows pay at the appointment. This request was not saved.');
+                return;
+            }
+            if (bookingPlan() !== 'pro' && selectedPay === 'card') {
+                fail('Card checkout is on Pro only. This request was not saved.');
+                return;
+            }
+            var days = selectedPrefDays();
+            var windows = selectedPrefWindows();
+            var addressEl = document.getElementById('pubServiceAddress');
+            var notesEl = document.getElementById('pubRequestNotes');
+            var address = addressEl ? addressEl.value.trim() : '';
+            var notes = notesEl ? notesEl.value.trim() : '';
+            if (!days.length) {
+                fail('Pick at least one preferred day.');
+                return;
+            }
+            if (!windows.length) {
+                fail('Pick at least one time window.');
+                return;
+            }
+            if (serviceAddressRequired() && address.length < 5) {
+                fail('Enter the service address so the business can reach you.');
+                return;
+            }
+            var submitBtnText = document.getElementById('pubSubmitBtnText');
+            var submitBtn = document.getElementById('pubSubmitBtn');
+            if (submitBtnText) submitBtnText.textContent = 'Sending your request...';
+            if (submitBtn) submitBtn.disabled = true;
+            function makeRefId() {
+                return 'BK-' + (window.crypto && window.crypto.randomUUID
+                    ? window.crypto.randomUUID().split('-')[0].toUpperCase()
+                    : Math.random().toString(36).slice(2, 8).toUpperCase());
+            }
+            var booking = {
+                id: makeRefId(),
+                clientName: name,
+                clientPhone: phone,
+                clientEmail: email,
+                serviceName: cartServiceName(),
+                items: cartItems(),
+                serviceAddress: address,
+                notes: notes,
+                preferredDays: days,
+                preferredWindows: windows,
+                durationMins: cartDurationMins(),
+                paymentStatus: 'PAY AT APPOINTMENT',
+                paymentMethod: selectedPay || 'later',
+                paymentOptionLabel: paymentOptionLabel(selectedPay || 'later'),
+                status: 'pending_schedule'
+            };
+            var amount = cartPrice();
+            if (amount !== null && amount !== undefined) booking.amount = amount;
+            function finish(ok, message) {
+                if (submitBtn) submitBtn.disabled = false;
+                if (submitBtnText) submitBtnText.textContent = 'Request appointment';
+                if (!ok) {
+                    fail(message || 'Could not send this request. Nothing was saved.');
+                    return;
+                }
+                showOwnerRequestConfirmation(booking.id, days, windows);
+                if (window.parent && window.parent !== window) {
+                    try {
+                        window.parent.postMessage({ type: 'SCHEDULE_REQUEST_SAVED', tenantId: tenantData.id }, (PLATFORM_ORIGIN && PLATFORM_ORIGIN !== 'null') ? PLATFORM_ORIGIN : '*');
+                    } catch (errMsg) {}
+                }
+            }
+            if (SCHEDI_DEMO) {
+                finish(true);
+                return;
+            }
+            fetch('https://schedi.app/api/bookings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'request', tenantId: tenantData.id, booking: booking })
+            }).then(function (res) {
+                return res.json().then(function (data) { return { ok: res.ok, data: data || {} }; }, function () { return { ok: false, data: {} }; });
+            }).then(function (out) {
+                if (!out.ok || !out.data || out.data.ok !== true) {
+                    var code = out.data && out.data.error;
+                    var message = 'Could not send this request. Nothing was saved.';
+                    if (code === 'address_required') message = 'Enter the service address so the business can reach you.';
+                    else if (code === 'preferred_day_required') message = 'Pick at least one preferred day.';
+                    else if (code === 'preferred_window_required') message = 'Pick at least one time window.';
+                    else if (code === 'email_required') message = 'Please enter a valid email address.';
+                    else if (code === 'invalid_service') message = 'Choose a service from the list.';
+                    finish(false, message);
+                    return;
+                }
+                if (out.data.booking && out.data.booking.id) booking.id = out.data.booking.id;
+                finish(true);
+            }).catch(function () {
+                finish(false, 'Could not send this request. Nothing was saved.');
+            });
+        }
+
         window.handlePublicBookingSubmit = function(e) {
             e.preventDefault();
             const errMsg = document.getElementById('bookingErrMsg');
@@ -34598,6 +35206,11 @@ function paintBizHeader() {
 
             if (!cartLines().length) {
                 fail('Please choose a service.');
+                return;
+            }
+
+            if (ownerSetsTime()) {
+                submitOwnerScheduleRequest(name, phone, email, fail);
                 return;
             }
 
