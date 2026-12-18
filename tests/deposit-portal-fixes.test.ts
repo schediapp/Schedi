@@ -4,6 +4,11 @@ import { applyDepositToNewBooking, quoteDepositAmount } from "../workers/schedi-
 
 const indexHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const bookingHtml = readFileSync(new URL("../site/booking.html", import.meta.url), "utf8");
+const hqHtml = readFileSync(new URL("../site/hq.html", import.meta.url), "utf8");
+const ownerShells = [
+  ["index.html", indexHtml],
+  ["site/hq.html", hqHtml],
+] as const;
 
 function extractFunction(source: string, name: string): string {
   const start = source.indexOf("function " + name);
@@ -50,46 +55,49 @@ describe("fixed dollar deposits over $100", () => {
   });
 
   it("updates the owner amount field for fixed dollars and restores the percent cap", () => {
-    const api = new Function(`
-      ${extractFunction(indexHtml, "depositValueFieldState")}
-      ${extractFunction(indexHtml, "depositValueRejection")}
-      return { depositValueFieldState, depositValueRejection };
-    `)() as {
-      depositValueFieldState: (type: string, enabled?: boolean) => {
-        label: string;
-        min: string;
-        max: string;
-        step: string;
-        placeholder: string;
+    for (const [name, source] of ownerShells) {
+      const api = new Function(`
+        ${extractFunction(source, "depositValueFieldState")}
+        ${extractFunction(source, "depositValueRejection")}
+        return { depositValueFieldState, depositValueRejection };
+      `)() as {
+        depositValueFieldState: (type: string, enabled?: boolean) => {
+          label: string;
+          min: string;
+          max: string;
+          step: string;
+          placeholder: string;
+        };
+        depositValueRejection: (type: string, raw: number, enabled: boolean) => string;
       };
-      depositValueRejection: (type: string, raw: number, enabled: boolean) => string;
-    };
-    const fixed = api.depositValueFieldState("fixed", true);
-    expect(fixed.label).toBe("Amount ($)");
-    expect(fixed.min).toBe("0.01");
-    expect(fixed.step).toBe("0.01");
-    expect(fixed.placeholder).toBe("150.00");
-    expect(Number(fixed.max)).toBeGreaterThanOrEqual(150);
-    expect(fixed.max).not.toBe("100");
-    expect(api.depositValueRejection("fixed", 150, true)).toBe("");
-    expect(api.depositValueRejection("fixed", 0.25, true)).toContain("$0.50");
+      const fixed = api.depositValueFieldState("fixed", true);
+      expect(fixed.label, name).toBe("Amount ($)");
+      expect(fixed.min, name).toBe("0.01");
+      expect(fixed.step, name).toBe("0.01");
+      expect(fixed.placeholder, name).toBe("150.00");
+      expect(Number(fixed.max), name).toBeGreaterThanOrEqual(150);
+      expect(fixed.max, name).not.toBe("100");
+      expect(api.depositValueRejection("fixed", 150, true), name).toBe("");
+      expect(api.depositValueRejection("fixed", 0.25, true), name).toContain("$0.50");
+      expect(api.depositValueRejection("fixed", 100001, true), name).toContain("$100,000");
 
-    const percent = api.depositValueFieldState("percent", true);
-    expect(percent.label).toBe("Percent (%)");
-    expect(percent.max).toBe("100");
-    expect(percent.step).toBe("1");
-    expect(api.depositValueRejection("percent", 150, true)).toContain("1 to 100");
-    expect(api.depositValueRejection("percent", 20, true)).toBe("");
-    expect(api.depositValueFieldState("fixed", false).min).toBe("0");
+      const percent = api.depositValueFieldState("percent", true);
+      expect(percent.label, name).toBe("Percent (%)");
+      expect(percent.max, name).toBe("100");
+      expect(percent.step, name).toBe("1");
+      expect(api.depositValueRejection("percent", 150, true), name).toContain("1 to 100");
+      expect(api.depositValueRejection("percent", 20, true), name).toBe("");
+      expect(api.depositValueFieldState("fixed", false).min, name).toBe("0");
 
-    const pay = indexHtml.slice(indexHtml.indexOf('id="tenantDepositBox"'), indexHtml.indexOf('id="tenantCancelFeeBox"'));
-    expect(pay).toContain('id="tenantDepositValueLabel"');
-    expect(pay).toContain("Percent (%)");
-    expect(pay).toContain('onchange="syncDepositValueField()"');
-    expect(indexHtml).toContain("if (typeof syncDepositValueField === 'function') syncDepositValueField();");
-    expect(indexHtml).toContain('id="tenantPaymentsForm" novalidate');
-    expect(indexHtml).toContain("payForm.reportValidity");
-    expect(indexHtml).toContain("A fixed dollar amount can be more than $100.");
+      const pay = source.slice(source.indexOf('id="tenantDepositBox"'), source.indexOf('id="tenantCancelFeeBox"'));
+      expect(pay, name).toContain('id="tenantDepositValueLabel"');
+      expect(pay, name).toContain("Percent (%)");
+      expect(pay, name).toContain('onchange="syncDepositValueField()"');
+      expect(source, name).toContain("if (typeof syncDepositValueField === 'function') syncDepositValueField();");
+      expect(source, name).toContain('id="tenantPaymentsForm" novalidate');
+      expect(source, name).toContain("payForm.reportValidity");
+      expect(source, name).toContain("A fixed dollar amount can be more than $100.");
+    }
   });
 });
 
@@ -112,7 +120,7 @@ describe("public booking deposit notice", () => {
   }
 
   it("mentions card only when card is a deposit method", () => {
-    for (const source of [indexHtml, bookingHtml]) {
+    for (const source of [indexHtml, bookingHtml, hqHtml]) {
       const notice = noticeFrom(source);
       const zelleOnly = notice({
         paymentGateways: { card: false, zelle: true, cashapp: false, venmo: false, paypal: false },
@@ -149,27 +157,32 @@ describe("public booking deposit notice", () => {
     }
     expect(bookingHtml).not.toContain(">Card deposit, if you choose card</div>");
     expect(bookingHtml).toContain(">Deposit required</div>");
+    expect(hqHtml).not.toContain(">Card deposit, if you choose card</div>");
+    expect(hqHtml).toContain(">Deposit required</div>");
   });
 });
 
 describe("service reorder menu anchoring", () => {
-  const api = new Function(`
-    ${extractFunction(indexHtml, "anchorMoreMenu")}
-    ${extractFunction(indexHtml, "offsetFixedMenu")}
-    return { anchorMoreMenu, offsetFixedMenu };
-  `)() as {
-    anchorMoreMenu: (
-      rect: { left: number; right: number; top: number; bottom: number },
-      menu: { width?: number; height?: number; scrollHeight?: number },
-      viewport: { width: number; height: number },
-    ) => { left: number; top: number; width: number; maxHeight: number; openUp: boolean };
-    offsetFixedMenu: (
-      placed: { left: number; top: number; width: number; maxHeight: number; openUp: boolean },
-      origin: { x: number; y: number },
-    ) => { left: number; top: number };
-  };
+  function menuApi(source: string) {
+    return new Function(`
+      ${extractFunction(source, "anchorMoreMenu")}
+      ${extractFunction(source, "offsetFixedMenu")}
+      return { anchorMoreMenu, offsetFixedMenu };
+    `)() as {
+      anchorMoreMenu: (
+        rect: { left: number; right: number; top: number; bottom: number },
+        menu: { width?: number; height?: number; scrollHeight?: number },
+        viewport: { width: number; height: number },
+      ) => { left: number; top: number; width: number; maxHeight: number; openUp: boolean };
+      offsetFixedMenu: (
+        placed: { left: number; top: number; width: number; maxHeight: number; openUp: boolean },
+        origin: { x: number; y: number },
+      ) => { left: number; top: number };
+    };
+  }
 
   it("anchors the menu to the 3-dots button on desktop and mobile", () => {
+    const api = menuApi(hqHtml);
     const menu = { width: 180, scrollHeight: 88 };
     const desktop = api.anchorMoreMenu(
       { left: 1000, right: 1040, top: 220, bottom: 260 },
@@ -200,15 +213,20 @@ describe("service reorder menu anchoring", () => {
   });
 
   it("subtracts a transformed card origin so viewport coordinates stay on the button", () => {
-    const placed = api.anchorMoreMenu(
+    for (const [name, source] of ownerShells) {
+      const api = menuApi(source);
+      const placed = api.anchorMoreMenu(
       { left: 860, right: 900, top: 240, bottom: 280 },
       { width: 180, scrollHeight: 88 },
       { width: 1280, height: 800 },
     );
-    const shifted = api.offsetFixedMenu(placed, { x: 420, y: 160 });
-    expect(shifted.left).toBe(placed.left - 420);
-    expect(shifted.top).toBe(placed.top - 160);
-    expect(420 + shifted.left + placed.width).toBe(900);
+      const shifted = api.offsetFixedMenu(placed, { x: 420, y: 160 });
+      expect(shifted.left, name).toBe(placed.left - 420);
+      expect(shifted.top, name).toBe(placed.top - 160);
+      expect(420 + shifted.left + placed.width, name).toBe(900);
+      expect(extractFunction(source, "fixedMenuOrigin"), name).toContain("backdropFilter");
+      expect(source, name).toContain("offsetFixedMenu(placed, fixedMenuOrigin(menu))");
+    }
   });
 
   it("does not let the services card blur trap the fixed menu", () => {
@@ -221,5 +239,16 @@ describe("service reorder menu anchoring", () => {
     expect(indexHtml).toContain("#tenantPortalSection:not(.schedi-newdash) #tenantSectionServices {\n    backdrop-filter: none;");
     expect(extractFunction(indexHtml, "fixedMenuOrigin")).toContain("backdropFilter");
     expect(indexHtml).toContain("offsetFixedMenu(placed, fixedMenuOrigin(menu))");
+    expect(hqHtml).toContain("#tenantPortalSection:not(.schedi-newdash) #tenantSectionServices {\n    backdrop-filter: none;");
+    const hqServices = extractFunction(hqHtml, "renderTenantServices");
+    expect(hqServices).toContain('class="sd-more sd-svc-more"');
+    expect(hqServices).toContain(">Move up</button>");
+    expect(hqServices).toContain(">Move down</button>");
+    expect(hqHtml).toContain("#tenantPortalSection #tenantServicesGrid .sd-svc-more { display: none !important; }");
+    expect(hqHtml).toContain('id="bookingModeCard"');
+    expect(hqHtml).toContain("tenant.bookingMode = modePick && modePick.value === 'owner' ? 'owner' : 'client'");
+    expect(hqHtml).toContain("function ownerSetsTime(");
+    expect(hqHtml).toContain('id="scheduleRequestModal"');
+    expect(hqHtml).toContain("methods: depositMethodMapFor(tenant)");
   });
 });
