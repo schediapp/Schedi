@@ -50,7 +50,7 @@ import {
 } from "./render";
 import { routeBusinessLogo, type LogoBucket } from "./logo-route";
 import { injectWebAnalytics, WEB_ANALYTICS_CONNECT_ORIGIN, WEB_ANALYTICS_SCRIPT_ORIGIN } from "./web-analytics";
-import { DEMO_SCRIPT_PATH, renderDemoBookingScript } from "./demo-booking";
+import { DEMO_MOBILE_LEDE, DEMO_SCRIPT_PATH, demoBookingBody, demoModeFromUrl, renderDemoBookingScript } from "./demo-booking";
 import { motionSource } from "./generated/schedi-motion";
 import { reportChartsSource } from "./generated/report-charts";
 
@@ -745,9 +745,13 @@ export async function handleRequest(request: Request, env: SchediEnv, ctx: Sched
   const page = marketingPage(lower === "" ? "/" : lower);
   if (page) {
     const productionHost = isProductionHost(url.hostname);
+    const view =
+      page.path === "/demo" && demoModeFromUrl(url) === "mobile"
+        ? { ...page, lede: DEMO_MOBILE_LEDE, bodyHtml: demoBookingBody("mobile") }
+        : page;
     const response = marketingResponse(
       renderMarketingPage(
-        page,
+        view,
         env.BING_SITE_VERIFICATION,
         productionHost ? undefined : { robots: "noindex, nofollow" },
       ),

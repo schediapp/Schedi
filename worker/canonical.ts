@@ -104,6 +104,7 @@ const DASHBOARD_QUERY = new Set([
  * Marketing pages drop tracking and other campaign params.
  * `demo=1` stays. Owner and HQ flags (`newdash`, `newbook`, `classicbook`, `newhq`,
  * `classichq`, `classic`, `dash`) stay so a preview link is not redirected off the page that reads it.
+ * `/demo?mode=mobile` stays so a shared link can open the route-business sample.
  * `/?portal=login`, `/?forgot=1`, and `/?billing=*` keep their full query.
  */
 const POWERED_BY_QUERY = "?utm_source=booking_page&utm_medium=referral&utm_campaign=powered_by";
@@ -136,6 +137,10 @@ function marketingSearch(url: URL, path: string): string {
       strippedTracking = true;
     }
   }
+  // Shared outreach link. Any other params on /demo still collapse away.
+  if (path === "/demo" && (params.get("mode") || "").trim().toLowerCase() === "mobile") {
+    return url.search === "?mode=mobile" ? url.search : "?mode=mobile";
+  }
   const unknown = [...params.keys()].some((key) => !DASHBOARD_QUERY.has(key.toLowerCase()));
   if (unknown) return params.get("demo") === "1" ? "?demo=1" : "";
   if (!strippedTracking) return url.search;
@@ -146,6 +151,7 @@ function marketingSearch(url: URL, path: string): string {
 /**
  * Returns the absolute URL to 301 to, or null when the request is already canonical.
  * Marketing pages and the home page drop tracking query params. `demo=1` stays.
+ * `/demo?mode=mobile` stays so a shared link opens the route-business sample.
  * The home page keeps the booking-page referral query
  * `?utm_source=booking_page&utm_medium=referral&utm_campaign=powered_by`.
  * `/?portal=login`, `/?forgot=1`, and `/?billing=*` keep their full query.

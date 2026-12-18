@@ -4,8 +4,19 @@ import { describe, expect, it } from "vitest";
 import { handleRequest, type SchediEnv } from "../worker/handler";
 import { MARKETING_PAGES } from "../worker/content";
 import { renderMarketingPage } from "../worker/render";
-import { DEMO_SCRIPT_PATH, DEMO_SIGNUP_HREF, renderDemoBookingScript } from "../worker/demo-booking";
+import {
+  DEMO_MOBILE_HOME,
+  DEMO_MOBILE_LEDE,
+  DEMO_MOBILE_MONDAY,
+  DEMO_MOBILE_REQUEST,
+  DEMO_MOBILE_SUGGESTIONS,
+  DEMO_MOBILE_TODAY,
+  DEMO_SCRIPT_PATH,
+  DEMO_SIGNUP_HREF,
+  renderDemoBookingScript,
+} from "../worker/demo-booking";
 import { signupAttributionRef } from "../workers/schedi-email-worker/src/signup-ref.js";
+import { buildDayRouteLinks } from "../workers/schedi-email-worker/src/route-links.js";
 
 const chrome = ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find((path) => existsSync(path));
 
@@ -79,6 +90,119 @@ function click(panel: FakeEl, name: string, value: string) {
   const listener = panel.listeners.click;
   if (!listener) throw new Error("demo panel has no click listener");
   listener({ target });
+}
+
+function clockMins(label: string): number {
+  const match = /^\s*(\d{1,2}):(\d{2})\s*(AM|PM)\s*$/i.exec(label);
+  if (!match) return 0;
+  let hour = Number(match[1]);
+  const minute = Number(match[2]);
+  const suffix = match[3].toUpperCase();
+  if (suffix === "PM" && hour !== 12) hour += 12;
+  if (suffix === "AM" && hour === 12) hour = 0;
+  return hour * 60 + minute;
+}
+
+function mondayAddresses(confirmedTime = ""): string[] {
+  const stops = DEMO_MOBILE_MONDAY.map((stop) => ({ time: stop.time, address: stop.address }));
+  if (confirmedTime) stops.push({ time: confirmedTime, address: DEMO_MOBILE_REQUEST.address });
+  stops.sort((a, b) => clockMins(a.time) - clockMins(b.time));
+  return stops.map((stop) => stop.address);
+}
+
+function unescapeHtml(value: string): string {
+  return value
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">");
+}
+
+function daySection(html: string, day: string): string {
+  const marker = `data-day-route="${day}"`;
+  const start = html.indexOf(marker);
+  if (start < 0) throw new Error(`missing ${day} route section`);
+  const rest = html.slice(start + marker.length);
+  const next = rest.search(/data-day-route="/);
+  return next === -1 ? rest : rest.slice(0, next);
+}
+
+function routeHref(html: string, day: string, which: "google" | "apple"): string {
+  const section = daySection(html, day);
+  const match = section.match(new RegExp(`data-route="${which}" href="([^"]+)"`));
+  if (!match) throw new Error(`missing ${day} ${which} link`);
+  return unescapeHtml(match[1]);
+}
+
+function expectDayLinks(html: string, day: "monday" | "today", addresses: string[]) {
+  const built = buildDayRouteLinks(
+    addresses.map((serviceAddress) => ({ serviceAddress })),
+    { homeAddress: DEMO_MOBILE_HOME, mobile: false },
+  );
+  expect(built.legs).toHaveLength(1);
+  expect(routeHref(html, day, "google")).toBe(built.legs[0].googleHref);
+  expect(routeHref(html, day, "apple")).toBe(built.legs[0].appleHref);
+  const section = unescapeHtml(daySection(html, day));
+  expect(section).toContain(built.legs[0].googleLabel);
+  expect(section).toContain(built.legs[0].appleLabel);
+  expect(section).toContain('target="_blank"');
+  expect(section).toContain('rel="noopener noreferrer"');
+}
+
+function openTag(html: string, id: string): string {
+  const match = html.match(new RegExp(`<(?:div|a) id="${id}"[^>]*>`));
+  return match ? match[0] : "";
+}
+
+function bootDemo(search: string, hash = "") {
+  const root = element("demo-book");
+  const panel = element("demo-panel");
+  panel.parentNode = root;
+  for (const step of ["service", "time", "confirm"]) {
+    const item = element();
+    item.setAttribute("data-step", step);
+    item.parentNode = root;
+    root.children.push(item);
+  }
+  const shell = element("demo-shell");
+  const standard = element("demo-standard");
+  const mobile = element("demo-mobile");
+  const routePanel = element("demo-route-panel");
+  const tabStandard = element("demo-mode-standard");
+  const tabMobile = element("demo-mode-mobile");
+  const viewOwner = element("demo-view-owner");
+  const viewClient = element("demo-view-client");
+  const ids: Record<string, FakeEl> = {
+    "demo-book": root,
+    "demo-panel": panel,
+    "demo-shell": shell,
+    "demo-standard": standard,
+    "demo-mobile": mobile,
+    "demo-route-panel": routePanel,
+    "demo-mode-standard": tabStandard,
+    "demo-mode-mobile": tabMobile,
+    "demo-view-owner": viewOwner,
+    "demo-view-client": viewClient,
+  };
+  const document = {
+    readyState: "complete",
+    getElementById(id: string) {
+      return ids[id] || null;
+    },
+    addEventListener() {},
+  };
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "location");
+  Object.defineProperty(globalThis, "location", { configurable: true, writable: true, value: { search, hash } });
+  try {
+    // The script is a string built for the browser. Run that string, not a second copy of the flow.
+    // eslint-disable-next-line no-new-func
+    new Function("document", renderDemoBookingScript())(document);
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "location", previous);
+    else delete (globalThis as { location?: Location }).location;
+  }
+  return { root, panel, shell, standard, mobile, routePanel, tabStandard, tabMobile, viewOwner, viewClient };
 }
 
 describe("sample booking demo", () => {
@@ -172,6 +296,132 @@ describe("sample booking demo", () => {
     expect(root.children.find((item) => item.getAttribute("data-step") === "confirm")?.getAttribute("aria-current")).toBe("step");
   });
 
+  it("links the mobile route sample from /demo and keeps ?mode=mobile", async () => {
+    const standard = await handleRequest(new Request("https://schedi.app/demo"), env(), ctx());
+    expect(standard.status).toBe(200);
+    const standardHtml = await standard.text();
+    expect(standardHtml).toContain("Mobile / Route Business");
+    expect(standardHtml).toContain('href="/demo?mode=mobile"');
+    expect(standardHtml).toContain("Apex Mobile Detailing");
+    expect(openTag(standardHtml, "demo-mobile")).toContain("hidden");
+    expect(openTag(standardHtml, "demo-standard")).not.toContain("hidden");
+    expect(openTag(standardHtml, "demo-mode-mobile")).toContain('aria-selected="false"');
+
+    const mobile = await handleRequest(new Request("https://schedi.app/demo?mode=mobile"), env(), ctx());
+    expect(mobile.status).toBe(200);
+    expect(mobile.headers.get("location")).toBeNull();
+    const html = await mobile.text();
+    expect(html).toContain(DEMO_MOBILE_LEDE);
+    expect(html).toContain("Apex Mobile Detailing");
+    expect(html).toContain("Fresh Cuts Studio");
+    expect(openTag(html, "demo-standard")).toContain("hidden");
+    expect(openTag(html, "demo-mobile")).not.toContain("hidden");
+    expect(openTag(html, "demo-mode-mobile")).toContain('aria-selected="true"');
+
+    const scriptRes = await handleRequest(new Request(`https://schedi.app${DEMO_SCRIPT_PATH}`), env(), ctx());
+    const script = await scriptRes.text();
+    expect(script).not.toContain("fetch(");
+    expect(script).not.toContain("/api/bookings");
+    expect(script).not.toContain("/api/route");
+    expect(script).not.toContain("mapbox");
+    expect(script).not.toContain("firestore");
+    expect(script).not.toContain("googleapis");
+
+    const messy = await handleRequest(new Request("https://schedi.app/demo?mode=Mobile&utm_source=outreach"), env(), ctx());
+    expect(messy.status).toBe(301);
+    expect(messy.headers.get("location")).toBe("https://schedi.app/demo?mode=mobile");
+
+    const www = await handleRequest(new Request("https://www.schedi.app/demo?mode=mobile"), env(), ctx());
+    expect(www.status).toBe(301);
+    expect(www.headers.get("location")).toBe("https://schedi.app/demo?mode=mobile");
+
+    const pricing = await handleRequest(new Request("https://schedi.app/pricing?mode=mobile"), env(), ctx());
+    expect(pricing.status).toBe(301);
+    expect(pricing.headers.get("location")).toBe("https://schedi.app/pricing");
+  });
+
+  it("places the pending stop on Monday and rebuilds the day route", () => {
+    const demo = bootDemo("?mode=mobile");
+    expect(demo.standard.getAttribute("hidden")).toBe("");
+    expect(demo.mobile.getAttribute("hidden")).toBeNull();
+    expect(demo.tabMobile.getAttribute("aria-selected")).toBe("true");
+    expect(demo.routePanel.innerHTML).toContain("Riley Santos");
+    expect(demo.routePanel.innerHTML).toContain("East Providence");
+    expect(demo.routePanel.innerHTML).toContain("Morning, Afternoon");
+    expect(demo.routePanel.innerHTML).toContain("Schedule time");
+    expect(demo.routePanel.innerHTML).toContain("25 Dorrance St, Providence, RI 02903");
+    expectDayLinks(demo.routePanel.innerHTML, "monday", mondayAddresses());
+    expectDayLinks(demo.routePanel.innerHTML, "today", DEMO_MOBILE_TODAY.map((stop) => stop.address));
+    expect(routeHref(demo.routePanel.innerHTML, "monday", "google")).not.toContain(encodeURIComponent(DEMO_MOBILE_REQUEST.address));
+
+    click(demo.routePanel, "data-schedule", DEMO_MOBILE_REQUEST.id);
+    expect(demo.routePanel.innerHTML).toContain("Best route fit");
+    expect(demo.routePanel.innerHTML).toContain(`${DEMO_MOBILE_SUGGESTIONS[0].time} · ${DEMO_MOBILE_SUGGESTIONS[0].summary}`);
+    expect(demo.routePanel.innerHTML).toContain("2:15 PM");
+    expect(demo.routePanel.innerHTML).toContain("5:00 PM");
+    expect(demo.routePanel.innerHTML).toContain("Confirm &amp; notify client");
+
+    click(demo.routePanel, "data-confirm", "schedule");
+    expect(demo.routePanel.innerHTML).toContain("Pick a suggested time.");
+    expect(demo.routePanel.innerHTML).not.toContain("Client notified");
+
+    click(demo.routePanel, "data-suggest", "10:30 AM");
+    expect(demo.routePanel.innerHTML).toContain('aria-pressed="true"');
+    expect(demo.routePanel.innerHTML).toContain('value="10:30"');
+
+    click(demo.routePanel, "data-confirm", "schedule");
+    expect(demo.routePanel.innerHTML).toContain("Confirmed for Monday 10:30 AM · Client notified");
+    expect(demo.routePanel.innerHTML).not.toContain(">Schedule time<");
+    expectDayLinks(demo.routePanel.innerHTML, "monday", mondayAddresses("10:30 AM"));
+    const google = new URL(routeHref(demo.routePanel.innerHTML, "monday", "google"));
+    expect(google.searchParams.get("origin")).toBe(DEMO_MOBILE_HOME);
+    expect(google.searchParams.get("destination")).toBe("45 Broad St, Pawtucket, RI 02860");
+    expect(google.searchParams.get("waypoints")).toBe(
+      ["25 Dorrance St, Providence, RI 02903", DEMO_MOBILE_REQUEST.address, "100 Westminster St, Providence, RI 02903"].join("|"),
+    );
+    expect(google.searchParams.get("travelmode")).toBe("driving");
+    const apple = new URL(routeHref(demo.routePanel.innerHTML, "monday", "apple"));
+    expect(apple.searchParams.get("source")).toBe(DEMO_MOBILE_HOME);
+    expect(apple.searchParams.get("destination")).toBe("45 Broad St, Pawtucket, RI 02860");
+    expect(apple.searchParams.getAll("waypoint")).toEqual([
+      "25 Dorrance St, Providence, RI 02903",
+      DEMO_MOBILE_REQUEST.address,
+      "100 Westminster St, Providence, RI 02903",
+    ]);
+    expectDayLinks(demo.routePanel.innerHTML, "today", DEMO_MOBILE_TODAY.map((stop) => stop.address));
+
+    click(demo.routePanel, "data-demo-reset", "1");
+    expect(demo.routePanel.innerHTML).not.toContain("Client notified");
+    expect(demo.routePanel.innerHTML).toContain("Schedule time");
+    expectDayLinks(demo.routePanel.innerHTML, "monday", mondayAddresses());
+    expect(routeHref(demo.routePanel.innerHTML, "monday", "google")).not.toContain(encodeURIComponent(DEMO_MOBILE_REQUEST.address));
+  });
+
+  it("opens the route demo from the hash and previews a client request", () => {
+    const demo = bootDemo("", "#mobile");
+    expect(demo.mobile.getAttribute("hidden")).toBeNull();
+    expect(demo.routePanel.innerHTML).toContain("Riley Santos");
+
+    click(demo.shell, "data-demo-mode", "standard");
+    expect(demo.standard.getAttribute("hidden")).toBeNull();
+    expect(demo.mobile.getAttribute("hidden")).toBe("");
+    expect(demo.tabStandard.getAttribute("aria-selected")).toBe("true");
+    expect(demo.panel.innerHTML).toContain("Classic cut");
+
+    click(demo.shell, "data-demo-mode", "mobile");
+    click(demo.shell, "data-demo-view", "client");
+    expect(demo.viewClient.getAttribute("aria-selected")).toBe("true");
+    expect(demo.routePanel.innerHTML).toContain("Street address");
+    click(demo.routePanel, "data-client-send", "1");
+    expect(demo.routePanel.innerHTML).toContain("Enter the street address.");
+    click(demo.routePanel, "data-client-sample", "1");
+    click(demo.routePanel, "data-client-send", "1");
+    expect(demo.routePanel.innerHTML).toContain(DEMO_MOBILE_REQUEST.address);
+    expect(demo.routePanel.innerHTML).toContain("No time is locked.");
+    expect(demo.routePanel.innerHTML).toContain("Nothing is booked.");
+    expect(demo.routePanel.innerHTML).not.toContain("fetch(");
+  });
+
   it("keeps only a short signup ref", () => {
     expect(signupAttributionRef("demo")).toBe("demo");
     expect(signupAttributionRef(" Demo ")).toBe("demo");
@@ -237,6 +487,81 @@ describe.skipIf(!chrome)("sample booking demo in the browser", () => {
       const landed = new URL(page.url());
       expect(landed.pathname).toBe("/signup");
       expect(landed.searchParams.get("ref")).toBe("demo");
+    } finally {
+      await browser.close();
+      await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+    }
+  });
+
+  it("schedules a route stop on desktop and on a phone width", async () => {
+    const server = createServer(async (req, res) => {
+      const response = await handleRequest(new Request(`https://schedi.app${req.url || "/"}`), env(), ctx());
+      const headers: Record<string, string> = {};
+      response.headers.forEach((value, key) => {
+        if (key === "strict-transport-security") return;
+        headers[key] = value;
+      });
+      res.writeHead(response.status, headers);
+      res.end(Buffer.from(await response.arrayBuffer()));
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    const port = typeof address === "object" && address ? address.port : 0;
+    const puppeteer = await import("puppeteer-core");
+    const browser = await puppeteer.default.launch({
+      executablePath: chrome,
+      headless: true,
+      args: ["--no-sandbox", "--disable-dev-shm-usage"],
+    });
+    const page = await browser.newPage();
+    const overflow = () =>
+      page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    try {
+      for (const width of [1280, 390]) {
+        await page.setViewport({ width, height: 900 });
+        await page.goto(`http://127.0.0.1:${port}/demo?mode=mobile`, { waitUntil: "networkidle0", timeout: 20000 });
+        await page.waitForSelector("button[data-schedule]", { timeout: 5000 });
+        expect(await overflow()).toBeLessThanOrEqual(1);
+        expect(await page.$eval("#demo-mode-mobile", (el) => el.getAttribute("aria-selected"))).toBe("true");
+        expect(await page.$eval("#demo-standard", (el) => el.hasAttribute("hidden"))).toBe(true);
+        const before = await page.$eval('[data-day-route="monday"] a[data-route="google"]', (el) => el.getAttribute("href") || "");
+        expect(before).not.toContain(encodeURIComponent(DEMO_MOBILE_REQUEST.address));
+        await page.click("button[data-schedule]");
+        await page.waitForSelector('button[data-suggest="10:30 AM"]', { timeout: 5000 });
+        expect(await overflow()).toBeLessThanOrEqual(1);
+        const fit = await page.$eval(".demo-fit-summary", (el) => el.textContent || "");
+        expect(fit).toContain("10:30 AM · 10 min from prior stop (25 Dorrance St) · adds 14 min driving");
+        await page.click('button[data-suggest="10:30 AM"]');
+        await page.click('button[data-confirm="schedule"]');
+        await page.waitForSelector(".demo-banner", { timeout: 5000 });
+        const banner = await page.$eval(".demo-banner", (el) => el.textContent || "");
+        expect(banner).toBe("Confirmed for Monday 10:30 AM · Client notified");
+        expect(await overflow()).toBeLessThanOrEqual(1);
+        const after = await page.$eval('[data-day-route="monday"] a[data-route="google"]', (el) => el.getAttribute("href") || "");
+        const apple = await page.$eval('[data-day-route="monday"] a[data-route="apple"]', (el) => el.getAttribute("href") || "");
+        const googleUrl = new URL(after);
+        expect(googleUrl.searchParams.get("origin")).toBe(DEMO_MOBILE_HOME);
+        expect(googleUrl.searchParams.get("waypoints")).toContain("430 Waterman Ave, East Providence, RI 02914");
+        expect(apple).toContain("maps.apple.com");
+        expect(new URL(apple).searchParams.getAll("waypoint")).toContain(DEMO_MOBILE_REQUEST.address);
+        const target = await page.$eval('[data-day-route="monday"] a[data-route="google"]', (el) => el.getAttribute("target"));
+        expect(target).toBe("_blank");
+        await page.click("[data-demo-reset]");
+        await page.waitForSelector("button[data-schedule]", { timeout: 5000 });
+        expect(await page.$(".demo-banner")).toBeNull();
+      }
+      await page.click("#demo-view-client");
+      await page.waitForSelector("#demo-client-address", { timeout: 5000 });
+      await page.type("#demo-client-address", "430 Waterman Ave, East Providence, RI 02914");
+      await page.click("[data-client-send]");
+      const preview = await page.$eval("#demo-route-panel", (el) => el.textContent || "");
+      expect(preview).toContain("No time is locked.");
+      expect(preview).toContain("Nothing is booked.");
+      await page.click("#demo-mode-standard");
+      await page.waitForSelector("button[data-service='cut']", { timeout: 5000 });
+      expect(page.url()).toContain("/demo");
+      expect(page.url()).not.toContain("mode=mobile");
+      expect(await page.$eval("#demo-panel", (el) => el.textContent || "")).toContain("Classic cut");
     } finally {
       await browser.close();
       await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
