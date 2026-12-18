@@ -1363,10 +1363,12 @@ html.schedi-light body.schedi-newdash .roster-sheet-actions > button.sd-act.sd-a
     box-shadow: var(--sd-shadow);
 }
 #tenantPortalSection.schedi-newdash #rosterListWrap { border: 1px solid var(--sd-line); border-radius: 16px; }
-/* The roster card's blur would trap the fixed ⋮ menu inside the scrolled card. */
+/* A card blur traps position:fixed menus inside the card, so the ⋮ menu
+   lands in the middle of the screen instead of on the button. */
 #tenantPortalSection.schedi-newdash #tenantSectionRoster,
 #tenantPortalSection.schedi-newdash #tenantSectionClients,
-#tenantPortalSection.schedi-newdash #tenantSectionWaitlist {
+#tenantPortalSection.schedi-newdash #tenantSectionWaitlist,
+#tenantPortalSection.schedi-newdash #tenantSectionServices {
     background: var(--sd-panel);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -5647,6 +5649,10 @@ html.schedi-light #tenantPortalSection:not(.schedi-newdash) .roster-paid-figure 
 #tenantPortalSection #tenantServicesGrid .sd-svc-more {
     flex: 0 0 auto;
 }
+#tenantPortalSection:not(.schedi-newdash) #tenantSectionServices {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
 #tenantPortalSection #tenantServicesGrid .sd-svc-grip,
 #tenantPortalSection:not(.schedi-newdash) #tenantServicesGrid .sd-svc-more > summary {
     list-style: none;
@@ -6661,7 +6667,7 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
                         <p class="text-xs text-slate-400">Enable or disable payment methods made available to clients during checkout.</p>
                     </div>
 
-                    <form onsubmit="handleSaveTenantPayments(event)" class="space-y-4 text-xs">
+                    <form id="tenantPaymentsForm" novalidate onsubmit="handleSaveTenantPayments(event)" class="space-y-4 text-xs">
                         <div class="sd-pay-settings">
                         <div class="sd-pay-methods space-y-4">
                         <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800">
@@ -6810,15 +6816,15 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
                                     <span class="sd-pay-switch-title font-bold text-white" id="tenantDepositLabel">Appointment deposit</span>
                                     <span id="tenantDepositNote" class="sd-pay-switch-note text-slate-400">Pro only. Off unless you turn it on. If a client chooses card, they pay this deposit before the appointment is confirmed. Card is not required — Cash App, Zelle, Venmo, PayPal, and pay at the appointment stay available. The rest is due at the appointment. Percent deposits skip services with no price set.</span>
                                 </span>
-                                <input type="checkbox" id="tenantDepositEnabled" class="sd-pay-switch" role="switch" aria-checked="false" aria-labelledby="tenantDepositLabel">
+                                <input type="checkbox" id="tenantDepositEnabled" class="sd-pay-switch" role="switch" aria-checked="false" aria-labelledby="tenantDepositLabel" onchange="syncDepositValueField()">
                             </label>
                             <div class="sd-pay-radios" role="radiogroup" aria-label="Deposit amount">
-                                <label class="sd-pay-radio" for="tenantDepositTypePercent"><input type="radio" name="tenantDepositType" id="tenantDepositTypePercent" value="percent" checked> Percent of the service price</label>
-                                <label class="sd-pay-radio" for="tenantDepositTypeFixed"><input type="radio" name="tenantDepositType" id="tenantDepositTypeFixed" value="fixed"> Fixed dollar amount</label>
+                                <label class="sd-pay-radio" for="tenantDepositTypePercent"><input type="radio" name="tenantDepositType" id="tenantDepositTypePercent" value="percent" checked onchange="syncDepositValueField()"> Percent of the service price</label>
+                                <label class="sd-pay-radio" for="tenantDepositTypeFixed"><input type="radio" name="tenantDepositType" id="tenantDepositTypeFixed" value="fixed" onchange="syncDepositValueField()"> Fixed dollar amount</label>
                             </div>
                             <div>
-                                <label id="tenantDepositValueLabel" class="block text-[11px] text-slate-400 mb-1" for="tenantDepositValue">Percent</label>
-                                <input type="number" id="tenantDepositValue" min="0" max="100" step="1" value="0" class="w-full px-3 py-2 rounded-lg glass-input font-mono">
+                                <label id="tenantDepositValueLabel" class="block text-[11px] text-slate-400 mb-1" for="tenantDepositValue">Percent (%)</label>
+                                <input type="number" id="tenantDepositValue" min="1" max="100" step="1" value="0" placeholder="50" inputmode="decimal" class="w-full px-3 py-2 rounded-lg glass-input font-mono">
                             </div>
                             <div id="tenantDepositScopeBox" class="space-y-2" hidden>
                                 <div class="sd-pay-switch-title font-bold text-white">Which services need a deposit</div>
@@ -10246,6 +10252,47 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
             }
             return '';
         }
+
+        function depositValueFieldState(type, enabled) {
+            var fixed = type === 'fixed';
+            var on = enabled !== false;
+            return {
+                label: fixed ? 'Amount ($)' : 'Percent (%)',
+                min: !on ? '0' : (fixed ? '0.01' : '1'),
+                max: fixed ? '100000' : '100',
+                step: fixed ? '0.01' : '1',
+                placeholder: fixed ? '150.00' : '50'
+            };
+        }
+
+        function depositValueRejection(type, raw, enabled) {
+            if (!enabled) return '';
+            var n = Number(raw);
+            if (!isFinite(n) || n < 0) return 'Enter a deposit amount.';
+            if (type === 'fixed') {
+                if (n < 0.5) return 'A fixed deposit must be at least $0.50.';
+                if (n > 100000) return 'A fixed deposit must be $100,000 or less.';
+                return '';
+            }
+            if (n <= 0 || n > 100) return 'Enter a deposit percent from 1 to 100.';
+            return '';
+        }
+
+        window.syncDepositValueField = function () {
+            var fixedEl = document.getElementById('tenantDepositTypeFixed');
+            var enabledEl = document.getElementById('tenantDepositEnabled');
+            var fixed = !!(fixedEl && fixedEl.checked);
+            var enabled = !!(enabledEl && enabledEl.checked);
+            var state = depositValueFieldState(fixed ? 'fixed' : 'percent', enabled);
+            var label = document.getElementById('tenantDepositValueLabel');
+            var input = document.getElementById('tenantDepositValue');
+            if (label) label.textContent = state.label;
+            if (!input) return;
+            input.min = state.min;
+            input.max = state.max;
+            input.step = state.step;
+            input.placeholder = state.placeholder;
+        };
 
         window.syncCancelFeeValueField = function () {
             var fixed = document.getElementById('tenantCancelFeeTypeFixed') && document.getElementById('tenantCancelFeeTypeFixed').checked;
@@ -17621,6 +17668,69 @@ function schediQrCardPixels(text, color) {
             return false;
         };
 
+        function anchorMoreMenu(rect, menu, viewport) {
+            var width = Math.max((menu && menu.width) || 0, 180);
+            var viewWidth = viewport && viewport.width || 0;
+            var viewHeight = viewport && viewport.height || 0;
+            var sidebar = viewWidth >= 860 ? 244 : 0;
+            var topLimit = 72;
+            var bottomGap = viewWidth >= 860 ? 12 : 96;
+            var leftLimit = sidebar + 8;
+            var rightLimit = viewWidth - 8;
+            var bottomLimit = viewHeight - bottomGap;
+            var left = rect.right - width;
+            if (left < leftLimit) left = rect.left;
+            if (left + width > rightLimit) left = Math.max(leftLimit, rightLimit - width);
+            var natural = (menu && (menu.scrollHeight || menu.height)) || 220;
+            var spaceBelow = bottomLimit - (rect.bottom + 6);
+            var spaceAbove = rect.top - 6 - topLimit;
+            var openUp = spaceBelow < natural && spaceAbove > spaceBelow;
+            var room = Math.max(96, openUp ? spaceAbove : spaceBelow);
+            var maxHeight = Math.min(320, Math.floor(room));
+            var height = Math.min(natural, room);
+            var top = openUp ? rect.top - height - 6 : rect.bottom + 6;
+            var buttonVisible = rect.bottom > topLimit && rect.top < bottomLimit;
+            if (buttonVisible) {
+                if (top < topLimit) top = topLimit;
+                if (top + height > bottomLimit) top = Math.max(topLimit, bottomLimit - height);
+            }
+            return { left: Math.round(left), top: Math.round(top), maxHeight: maxHeight, width: width, openUp: openUp };
+        }
+
+        function offsetFixedMenu(placed, origin) {
+            var x = origin && origin.x || 0;
+            var y = origin && origin.y || 0;
+            return {
+                left: Math.round(placed.left - x),
+                top: Math.round(placed.top - y),
+                maxHeight: placed.maxHeight,
+                width: placed.width,
+                openUp: placed.openUp
+            };
+        }
+
+        function fixedMenuOrigin(fromEl) {
+            var el = fromEl && fromEl.parentElement;
+            while (el && el !== document.body && el !== document.documentElement) {
+                var style = window.getComputedStyle(el);
+                var backdrop = style.backdropFilter || style.webkitBackdropFilter || '';
+                var contain = style.contain || '';
+                var will = style.willChange || '';
+                var traps = (style.transform && style.transform !== 'none')
+                    || (style.filter && style.filter !== 'none')
+                    || (backdrop && backdrop !== 'none')
+                    || (style.perspective && style.perspective !== 'none')
+                    || /(paint|layout|strict|content)/.test(contain)
+                    || /(transform|filter|backdrop)/.test(will);
+                if (traps) {
+                    var box = el.getBoundingClientRect();
+                    return { x: box.left, y: box.top };
+                }
+                el = el.parentElement;
+            }
+            return { x: 0, y: 0 };
+        }
+
         window.placeSchediMoreMenu = function (details) {
             if (!details || !details.classList || !details.classList.contains('sd-more')) return;
             var summary = details.querySelector('summary');
@@ -17642,31 +17752,16 @@ function schediQrCardPixels(text, color) {
             menu.style.maxHeight = '';
             menu.style.zIndex = '45';
             var rect = summary.getBoundingClientRect();
-            var width = Math.max(menu.offsetWidth || 0, 180);
-            var sidebar = window.innerWidth >= 860 ? 244 : 0;
-            var topLimit = 72;
-            var bottomGap = window.innerWidth >= 860 ? 12 : 96;
-            var leftLimit = sidebar + 8;
-            var rightLimit = window.innerWidth - 8;
-            var bottomLimit = window.innerHeight - bottomGap;
-            var left = rect.right - width;
-            if (left < leftLimit) left = rect.left;
-            if (left + width > rightLimit) left = Math.max(leftLimit, rightLimit - width);
-            var natural = menu.scrollHeight || menu.offsetHeight || 220;
-            var spaceBelow = bottomLimit - (rect.bottom + 6);
-            var spaceAbove = rect.top - 6 - topLimit;
-            var openUp = spaceBelow < natural && spaceAbove > spaceBelow;
-            var room = Math.max(96, openUp ? spaceAbove : spaceBelow);
-            menu.style.maxHeight = Math.min(320, Math.floor(room)) + 'px';
-            var height = menu.offsetHeight || Math.min(natural, room);
-            var top = openUp ? rect.top - height - 6 : rect.bottom + 6;
-            var buttonVisible = rect.bottom > topLimit && rect.top < bottomLimit;
-            if (buttonVisible) {
-                if (top < topLimit) top = topLimit;
-                if (top + height > bottomLimit) top = Math.max(topLimit, bottomLimit - height);
+            var view = { width: window.innerWidth, height: window.innerHeight };
+            var placed = anchorMoreMenu(rect, { width: menu.offsetWidth, scrollHeight: menu.scrollHeight || menu.offsetHeight || 220 }, view);
+            menu.style.maxHeight = placed.maxHeight + 'px';
+            var used = menu.offsetHeight;
+            if (used && used < (menu.scrollHeight || used)) {
+                placed = anchorMoreMenu(rect, { width: placed.width, height: used, scrollHeight: used }, view);
             }
-            menu.style.left = Math.round(left) + 'px';
-            menu.style.top = Math.round(top) + 'px';
+            var at = offsetFixedMenu(placed, fixedMenuOrigin(menu));
+            menu.style.left = at.left + 'px';
+            menu.style.top = at.top + 'px';
             menu.style.visibility = 'visible';
         };
 
@@ -24089,14 +24184,11 @@ function schediQrCardPixels(text, color) {
             if (depFixed) depFixed.checked = dep.type === 'fixed';
             if (depPercent) depPercent.disabled = !proPlan;
             if (depFixed) depFixed.disabled = !proPlan;
+            if (typeof syncDepositValueField === 'function') syncDepositValueField();
             if (depValue) {
                 depValue.disabled = !proPlan;
                 depValue.value = dep.type === 'fixed' ? String(dep.amount || 0) : String(dep.percent || 0);
-                depValue.max = dep.type === 'fixed' ? '100000' : '100';
-                depValue.step = dep.type === 'fixed' ? '0.01' : '1';
             }
-            var depLabel = document.getElementById('tenantDepositValueLabel');
-            if (depLabel) depLabel.textContent = dep.type === 'fixed' ? 'Fixed amount (USD)' : 'Percent of the service price';
             if (depNote) depNote.textContent = proPlan
                 ? 'Off unless you turn it on. Choose all services or only selected services. If a client chooses a method that takes a deposit, they pay it before the appointment is confirmed. Card is not required. The rest is due at the appointment.'
                 : 'Card deposits are on Pro only. Free and Starter cannot turn this on.';
@@ -26925,7 +27017,22 @@ function schediQrCardPixels(text, color) {
 
 
         window.handleSaveTenantPayments = function(e) {
-            e.preventDefault();
+            if (e && e.preventDefault) e.preventDefault();
+            if (typeof syncDepositValueField === 'function') syncDepositValueField();
+            var payForm = e && e.target && e.target.tagName === 'FORM' ? e.target : null;
+            if (!payForm) {
+                var depField = document.getElementById('tenantDepositValue');
+                payForm = depField && depField.form ? depField.form : null;
+            }
+            if (payForm && typeof payForm.checkValidity === 'function' && !payForm.checkValidity()) {
+                if (typeof payForm.reportValidity === 'function') payForm.reportValidity();
+                var badField = payForm.querySelector(':invalid');
+                var badMsg = badField && badField.id === 'tenantDepositValue'
+                    ? 'Check the deposit amount. Percent is 1 to 100. A fixed dollar amount can be more than $100.'
+                    : 'Check the highlighted field, then save again.';
+                showToast(badMsg, 'error');
+                return;
+            }
             const tenant = getTenant();
             if (!tenant) return;
             ensurePaymentGateways(tenant);
@@ -26980,12 +27087,11 @@ function schediQrCardPixels(text, color) {
                 }
                 wantDeposit = false;
             }
-            if (wantDeposit && depType === 'percent' && (depRaw <= 0 || depRaw > 100)) {
-                showToast('Enter a deposit percent from 1 to 100.', 'error');
-                return;
-            }
-            if (wantDeposit && depType === 'fixed' && depRaw < 0.5) {
-                showToast('A fixed deposit must be at least $0.50.', 'error');
+            var depReject = depositValueRejection(depType, depRaw, wantDeposit);
+            if (depReject) {
+                showToast(depReject, 'error');
+                var depInput = document.getElementById('tenantDepositValue');
+                if (depInput && typeof depInput.reportValidity === 'function') depInput.reportValidity();
                 return;
             }
             depSettings.enabled = wantDeposit;
@@ -31509,8 +31615,8 @@ function schediQrCardPixels(text, color) {
                 </div>
 
                 <div id="depositNoticeBox" class="hidden p-3 rounded-xl bg-indigo-950/40 border border-indigo-500/40 text-xs space-y-1">
-                    <div class="font-bold text-white">Card deposit, if you choose card</div>
-                    <p class="text-slate-300">If you pay by card, a deposit of <strong id="depositDueLabel" class="text-emerald-400"></strong> is due now. The rest (<strong id="depositBalanceLabel" class="text-white"></strong>) is due at the appointment. Card is optional. Cash App, Zelle, Venmo, PayPal, and pay at the appointment stay available.</p>
+                    <div class="font-bold text-white">Deposit required</div>
+                    <p class="text-slate-300">A deposit of <strong id="depositDueLabel" class="text-emerald-400"></strong> is due before the appointment is confirmed. The rest (<strong id="depositBalanceLabel" class="text-white"></strong>) is due at the appointment.</p>
                 </div>
 
                 <div id="noPricePayNote" class="pub-note hidden p-3 rounded-xl text-xs" role="status">
@@ -33565,6 +33671,53 @@ function paintBizHeader() {
             box.classList.remove('hidden');
         }
 
+        function depositNoticeMethodNames() {
+            var map = publicDepositMethodMap();
+            var names = [];
+            if (map.card) names.push('card');
+            if (map.cashapp) names.push('Cash App');
+            if (map.zelle) names.push('Zelle');
+            if (map.venmo) names.push('Venmo');
+            if (map.paypal) names.push('PayPal');
+            return names;
+        }
+
+        function joinDepositMethods(names) {
+            if (!names || !names.length) return '';
+            if (names.length === 1) return names[0];
+            if (names.length === 2) return names[0] + ' or ' + names[1];
+            return names.slice(0, -1).join(', ') + ', or ' + names[names.length - 1];
+        }
+
+        function depositNoticeFallback() {
+            var names = depositNoticeMethodNames();
+            var cardOn = names.indexOf('card') !== -1;
+            var due = '<strong id="depositDueLabel" class="text-emerald-400"></strong>';
+            var rest = '<strong id="depositBalanceLabel" class="text-white"></strong>';
+            if (cardOn && names.length === 1) {
+                return {
+                    head: 'Card deposit, if you choose card',
+                    body: 'If you pay by card, a deposit of ' + due + ' is due now. The rest (' + rest + ') is due at the appointment. Card is optional. Other ways to pay stay available.'
+                };
+            }
+            if (cardOn) {
+                return {
+                    head: 'Deposit required',
+                    body: 'If you pay by ' + joinDepositMethods(names) + ', a deposit of ' + due + ' is due now. The rest (' + rest + ') is due at the appointment. Card is optional.'
+                };
+            }
+            if (names.length) {
+                return {
+                    head: 'Deposit required',
+                    body: 'If you pay by ' + joinDepositMethods(names) + ', a deposit of ' + due + ' is due now. The rest (' + rest + ') is due at the appointment.'
+                };
+            }
+            return {
+                head: 'Deposit required',
+                body: 'A deposit of ' + due + ' is due before the appointment is confirmed. The rest (' + rest + ') is due at the appointment.'
+            };
+        }
+
         function updatePayAmounts() {
             var price = cartPrice();
             var quote = quoteDeposit(price);
@@ -33575,12 +33728,6 @@ function paintBizHeader() {
             var noPriceNote = document.getElementById('noPricePayNote');
             var manualPay = selectedPay === 'cashapp' || selectedPay === 'zelle' || selectedPay === 'venmo' || selectedPay === 'paypal';
             var depositHere = manualPay && quote.required && publicMethodAcceptsDeposit(selectedPay);
-            if (box && !box.dataset.defaultCopy) {
-                var copy0 = box.querySelector('p');
-                var head0 = box.querySelector('.font-bold');
-                if (copy0) box.dataset.defaultCopy = copy0.innerHTML;
-                if (head0) box.dataset.defaultHead = head0.textContent;
-            }
             if (box) {
                 var head = box.querySelector('.font-bold');
                 var copy = box.querySelector('p');
@@ -33589,9 +33736,10 @@ function paintBizHeader() {
                     copy.innerHTML = 'Send <strong id="depositDueLabel" class="text-emerald-400"></strong> now using the handle below. The rest (<strong id="depositBalanceLabel" class="text-white"></strong>) is due at the appointment. This stays unpaid until the business marks it paid.';
                     due = document.getElementById('depositDueLabel');
                     bal = document.getElementById('depositBalanceLabel');
-                } else if (copy && box.dataset.defaultCopy) {
-                    if (head) head.textContent = box.dataset.defaultHead || 'Card deposit, if you choose card';
-                    copy.innerHTML = box.dataset.defaultCopy;
+                } else if (copy) {
+                    var fallback = depositNoticeFallback();
+                    if (head) head.textContent = fallback.head;
+                    copy.innerHTML = fallback.body;
                     due = document.getElementById('depositDueLabel');
                     bal = document.getElementById('depositBalanceLabel');
                 }

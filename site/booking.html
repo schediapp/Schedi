@@ -725,8 +725,8 @@
                 </div>
 
                 <div id="depositNoticeBox" class="hidden p-3 rounded-xl bg-indigo-950/40 border border-indigo-500/40 text-xs space-y-1">
-                    <div class="font-bold text-white">Card deposit, if you choose card</div>
-                    <p class="text-slate-300">If you pay by card, a deposit of <strong id="depositDueLabel" class="text-emerald-400"></strong> is due now. The rest (<strong id="depositBalanceLabel" class="text-white"></strong>) is due at the appointment. Card is optional. Cash App, Zelle, Venmo, PayPal, and pay at the appointment stay available.</p>
+                    <div class="font-bold text-white">Deposit required</div>
+                    <p class="text-slate-300">A deposit of <strong id="depositDueLabel" class="text-emerald-400"></strong> is due before the appointment is confirmed. The rest (<strong id="depositBalanceLabel" class="text-white"></strong>) is due at the appointment.</p>
                 </div>
 
                 <div id="noPricePayNote" class="pub-note hidden p-3 rounded-xl text-xs" role="status">
@@ -2781,6 +2781,53 @@ function paintBizHeader() {
             box.classList.remove('hidden');
         }
 
+        function depositNoticeMethodNames() {
+            var map = publicDepositMethodMap();
+            var names = [];
+            if (map.card) names.push('card');
+            if (map.cashapp) names.push('Cash App');
+            if (map.zelle) names.push('Zelle');
+            if (map.venmo) names.push('Venmo');
+            if (map.paypal) names.push('PayPal');
+            return names;
+        }
+
+        function joinDepositMethods(names) {
+            if (!names || !names.length) return '';
+            if (names.length === 1) return names[0];
+            if (names.length === 2) return names[0] + ' or ' + names[1];
+            return names.slice(0, -1).join(', ') + ', or ' + names[names.length - 1];
+        }
+
+        function depositNoticeFallback() {
+            var names = depositNoticeMethodNames();
+            var cardOn = names.indexOf('card') !== -1;
+            var due = '<strong id="depositDueLabel" class="text-emerald-400"></strong>';
+            var rest = '<strong id="depositBalanceLabel" class="text-white"></strong>';
+            if (cardOn && names.length === 1) {
+                return {
+                    head: 'Card deposit, if you choose card',
+                    body: 'If you pay by card, a deposit of ' + due + ' is due now. The rest (' + rest + ') is due at the appointment. Card is optional. Other ways to pay stay available.'
+                };
+            }
+            if (cardOn) {
+                return {
+                    head: 'Deposit required',
+                    body: 'If you pay by ' + joinDepositMethods(names) + ', a deposit of ' + due + ' is due now. The rest (' + rest + ') is due at the appointment. Card is optional.'
+                };
+            }
+            if (names.length) {
+                return {
+                    head: 'Deposit required',
+                    body: 'If you pay by ' + joinDepositMethods(names) + ', a deposit of ' + due + ' is due now. The rest (' + rest + ') is due at the appointment.'
+                };
+            }
+            return {
+                head: 'Deposit required',
+                body: 'A deposit of ' + due + ' is due before the appointment is confirmed. The rest (' + rest + ') is due at the appointment.'
+            };
+        }
+
         function updatePayAmounts() {
             var price = cartPrice();
             var quote = quoteDeposit(price);
@@ -2791,12 +2838,6 @@ function paintBizHeader() {
             var noPriceNote = document.getElementById('noPricePayNote');
             var manualPay = selectedPay === 'cashapp' || selectedPay === 'zelle' || selectedPay === 'venmo' || selectedPay === 'paypal';
             var depositHere = manualPay && quote.required && publicMethodAcceptsDeposit(selectedPay);
-            if (box && !box.dataset.defaultCopy) {
-                var copy0 = box.querySelector('p');
-                var head0 = box.querySelector('.font-bold');
-                if (copy0) box.dataset.defaultCopy = copy0.innerHTML;
-                if (head0) box.dataset.defaultHead = head0.textContent;
-            }
             if (box) {
                 var head = box.querySelector('.font-bold');
                 var copy = box.querySelector('p');
@@ -2805,9 +2846,10 @@ function paintBizHeader() {
                     copy.innerHTML = 'Send <strong id="depositDueLabel" class="text-emerald-400"></strong> now using the handle below. The rest (<strong id="depositBalanceLabel" class="text-white"></strong>) is due at the appointment. This stays unpaid until the business marks it paid.';
                     due = document.getElementById('depositDueLabel');
                     bal = document.getElementById('depositBalanceLabel');
-                } else if (copy && box.dataset.defaultCopy) {
-                    if (head) head.textContent = box.dataset.defaultHead || 'Card deposit, if you choose card';
-                    copy.innerHTML = box.dataset.defaultCopy;
+                } else if (copy) {
+                    var fallback = depositNoticeFallback();
+                    if (head) head.textContent = fallback.head;
+                    copy.innerHTML = fallback.body;
                     due = document.getElementById('depositDueLabel');
                     bal = document.getElementById('depositBalanceLabel');
                 }
