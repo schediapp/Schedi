@@ -9,7 +9,7 @@ import { renderRobots, renderSitemap } from "../worker/render";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const root = new URL("..", import.meta.url).pathname;
-const BOOKING_TEMPLATE_SHA = "dcf555b96e9be2612593002de4449fee82d14feee084bc4c947e9228a7c7882a";
+const BOOKING_TEMPLATE_SHA = "bc6599a27780770cb63cb9c1c83cc910eda1b22987bb4615eb6cfbad87fecca5";
 const SHELL_STYLE_SHA = "7c1f1bbb7af97aa8c1e95ab8de650f6493512361a409fd083bcbe3a2c04332d6";
 
 function bookingTemplate(source: string): string {
@@ -629,7 +629,7 @@ describe("owner dashboard preview", () => {
     const moduleStart = html.indexOf('<script type="module">');
     const moduleSource = html.slice(moduleStart, html.indexOf("</script>", moduleStart));
     expect(moduleSource).toContain("if (!window.__SCHEDI_DEMO)");
-    expect(moduleSource).toContain('await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js")');
+    expect(moduleSource).toContain('await import("/vendor/firebase/11.6.1/firebase-app.js")');
     expect(moduleSource).not.toContain("import { initializeApp } from");
     const ready = html.indexOf("window.addEventListener('DOMContentLoaded'");
     const load = html.indexOf("loadState();", ready);

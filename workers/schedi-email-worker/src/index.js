@@ -66,6 +66,7 @@ import { handlePageVisitsRequest } from '../../../worker/page-visits.ts';
 import { isMedicalIndustry, resolvePhiAcknowledgment, PHI_ACK_WORDING } from './phi-ack.js';
 import { INDUSTRY_CHOICES } from './industry-presets.js';
 import { signupAttributionRef } from './signup-ref.js';
+import { applySignupAttribution, sanitizeSignupAttribution } from '../../../worker/signup-attribution.js';
 
 const ALLOWED_ORIGINS = new Set([
   'https://schedi.app',
@@ -1439,6 +1440,7 @@ function defaultSignupTenant(meta, billing) {
   if (meta.phiAcknowledgment) tenant.phiAcknowledgment = meta.phiAcknowledgment;
   const attribution = signupAttributionRef(meta && meta.signupRef);
   if (attribution) tenant.signupRef = attribution;
+  applySignupAttribution(tenant, meta && meta.signupAttribution);
   return tenant;
 }
 
@@ -1730,6 +1732,7 @@ async function handleBillingSignup(request, env, origin) {
   if (!ownerEmail || ownerEmail.indexOf('@') < 1) return json({ ok: false, error: 'owner_email_required' }, 400, origin);
   if (plan !== 'free' && plan !== 'starter' && plan !== 'pro') return json({ ok: false, error: 'invalid_plan' }, 400, origin);
   const signupRef = signupAttributionRef(data.signupRef);
+  const signupAttribution = sanitizeSignupAttribution(data.signupAttribution);
   let industry = String(data.industry || 'Services').trim().slice(0, 80);
   if (INDUSTRY_CHOICES.indexOf(industry) < 0) industry = 'Services';
   const phi = resolvePhiAcknowledgment({
@@ -1805,6 +1808,7 @@ async function handleBillingSignup(request, env, origin) {
     phiAcknowledgment: phi.phiAcknowledgment,
   };
   if (signupRef) meta.signupRef = signupRef;
+  if (signupAttribution) meta.signupAttribution = signupAttribution;
   if (!authReady(env)) {
     return json({ ok: false, error: 'auth_not_configured' }, 500, origin);
   }

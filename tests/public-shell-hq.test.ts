@@ -474,6 +474,8 @@ describe("HQ route", () => {
         extractFunction(hqHtml, "hqCountsPhase"),
         extractFunction(hqHtml, "hqCountsHoldHtml"),
         extractFunction(hqHtml, "hqActivityNumbers"),
+        extractFunction(hqHtml, "hqDashSource"),
+        extractFunction(hqHtml, "hqDashSourceHtml"),
         extractFunction(hqHtml, "hqDashBizCard"),
         owner,
       ].join("\n"),

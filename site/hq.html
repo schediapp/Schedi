@@ -36,6 +36,7 @@
         window.WebSocket = function (url) { block(url, 'WS'); return { close: function () {}, send: function () {}, addEventListener: function () {}, readyState: 3 }; };
     })();
     </script>
+    <script src="/signup-attribution.js"></script>
     <title>Schedi</title>
     <link rel="icon" href="/assets/homescreen-icon.png" type="image/png">
     <link rel="shortcut icon" href="/assets/homescreen-icon.png" type="image/png">
@@ -3099,9 +3100,9 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
         if (window.__SCHEDI_HQ_DEMO) {
             window.dispatchEvent(new Event('db_ready'));
         } else {
-        const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
-        const { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, signInAnonymously, signInWithCustomToken } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
-        const { getFirestore, doc, getDoc, onSnapshot, collection } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
+        const { initializeApp } = await import("/vendor/firebase/11.6.1/firebase-app.js");
+        const { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, signInAnonymously, signInWithCustomToken } = await import("/vendor/firebase/11.6.1/firebase-auth.js");
+        const { getFirestore, doc, getDoc, onSnapshot, collection } = await import("/vendor/firebase/11.6.1/firebase-firestore.js");
 
         // Safely parse injected configs to prevent [object Object] syntax crashes
         let firebaseConfig = {};
@@ -3426,7 +3427,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
         // Owner contact + billing fields are NOT on the public tenant docs anymore. The worker keeps them in an
         // Admin-only private doc. Signed-in owners (own business) and the agency (all) load them with
         // POST /api/profile {action:'private'}; they live in memory only (never localStorage, never the public page).
-        var SCHEDI_PRIVATE_TENANT_KEYS = ['ownerName', 'ownerEmail', 'ownerPhone', 'stripeCustomerId', 'stripeSubscriptionId', 'billingExempt', 'complimentaryPro', 'monthlyPrice', 'paymentForm', 'hqTags', 'subscriptionStatus', 'signupStartedAt', 'stripeConnectStatus', 'phiAcknowledgment', 'ownerIdleTimeoutMin', 'ownerIdleDefaultApplied'];
+        var SCHEDI_PRIVATE_TENANT_KEYS = ['ownerName', 'ownerEmail', 'ownerPhone', 'stripeCustomerId', 'stripeSubscriptionId', 'billingExempt', 'complimentaryPro', 'monthlyPrice', 'paymentForm', 'hqTags', 'subscriptionStatus', 'signupStartedAt', 'stripeConnectStatus', 'phiAcknowledgment', 'ownerIdleTimeoutMin', 'ownerIdleDefaultApplied', 'signupAttribution'];
         // HQ-only tags are saved only once the worker says it keeps them private (otherwise they stay local to this tab).
         var schediHqTagsServer = false;
         var SCHEDI_OWNER_SENTINEL = '__schedi_owner__';
@@ -6119,13 +6120,22 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 var refParam = new URLSearchParams(window.location.search || '').get('ref') || '';
                 if (/^[a-z0-9-]{1,32}$/i.test(refParam)) signupRef = refParam.toLowerCase();
             } catch (refErr) {}
+            var signupAttribution = null;
+            try {
+                if (typeof window.schediReadSignupAttribution === 'function') signupAttribution = window.schediReadSignupAttribution();
+                else {
+                    var rawAttr = window.localStorage.getItem('schedi.signupAttribution');
+                    signupAttribution = rawAttr ? JSON.parse(rawAttr) : null;
+                }
+                if (!signupAttribution || typeof signupAttribution !== 'object' || Array.isArray(signupAttribution)) signupAttribution = null;
+            } catch (attrErr) { signupAttribution = null; }
             try {
                 var res = await fetch('https://schedi.app/billing/signup', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'
                     },
-                    body: JSON.stringify({ businessName: businessName, ownerName: ownerName, ownerEmail: ownerEmail, plan: plan, industry: industry, phiAckAccepted: schediIsMedicalIndustry(industry), signupRef: signupRef })
+                    body: JSON.stringify({ businessName: businessName, ownerName: ownerName, ownerEmail: ownerEmail, plan: plan, industry: industry, phiAckAccepted: schediIsMedicalIndustry(industry), signupRef: signupRef, signupAttribution: signupAttribution })
                 });
                 var data = {};
                 try { data = await res.json(); } catch (errJson) { data = {}; }
@@ -7353,6 +7363,22 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 last: hqDashShortDate(h.lastBooking) || 'None'
             };
         }
+        function hqDashSource(t) {
+            var a = t && t.signupAttribution;
+            if (!a || typeof a !== 'object') return '';
+            var bits = [];
+            if (a.utm_source) bits.push(String(a.utm_source));
+            if (a.utm_campaign) bits.push(String(a.utm_campaign));
+            if (a.referrer) bits.push(String(a.referrer));
+            var line = bits.join(' · ');
+            if (line) return line;
+            return a.landing_path ? String(a.landing_path) : '';
+        }
+        function hqDashSourceHtml(t) {
+            var line = hqDashSource(t);
+            if (!line) return '';
+            return '<p class="hqd-owner">From ' + esc(line) + '</p>';
+        }
         function hqDashSheetHtml(t) {
             var hold = hqCountsPhase() === 'ready' ? '' : hqCountsHoldHtml();
             var n = hqActivityNumbers(t);
@@ -7369,6 +7395,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 + '<p class="hqd-contact"><i class="fa-solid fa-user" aria-hidden="true"></i> ' + esc(t.ownerName || '—') + '</p>'
                 + '<p class="hqd-contact"><i class="fa-solid fa-envelope" aria-hidden="true"></i> ' + esc(t.ownerEmail || '—') + '</p>'
                 + '<p class="hqd-contact"><i class="fa-solid fa-phone" aria-hidden="true"></i> ' + esc(t.ownerPhone || '—') + '</p>'
+                + (hqDashSource(t) ? '<h4 class="hqd-label">Signup source</h4><p class="hqd-contact">' + esc(hqDashSource(t)) + '</p>' : '')
                 + '<h4 class="hqd-label">Takes payment by</h4><div class="hqd-pills">' + hqDashPayChips(t) + '</div>'
                 + '<h4 class="hqd-label">Services</h4>' + hqDashServices(t)
                 + '<h4 class="hqd-label">HQ tags</h4>' + hqDashTags(t)
@@ -7399,7 +7426,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             var warns = hqWarnings(t).map(function (w) { return '<span class="hqd-pill hqd-pill-rose"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> ' + esc(w) + '</span>'; }).join('');
             var comp = isComplimentaryPro(t) ? '<span class="hqd-pill hqd-pill-ok"><i class="fa-solid fa-gift" aria-hidden="true"></i> Complimentary</span>' : '';
             var id = jsArg(t.id);
-            return '<article class="hqd-card hqd-biz" data-hqd-open="' + esc(t.id) + '"><div class="hqd-biz-top"><div><button type="button" class="hqd-name" onclick="hqDashOpen(' + id + ')">' + esc(t.name) + '</button><p class="hqd-slug"><span class="hqd-mono">/' + esc(t.slug || t.id) + '</span> · ' + esc(t.industry || '') + '</p><p class="hqd-owner">' + esc(t.ownerName || '') + (t.ownerEmail ? ' · ' + esc(t.ownerEmail) : '') + '</p><div class="hqd-pills">' + hqDashPlanPill(t) + comp + warns + '</div></div><div class="hqd-biz-side">' + hqDashStatusPill(t) + hqDashMenu(t) + '</div></div>'
+            return '<article class="hqd-card hqd-biz" data-hqd-open="' + esc(t.id) + '"><div class="hqd-biz-top"><div><button type="button" class="hqd-name" onclick="hqDashOpen(' + id + ')">' + esc(t.name) + '</button><p class="hqd-slug"><span class="hqd-mono">/' + esc(t.slug || t.id) + '</span> · ' + esc(t.industry || '') + '</p><p class="hqd-owner">' + esc(t.ownerName || '') + (t.ownerEmail ? ' · ' + esc(t.ownerEmail) : '') + '</p>' + hqDashSourceHtml(t) + '<div class="hqd-pills">' + hqDashPlanPill(t) + comp + warns + '</div></div><div class="hqd-biz-side">' + hqDashStatusPill(t) + hqDashMenu(t) + '</div></div>'
                 + metrics
                 + hqDashLiveRow(t, true)
                 + '<button type="button" class="hqd-login" onclick="loginAsTenantOwner(' + id + ')"><i class="fa-solid fa-arrow-right-to-bracket" aria-hidden="true"></i> Log in to portal</button></article>';
@@ -7716,7 +7743,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 + rows.map(function (t) {
                     var v = view(t);
                     var bill = schediBillingLabel(t);
-                    return '<tr><td class="hq-col-biz">' + clipLine(t.name, 'font-bold text-white') + clipLine('/' + (t.slug || t.id), 'font-mono text-[11px] text-slate-400') + (v.tagsHtml ? '<div class="mt-1 flex flex-wrap gap-1">' + v.tagsHtml + '</div>' : '') + '</td>'
+                    return '<tr><td class="hq-col-biz">' + clipLine(t.name, 'font-bold text-white') + clipLine('/' + (t.slug || t.id), 'font-mono text-[11px] text-slate-400') + hqDashSourceHtml(t) + (v.tagsHtml ? '<div class="mt-1 flex flex-wrap gap-1">' + v.tagsHtml + '</div>' : '') + '</td>'
                         + '<td class="hq-col-owner">' + clipLine(t.ownerName, 'text-slate-200') + clipLine(t.ownerEmail, 'font-mono text-[11px] text-brand-400 break-all') + '</td>'
                         + '<td class="hq-col-plan"><div class="font-semibold text-white">' + planLabel(v.plan) + '</div>' + clipLine(bill, 'text-[11px] text-slate-400' + (isComplimentaryPro(t) ? ' hq-comp' : ' hq-plan-detail')) + '</td>'
                         + '<td class="hq-col-status">' + v.stBadge + '</td><td class="hq-col-extra font-bold text-white">' + cell(v.month) + '</td>'
@@ -7731,7 +7758,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 var lastRaw = v.last === null || v.last === undefined || v.last === '' ? '' : String(v.last);
                 var lastHtml = compactDates ? shortBookingDate(lastRaw) : cell(v.last);
                 return '<div class="glass-card rounded-2xl p-4 space-y-3 border border-slate-800">'
-                    + '<div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="font-extrabold text-white text-sm">' + esc(t.name) + '</div><div class="font-mono text-[11px] text-slate-400">/' + esc(t.slug || t.id) + '</div>' + (isComplimentaryPro(t) ? '<span class="hq-comp">Complimentary Pro</span>' : '') + '</div>' + v.stBadge + '</div>'
+                    + '<div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="font-extrabold text-white text-sm">' + esc(t.name) + '</div><div class="font-mono text-[11px] text-slate-400">/' + esc(t.slug || t.id) + '</div>' + hqDashSourceHtml(t) + (isComplimentaryPro(t) ? '<span class="hq-comp">Complimentary Pro</span>' : '') + '</div>' + v.stBadge + '</div>'
                     + (v.tagsHtml ? '<div class="flex flex-wrap gap-1">' + v.tagsHtml + '</div>' : '')
                     + '<div class="text-[11px] text-slate-300 break-all">' + cell(t.ownerName) + ' · <span class="font-mono text-brand-400">' + cell(t.ownerEmail) + '</span></div>'
                     + '<div class="grid grid-cols-4 gap-2 text-center">'
@@ -15281,9 +15308,9 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
 
     <script>var __firebase_config = ${configStr};<\/script>
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { initializeApp } from "/vendor/firebase/11.6.1/firebase-app.js";
+        import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence, signInAnonymously } from "/vendor/firebase/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, onSnapshot, collection } from "/vendor/firebase/11.6.1/firebase-firestore.js";
 
         let firebaseConfig = {};
         if (typeof __firebase_config !== 'undefined') {
@@ -18746,7 +18773,7 @@ ${schediWebAnalytics}
 (function () {
     var C = window.Capacitor;
     if (C && typeof C.isNativePlatform === 'function' && C.isNativePlatform()) return;
-    var SDK = 'https://www.gstatic.com/firebasejs/11.6.1/';
+    var SDK = '/vendor/firebase/11.6.1/';
     var SW_URL = '/firebase-messaging-sw.js';
     var SW_SCOPE = '/firebase-cloud-messaging-push-scope';
     var STORE = 'schedi.webPush';

@@ -30,6 +30,21 @@ import { bookingNoticeError } from './booking-notice.js';
 import { bookingAvailabilityError, SLOT_UNAVAILABLE_MESSAGE } from './slot-availability.js';
 import { busyBlocksForTenant, bookingOverlapsBusy, BUSY_MESSAGE } from './calendar-sync.js';
 import { handleWaitlistAction, offerWaitlistSlots, settleWaitlistBooked, slotFromBooking } from './waitlist.js';
+import { getPrivateTenant } from './tenant-private.js';
+import { resolveOwnerNotifyAddress } from './owner-notify.js';
+import {
+  STATUS_PENDING_SCHEDULE,
+  confirmScheduledBooking,
+  declineScheduledBooking,
+  declinedRequestEmail,
+  ownerNewRequestEmail,
+  prepareOwnerScheduleRequest,
+  requestReceivedEmail,
+  scheduledClientEmail,
+  selfBookingCreateError,
+  sanitizePreferredDays,
+  sanitizeTimeWindows,
+} from './owner-schedule.js';
 
 const PRIVATE_PREFIX = 'privateAppts:';
 // Same key as the hourly Square reconcile index in square.js.
@@ -118,6 +133,8 @@ function slotDocId(bookingId) {
 export function publicSlotFromBooking(booking) {
   if (!booking || typeof booking !== 'object') return null;
   const status = clip(booking.status, 20).toLowerCase();
+  // Unscheduled requests do not occupy a public calendar slot, and never carry client PII.
+  if (status === 'pending_schedule' || !clip(booking.date, 10) || !clip(booking.time, 15)) return null;
   const serviceName = clip(booking.serviceName, 80).replace(/@/g, '');
   let duration = Math.round(Number(booking.durationMins) || 0);
   if (!Number.isFinite(duration) || duration < 0) duration = 0;
@@ -156,6 +173,7 @@ const BOOKING_KEYS = [
   'squarePaymentId', 'squareOrderId', 'squarePaymentLinkId',
   'squareRefundId', 'squareRefundStatus', 'squareRefundedCents', 'squareAmountCents', 'squareCurrency',
   'items',
+  'serviceAddress', 'preferredDays', 'preferredWindows', 'scheduleNote',
 ];
 
 /** Written by the Square webhook and refund route. A booking save from the browser cannot set them. */
@@ -322,6 +340,26 @@ export function sanitizeBooking(raw, tenantId) {
     if (key === 'items') {
       const items = sanitizeItems(raw.items);
       if (items) out.items = items;
+      continue;
+    }
+    if (key === 'preferredDays') {
+      const days = sanitizePreferredDays(raw.preferredDays);
+      if (days.length) out.preferredDays = days;
+      continue;
+    }
+    if (key === 'preferredWindows') {
+      const windows = sanitizeTimeWindows(raw.preferredWindows);
+      if (windows.length) out.preferredWindows = windows;
+      continue;
+    }
+    if (key === 'serviceAddress') {
+      const address = clip(raw.serviceAddress, 240);
+      if (address) out.serviceAddress = address;
+      continue;
+    }
+    if (key === 'scheduleNote') {
+      const note = clip(raw.scheduleNote, 500);
+      if (note) out.scheduleNote = note;
       continue;
     }
     if (key === 'amount' || key === 'depositAmount' || key === 'balanceDue' || key === 'durationMins' || key === 'cancellationFeeAmount') {
@@ -852,7 +890,7 @@ function releasesSlot(booking) {
   if (!booking) return true;
   if (booking.cancelled === true) return true;
   const status = String(booking.status || '').toLowerCase();
-  return status === 'cancelled' || status === 'canceled' || status === 'denied';
+  return status === 'cancelled' || status === 'canceled' || status === 'denied' || status === 'pending_schedule';
 }
 
 export const APPOINTMENT_BUFFER_CHOICES = [0, 5, 10, 15, 20, 30, 45, 60];
@@ -1370,8 +1408,9 @@ export async function handlePrivateBookingHttp(request, env, origin, path, deps,
       }), tenant.id);
       if (!booking) return respond(json, { ok: false, error: 'invalid_booking' }, 400, origin, isAllowedOrigin);
       delete booking.invoiceOpen;
-      if (!booking.clientName || !booking.clientEmail || !booking.date || !booking.time) {
-        return respond(json, { ok: false, error: 'invalid_booking' }, 400, origin, isAllowedOrigin);
+      const slotErr = selfBookingCreateError(booking);
+      if (slotErr) {
+        return respond(json, { ok: false, error: slotErr === 'use_request' ? 'use_request' : 'invalid_booking' }, 400, origin, isAllowedOrigin);
       }
       // Online bookings must carry a real email: it's where the confirmation, pay link and manage link go.
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(booking.clientEmail).trim())) {
@@ -1526,5 +1565,126 @@ export async function handlePrivateBookingHttp(request, env, origin, path, deps,
     }, 200, origin, isAllowedOrigin);
   }
 
+  if (action === 'request' || action === 'schedule_request' || action === 'decline_request') {
+    return handleOwnerScheduleAction(action, request, env, origin, body, deps, ctx);
+  }
+
   return respond(json, { ok: false, error: 'not_found' }, 404, origin, isAllowedOrigin);
+}
+
+async function sendScheduleMail(env, deps, tenant, to, content) {
+  if (!to || typeof deps.sendResend !== 'function') return { ok: false, error: 'email_unavailable' };
+  const notes = tenant && tenant.notifications && typeof tenant.notifications === 'object' ? tenant.notifications : {};
+  const replyTo = String((notes && notes.replyTo) || (tenant && tenant.ownerEmail) || '').trim();
+  return deps.sendResend(env, {
+    to,
+    subject: content.subject,
+    text: content.text,
+    html: content.html,
+    replyTo: replyTo.indexOf('@') > 0 ? replyTo : undefined,
+    fromName: clip(tenant && tenant.name, 80) || 'Schedi',
+    fromAddress: 'bookings@schedi.app',
+  });
+}
+
+async function handleOwnerScheduleAction(action, request, env, origin, body, deps, ctx) {
+  const { json, isAllowedOrigin } = deps;
+  if (action === 'request') {
+    const createIp = String(request.headers.get('CF-Connecting-IP') || 'unknown').slice(0, 64);
+    if (!(await rateLimitOk(env.RL_BOOKING_CREATE, 'req:' + createIp, 12, 'request'))) {
+      return respond(json, { ok: false, error: 'rate_limited' }, 429, origin, isAllowedOrigin);
+    }
+    const tenantId = clip(body.tenantId, 48);
+    if (!tenantId) return respond(json, { ok: false, error: 'invalid_tenant' }, 400, origin, isAllowedOrigin);
+    const idToken = await firebaseAnonymousToken(env);
+    const tenant = await deps.getTenantById(env, idToken, tenantId);
+    if (!tenant) return respond(json, { ok: false, error: 'tenant_not_found' }, 404, origin, isAllowedOrigin);
+    const prepared = prepareOwnerScheduleRequest(tenant, body.booking || body, new Date());
+    if (prepared.error) return respond(json, { ok: false, error: prepared.error }, prepared.status || 400, origin, isAllowedOrigin);
+    const booking = sanitizeBooking(Object.assign({}, prepared.booking, {
+      id: body.booking && body.booking.id ? body.booking.id : randomBookingId(),
+      manageToken: randomToken(),
+    }), tenant.id);
+    if (!booking) return respond(json, { ok: false, error: 'invalid_booking' }, 400, origin, isAllowedOrigin);
+    booking.status = STATUS_PENDING_SCHEDULE;
+    booking.date = '';
+    booking.time = '';
+    delete booking.invoiceOpen;
+    const itemsErr = normalizeBookingItems(tenant, booking);
+    if (itemsErr) return respond(json, { ok: false, error: itemsErr }, 400, origin, isAllowedOrigin);
+    const planErr = proOnlyBookingError(tenant, booking);
+    if (planErr) return respond(json, { ok: false, error: planErr }, 403, origin, isAllowedOrigin);
+    const squareErr = squareClientBookingError(booking, tenant);
+    if (squareErr) return respond(json, { ok: false, error: squareErr }, 400, origin, isAllowedOrigin);
+    const existing = (tenant.appointments || []).slice();
+    if (existing.some((row) => row && row.id === booking.id)) {
+      return respond(json, { ok: false, error: 'duplicate_booking' }, 409, origin, isAllowedOrigin);
+    }
+    const persisted = await persistTenantAppointments(env, idToken, tenant.id, existing.concat(booking));
+    const mailTask = deliverRequestEmails(env, deps, tenant, booking);
+    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(mailTask);
+    else await mailTask.catch(() => {});
+    return respond(json, {
+      ok: true,
+      booking: bookingForClient(booking),
+      rosterRevision: publishedRosterRevision(persisted),
+    }, 200, origin, isAllowedOrigin);
+  }
+
+  const tenantId = clip(body.tenantId, 48);
+  const bookingId = clip(body.bookingId, 40);
+  const access = await sessionCanAccess(env, body.session, tenantId);
+  if (!access.ok) return respond(json, { ok: false, error: access.error }, access.status, origin, isAllowedOrigin);
+  if (!tenantId || !bookingId) return respond(json, { ok: false, error: 'invalid_booking' }, 400, origin, isAllowedOrigin);
+  const idToken = await firebaseAnonymousToken(env);
+  const tenant = await deps.getTenantById(env, idToken, tenantId);
+  if (!tenant) return respond(json, { ok: false, error: 'tenant_not_found' }, 404, origin, isAllowedOrigin);
+  const appts = Array.isArray(tenant.appointments) ? tenant.appointments.slice() : [];
+  const idx = appts.findIndex((row) => row && String(row.id) === bookingId);
+  if (idx < 0) return respond(json, { ok: false, error: 'booking_not_found' }, 404, origin, isAllowedOrigin);
+  const current = appts[idx];
+  const decided = action === 'schedule_request'
+    ? confirmScheduledBooking(current, body, new Date())
+    : declineScheduledBooking(current, body, new Date());
+  if (decided.error) return respond(json, { ok: false, error: decided.error }, decided.status || 400, origin, isAllowedOrigin);
+  if (action === 'schedule_request') {
+    if (await externalBusyReject(env, tenant, decided.booking)) {
+      return respond(json, { ok: false, error: 'slot_taken', message: BUSY_MESSAGE }, 409, origin, isAllowedOrigin);
+    }
+    if (slotTaken(appts, decided.booking, bookingId, appointmentBufferMins(tenant))) {
+      return respond(json, { ok: false, error: 'slot_taken', message: 'That time overlaps another appointment.' }, 409, origin, isAllowedOrigin);
+    }
+  }
+  appts[idx] = decided.booking;
+  const persisted = await persistTenantAppointments(env, idToken, tenantId, appts);
+  const content = action === 'schedule_request'
+    ? scheduledClientEmail(tenant, decided.booking)
+    : declinedRequestEmail(tenant, decided.booking);
+  const mailed = await sendScheduleMail(env, deps, tenant, String(decided.booking.clientEmail || '').trim(), content);
+  return respond(json, {
+    ok: true,
+    booking: bookingForClient(decided.booking),
+    clientMailed: !!(mailed && mailed.ok),
+    rosterRevision: publishedRosterRevision(persisted),
+  }, 200, origin, isAllowedOrigin);
+}
+
+async function deliverRequestEmails(env, deps, tenant, booking) {
+  const results = { client: false, owner: false };
+  try {
+    const client = await sendScheduleMail(env, deps, tenant, String(booking.clientEmail || '').trim(), requestReceivedEmail(tenant, booking));
+    results.client = !!(client && client.ok);
+  } catch (err) {
+    console.warn('request-received mail failed', err && err.message ? err.message : err);
+  }
+  try {
+    let priv = null;
+    try { priv = await getPrivateTenant(env, tenant.id); } catch (_) { priv = null; }
+    const to = resolveOwnerNotifyAddress(tenant, priv);
+    const owner = await sendScheduleMail(env, deps, tenant, to, ownerNewRequestEmail(tenant, booking));
+    results.owner = !!(owner && owner.ok);
+  } catch (err) {
+    console.warn('new-request mail failed', err && err.message ? err.message : err);
+  }
+  return results;
 }
