@@ -25,7 +25,26 @@ describe("pricing has no per-booking fee", () => {
     expect(home).toContain(
       "No commission or per-booking fees. Flat monthly price. Stripe's standard processing applies to card payments.",
     );
-    expect(home).not.toContain("Just a flat monthly price.");
+    expect(home).toContain(
+      "No commission or per-booking fees. Just a flat monthly price. Stripe's standard card processing applies when you take card payments.",
+    );
+    const homeFee = home.indexOf('class="hero-fee"');
+    const homePlans = home.indexOf('id="plans"');
+    expect(homeFee).toBeGreaterThan(-1);
+    expect(homeFee).toBeLessThan(homePlans);
+    const signup = ownerHtml.indexOf('id="signupSection"');
+    const signupFee = ownerHtml.indexOf(
+      "No commission or per-booking fees. Just a flat monthly price. Stripe's standard card processing applies when you take card payments.",
+      signup,
+    );
+    const signupSubmit = ownerHtml.indexOf('id="signupSubmitBtn"', signup);
+    expect(signupFee).toBeGreaterThan(signup);
+    expect(signupFee).toBeLessThan(signupSubmit);
+    const signupCard = ownerHtml.slice(signup, signupSubmit);
+    expect(signupCard).toContain("Free — $0");
+    expect(signupCard).toContain("Starter — $29/mo");
+    expect(signupCard).toContain("Pro — $49/mo");
+    expect(signupCard).not.toMatch(/Agency Management|multi-staff/i);
     expect(planCardsHtml()).not.toContain("fee-note");
     expect(planCardsHtml({ feeNote: true })).toContain("fee-note");
   });

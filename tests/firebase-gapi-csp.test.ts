@@ -77,7 +77,10 @@ describe.skipIf(!chrome)("firebase auth gapi console", () => {
         return;
       }
       const file = path === "/login" ? "/index.html" : path === "/hq.html" ? "/site/hq.html" : path;
-      const full = join(root, file);
+      let full = join(root, file);
+      if ((!existsSync(full) || !full.startsWith(root)) && file.startsWith("/vendor/")) {
+        full = join(root, "site", file);
+      }
       if (!full.startsWith(root) || !existsSync(full) || !extname(full)) {
         res.writeHead(404);
         res.end("missing");
@@ -138,7 +141,7 @@ describe.skipIf(!chrome)("firebase auth gapi console", () => {
         const gapiRequests = requests.filter((url) => url.includes("apis.google.com/js/api.js"));
         expect(seen.ua, path).toMatch(/iPhone/i);
         expect(seen.width, path).toBe(390);
-        expect(requests.some((url) => url.includes("/firebasejs/11.6.1/firebase-auth.js")), path).toBe(true);
+        expect(requests.some((url) => url.includes("/vendor/firebase/11.6.1/firebase-auth.js")), path).toBe(true);
         expect({ path, console: gapiConsole, violations: gapiViolations, requests: gapiRequests }).toEqual({
           path,
           console: [],
