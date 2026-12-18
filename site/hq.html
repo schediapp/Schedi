@@ -431,7 +431,171 @@
         html.schedi-light #bookingDecisionModal .bdm-later:hover { background-color: #cbd5e1 !important; }
         html.schedi-light #bookingDecisionModal .bdm-kicker { color: #047857 !important; }
         html.schedi-light #bookingDecisionModal .divide-slate-800\/80 > * { border-color: #e2e8f0 !important; }
-    </style>
+    
+        /* A card blur traps position:fixed menus inside the card, so the ⋮ menu
+           lands in the middle of the screen instead of on the button. */
+#tenantPortalSection #tenantServicesGrid .sd-svc-grip,
+#tenantPortalSection #tenantServicesGrid .sd-svc-more {
+    flex: 0 0 auto;
+}
+#tenantPortalSection:not(.schedi-newdash) #tenantSectionServices {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+#tenantPortalSection #tenantServicesGrid .sd-svc-grip,
+#tenantPortalSection:not(.schedi-newdash) #tenantServicesGrid .sd-svc-more > summary {
+    list-style: none;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #e2e8f0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+#tenantPortalSection #tenantServicesGrid .sd-svc-grip {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.18em;
+    line-height: 1;
+}
+#tenantPortalSection #tenantServicesGrid .sd-svc-grip:active { cursor: grabbing; }
+#tenantPortalSection #tenantServicesGrid .sd-svc-grip:hover,
+#tenantPortalSection #tenantServicesGrid .sd-svc-grip:focus-visible,
+#tenantPortalSection:not(.schedi-newdash) #tenantServicesGrid .sd-svc-more > summary:hover,
+#tenantPortalSection:not(.schedi-newdash) #tenantServicesGrid .sd-svc-more > summary:focus-visible {
+    background: rgba(148, 163, 184, 0.18);
+}
+#tenantPortalSection #tenantServicesGrid .sd-svc-grip:focus-visible,
+#tenantPortalSection #tenantServicesGrid .sd-svc-moves button:focus-visible,
+#tenantPortalSection:not(.schedi-newdash) #tenantServicesGrid .sd-svc-more > summary:focus-visible {
+    outline: 2px solid #10b981;
+    outline-offset: 2px;
+}
+#tenantPortalSection:not(.schedi-newdash) #tenantServicesGrid .sd-svc-more > summary::-webkit-details-marker { display: none; }
+#tenantPortalSection:not(.schedi-newdash) #tenantServicesGrid .sd-svc-more > summary i {
+    font-size: 18px;
+    line-height: 1;
+    pointer-events: none;
+}
+#tenantPortalSection:not(.schedi-newdash) #tenantServicesGrid .sd-svc-more .sd-more-menu {
+    position: fixed;
+    z-index: 45;
+    left: 0;
+    top: 0;
+    visibility: hidden;
+    min-width: 180px;
+    max-height: min(320px, calc(100vh - 96px));
+    overflow: auto;
+    padding: 6px;
+    border-radius: 14px;
+    border: 1px solid #334155;
+    background: #0f172a;
+    box-shadow: 0 16px 40px rgba(2, 6, 23, 0.45);
+}
+#tenantPortalSection:not(.schedi-newdash) #tenantServicesGrid .sd-svc-more .sd-more-menu button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    color: #e2e8f0;
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+#tenantPortalSection:not(.schedi-newdash) #tenantServicesGrid .sd-svc-more .sd-more-menu button:hover { background: rgba(148, 163, 184, 0.1); }
+#tenantPortalSection #tenantServicesGrid .sd-svc-more .sd-more-menu button:disabled,
+#tenantPortalSection #tenantServicesGrid .sd-svc-moves button:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+}
+#tenantPortalSection #tenantServicesGrid .sd-svc-moves {
+    display: none;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+    margin-top: 8px;
+}
+#tenantPortalSection #tenantServicesGrid .sd-svc-quiet {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #94a3b8;
+    vertical-align: middle;
+}
+#tenantPortalSection #tenantServicesGrid .sd-svc-card.is-dragging { opacity: 0.55; pointer-events: none; }
+#tenantPortalSection #tenantServicesGrid .sd-svc-card.is-drop { box-shadow: inset 0 0 0 2px #34d399; }
+html.schedi-light #tenantPortalSection #tenantServicesGrid .sd-svc-grip,
+html.schedi-light #tenantPortalSection:not(.schedi-newdash) #tenantServicesGrid .sd-svc-more > summary,
+html.schedi-light #tenantPortalSection #tenantServicesGrid .sd-svc-moves button { color: #0f172a; }
+html.schedi-light #tenantPortalSection #tenantServicesGrid .sd-svc-grip:hover,
+html.schedi-light #tenantPortalSection #tenantServicesGrid .sd-svc-grip:focus-visible,
+html.schedi-light #tenantPortalSection:not(.schedi-newdash) #tenantServicesGrid .sd-svc-more > summary:hover,
+html.schedi-light #tenantPortalSection:not(.schedi-newdash) #tenantServicesGrid .sd-svc-more > summary:focus-visible,
+html.schedi-light #tenantPortalSection #tenantServicesGrid .sd-svc-moves button:hover,
+html.schedi-light #tenantPortalSection #tenantServicesGrid .sd-svc-moves button:focus-visible {
+    background: rgba(15, 23, 42, 0.08);
+}
+html.schedi-light #tenantPortalSection:not(.schedi-newdash) #tenantServicesGrid .sd-svc-more .sd-more-menu {
+    background: #ffffff;
+    border-color: #e2e8f0;
+    color: #0f172a;
+}
+html.schedi-light #tenantPortalSection:not(.schedi-newdash) #tenantServicesGrid .sd-svc-more .sd-more-menu button { color: #0f172a; }
+html.schedi-light #tenantPortalSection #tenantServicesGrid .sd-svc-card.is-drop { box-shadow: inset 0 0 0 2px #047857; }
+html.schedi-light #tenantPortalSection #tenantServicesGrid .sd-svc-quiet { color: #64748b; }
+#tenantPortalSection.schedi-newdash #tenantServicesGrid .sd-svc-more > summary {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+}
+@media (max-width: 767px) {
+    #tenantPortalSection #tenantServicesGrid .sd-svc-grip,
+    #tenantPortalSection #tenantServicesGrid .sd-svc-more { display: none !important; }
+    #tenantPortalSection #tenantServicesGrid .sd-svc-moves { display: flex; }
+    #tenantPortalSection #tenantServicesGrid .sd-svc-moves button {
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 44px;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: #e2e8f0;
+        font-size: 16px;
+        font-weight: 700;
+        line-height: 1.2;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+@media (min-width: 768px) {
+    #tenantPortalSection #tenantServicesGrid .sd-svc-grip { display: inline-flex; }
+    #tenantPortalSection #tenantServicesGrid .sd-svc-moves { display: none !important; }
+}
+
+</style>
     <style id="schedi-portal-phone-fit">
         /* Landing refresh: always-visible Log in on the signup screen (CSS only; portal/session logic untouched). */
         .schedi-signup-login{display:none;align-items:center;gap:.4rem;padding:.5rem .9rem;border-radius:.75rem;font-weight:800;font-size:.8rem;background:#10b981;color:#04130d;text-decoration:none;box-shadow:0 6px 18px -8px rgba(16,185,129,.7)}
@@ -1877,7 +2041,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                         <p class="text-xs text-slate-400">Enable or disable payment methods made available to clients during checkout.</p>
                     </div>
 
-                    <form onsubmit="handleSaveTenantPayments(event)" class="space-y-4 max-w-xl text-xs">
+                    <form id="tenantPaymentsForm" novalidate onsubmit="handleSaveTenantPayments(event)" class="space-y-4 max-w-xl text-xs">
                         <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between">
                             <div class="flex items-center space-x-3">
                                 <i class="fa-solid fa-credit-card text-indigo-400 text-lg"></i>
@@ -1994,15 +2158,15 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                                     <div class="font-bold text-white">Appointment deposit</div>
                                     <div id="tenantDepositNote" class="text-[11px] text-slate-400">Pro only. Off unless you turn it on. If a client chooses card, they pay this deposit before the appointment is confirmed. Card is not required — Cash App, Zelle, Venmo, PayPal, and pay at the appointment stay available. The rest is due at the appointment. Percent deposits skip services with no price set.</div>
                                 </div>
-                                <input type="checkbox" id="tenantDepositEnabled" class="w-4 h-4 accent-brand-500 rounded cursor-pointer">
+                                <input type="checkbox" id="tenantDepositEnabled" class="w-4 h-4 accent-brand-500 rounded cursor-pointer" onchange="syncDepositValueField()">
                             </div>
                             <div class="flex flex-wrap gap-3 text-[11px] text-slate-300">
-                                <label class="inline-flex items-center gap-1.5"><input type="radio" name="tenantDepositType" id="tenantDepositTypePercent" value="percent" class="accent-brand-500" checked> Percent of the service price</label>
-                                <label class="inline-flex items-center gap-1.5"><input type="radio" name="tenantDepositType" id="tenantDepositTypeFixed" value="fixed" class="accent-brand-500"> Fixed dollar amount</label>
+                                <label class="inline-flex items-center gap-1.5"><input type="radio" name="tenantDepositType" id="tenantDepositTypePercent" value="percent" class="accent-brand-500" checked onchange="syncDepositValueField()"> Percent of the service price</label>
+                                <label class="inline-flex items-center gap-1.5"><input type="radio" name="tenantDepositType" id="tenantDepositTypeFixed" value="fixed" class="accent-brand-500" onchange="syncDepositValueField()"> Fixed dollar amount</label>
                             </div>
                             <div>
-                                <label id="tenantDepositValueLabel" class="block text-[11px] text-slate-400 mb-1" for="tenantDepositValue">Percent</label>
-                                <input type="number" id="tenantDepositValue" min="0" max="100" step="1" value="0" class="w-full px-3 py-2 rounded-lg glass-input font-mono">
+                                <label id="tenantDepositValueLabel" class="block text-[11px] text-slate-400 mb-1" for="tenantDepositValue">Percent (%)</label>
+                                <input type="number" id="tenantDepositValue" min="1" max="100" step="1" value="0" placeholder="50" inputmode="decimal" class="w-full px-3 py-2 rounded-lg glass-input font-mono">
                             </div>
                             <div id="tenantDepositScopeBox" class="space-y-2" hidden>
                                 <div class="font-bold text-white text-sm">Which services need a deposit</div>
@@ -2075,6 +2239,26 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                     </div>
 
                     <form onsubmit="handleSaveTenantNotifications(event)" class="space-y-4 max-w-xl text-xs">
+                        <fieldset id="bookingModeCard" class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-3">
+                            <legend class="font-bold text-white text-sm px-1">Booking mode</legend>
+                            <p class="text-[11px] text-slate-400">Choose how clients book. Existing pages stay on exact times until you switch.</p>
+                            <label class="flex items-start gap-2" for="bookingModeClient">
+                                <input type="radio" name="bookingMode" id="bookingModeClient" value="client" class="mt-0.5" checked onchange="syncBookingModeFields()">
+                                <span><span class="font-bold text-white">Client picks exact time</span><span class="block text-slate-400">Clients choose an open day and time. This is the default.</span></span>
+                            </label>
+                            <label class="flex items-start gap-2" for="bookingModeOwner">
+                                <input type="radio" name="bookingMode" id="bookingModeOwner" value="owner" class="mt-0.5" onchange="syncBookingModeFields()">
+                                <span><span class="font-bold text-white">Owner sets the time</span><span class="block text-slate-400">For mobile and route-based businesses. Clients request a visit. You confirm the exact time.</span></span>
+                            </label>
+                            <label id="requireServiceAddressRow" class="sd-pay-switch-row" for="requireServiceAddressCheck" hidden>
+                                <span>
+                                    <span class="sd-pay-switch-title font-bold text-white" id="requireServiceAddressLabel">Require the client's service address</span>
+                                    <span class="sd-pay-switch-note text-slate-400">On by default in this mode. The address stays off the public booking page.</span>
+                                </span>
+                                <input type="checkbox" id="requireServiceAddressCheck" class="sd-pay-switch" role="switch" aria-checked="true" aria-labelledby="requireServiceAddressLabel" checked onchange="syncBookingModeFields()">
+                            </label>
+                        </fieldset>
+
                         <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between">
                             <div class="flex items-center space-x-3">
                                 <i class="fa-solid fa-envelope-circle-check text-brand-400 text-lg"></i>
@@ -2638,6 +2822,48 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 <button type="button" onclick="closeClientImport()" class="text-slate-400 hover:text-white" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div id="clientImportStep" class="space-y-4"></div>
+        </div>
+    </div>
+
+    <div id="scheduleRequestModal" role="dialog" aria-modal="true" aria-labelledby="scheduleRequestTitle" tabindex="-1" class="fixed inset-0 z-[70] bg-slate-950/80 backdrop-blur-md flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain hidden" onclick="if (event.target === this) closeScheduleRequestModal()">
+        <div class="max-w-md w-full glass-card rounded-2xl p-5 sm:p-6 space-y-4 fade-in my-4 min-w-0 sd-form-sheet">
+            <div class="sd-form-head">
+                <div class="min-w-0">
+                    <p class="sd-kind-badge">Schedule time</p>
+                    <h3 id="scheduleRequestTitle" class="text-lg font-bold text-white">Confirm the appointment</h3>
+                </div>
+                <button type="button" class="sd-form-close" onclick="closeScheduleRequestModal()" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+            </div>
+            <p id="scheduleRequestSummary" class="text-xs text-slate-300"></p>
+            <p id="scheduleRequestDuration" class="text-xs font-bold text-emerald-300"></p>
+            <form id="scheduleRequestForm" onsubmit="confirmScheduleRequest(event)" class="space-y-3 text-xs">
+                <input type="hidden" id="scheduleRequestId" value="">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label class="block"><span class="block text-[11px] text-slate-400 mb-1" for="scheduleRequestDate">Date</span><input type="date" id="scheduleRequestDate" required class="w-full px-3 py-2 rounded-lg glass-input" onchange="paintScheduleConflict()"></label>
+                    <label class="block"><span class="block text-[11px] text-slate-400 mb-1" for="scheduleRequestTime">Start time</span><input type="time" id="scheduleRequestTime" required class="w-full px-3 py-2 rounded-lg glass-input" onchange="paintScheduleConflict()"></label>
+                </div>
+                <p id="scheduleRequestConflict" class="hidden p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-200 font-semibold" role="alert"></p>
+                <label class="block"><span class="block text-[11px] text-slate-400 mb-1" for="scheduleRequestNote">Note to the client (optional)</span><textarea id="scheduleRequestNote" rows="2" maxlength="500" class="w-full px-3 py-2 rounded-lg glass-input resize-none" placeholder="We'll arrive between the confirmed start and the end of the visit."></textarea></label>
+                <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+                    <button type="button" onclick="closeScheduleRequestModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">Cancel</button>
+                    <button type="submit" id="scheduleRequestConfirm" class="px-4 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-slate-950 font-bold">Confirm &amp; notify client</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="declineRequestModal" role="dialog" aria-modal="true" aria-labelledby="declineRequestTitle" tabindex="-1" class="fixed inset-0 z-[70] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain hidden" onclick="if (event.target === this) closeDeclineRequestModal()">
+        <div class="max-w-sm w-full glass-card rounded-2xl p-5 sm:p-6 space-y-4 fade-in border border-rose-500/30 my-4 min-w-0">
+            <h3 id="declineRequestTitle" class="text-lg font-bold text-white">Decline this request?</h3>
+            <p id="declineRequestBody" class="text-sm text-slate-300">The client gets an email. No calendar time is held.</p>
+            <form id="declineRequestForm" onsubmit="confirmDeclineRequest(event)" class="space-y-3 text-xs">
+                <input type="hidden" id="declineRequestId" value="">
+                <label class="block"><span class="block text-[11px] text-slate-400 mb-1" for="declineRequestNote">Note to the client (optional)</span><textarea id="declineRequestNote" rows="2" maxlength="500" class="w-full px-3 py-2 rounded-lg glass-input resize-none"></textarea></label>
+                <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+                    <button type="button" onclick="closeDeclineRequestModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">Keep the request</button>
+                    <button type="submit" id="declineRequestConfirm" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold">Decline</button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -3395,6 +3621,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
         function publicSlotFromAppointment(a) {
             if (!a || typeof a !== 'object') return null;
             var status = String(a.status || '').toLowerCase().slice(0, 20);
+            if (status === 'pending_schedule' || !a.date || !a.time) return null;
             return {
                 id: String(a.id || '').slice(0, 40),
                 date: String(a.date || '').slice(0, 10),
@@ -4155,6 +4382,10 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             } catch (errForgotQ) {}
 
             window.addEventListener('message', function (event) {
+                if (event.data && event.data.type === 'SCHEDULE_REQUEST_SAVED') {
+                    try { refreshPrivateBookings(); } catch (errRefresh) {}
+                    return;
+                }
                 // Accept NEW_BOOKING_SUBMITTED from live preview OR public booking iframes
                 // (public mode uses an anonymous srcdoc iframe, not #livePreviewIframe).
                 if (!event.data || event.data.type !== 'NEW_BOOKING_SUBMITTED') return;
@@ -4506,6 +4737,20 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             return '$' + (Number.isInteger(p) ? String(p) : p.toFixed(2));
         }
 
+        function depositMethodMapFor(tenant) {
+            var keys = ['card', 'cashapp', 'zelle', 'venmo', 'paypal'];
+            var stored = tenant && tenant.deposit && tenant.deposit.methods;
+            var explicit = !!(stored && typeof stored === 'object' && !Array.isArray(stored));
+            var pg = (tenant && tenant.paymentGateways) || {};
+            var out = {};
+            keys.forEach(function (key) {
+                var on = pg[key] === true;
+                if (explicit && typeof stored[key] === 'boolean') out[key] = stored[key] === true && on;
+                else out[key] = on;
+            });
+            return out;
+        }
+
         function readDepositServiceIds(d) {
             var raw = d && (Array.isArray(d.serviceIds) ? d.serviceIds : (Array.isArray(d.depositServiceIds) ? d.depositServiceIds : []));
             var ids = [];
@@ -4526,6 +4771,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 type: d.type === 'fixed' ? 'fixed' : 'percent',
                 percent: Math.min(100, Math.max(0, Number(d.percent) || 0)),
                 amount: Math.max(0, roundMoney(d.amount)),
+                methods: depositMethodMapFor(tenant),
                 scope: d.scope === 'selected' ? 'selected' : 'all',
                 serviceIds: readDepositServiceIds(d)
             };
@@ -4750,6 +4996,47 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             return '';
         }
 
+        function depositValueFieldState(type, enabled) {
+            var fixed = type === 'fixed';
+            var on = enabled !== false;
+            return {
+                label: fixed ? 'Amount ($)' : 'Percent (%)',
+                min: !on ? '0' : (fixed ? '0.01' : '1'),
+                max: fixed ? '100000' : '100',
+                step: fixed ? '0.01' : '1',
+                placeholder: fixed ? '150.00' : '50'
+            };
+        }
+
+        function depositValueRejection(type, raw, enabled) {
+            if (!enabled) return '';
+            var n = Number(raw);
+            if (!isFinite(n) || n < 0) return 'Enter a deposit amount.';
+            if (type === 'fixed') {
+                if (n < 0.5) return 'A fixed deposit must be at least $0.50.';
+                if (n > 100000) return 'A fixed deposit must be $100,000 or less.';
+                return '';
+            }
+            if (n <= 0 || n > 100) return 'Enter a deposit percent from 1 to 100.';
+            return '';
+        }
+
+        window.syncDepositValueField = function () {
+            var fixedEl = document.getElementById('tenantDepositTypeFixed');
+            var enabledEl = document.getElementById('tenantDepositEnabled');
+            var fixed = !!(fixedEl && fixedEl.checked);
+            var enabled = !!(enabledEl && enabledEl.checked);
+            var state = depositValueFieldState(fixed ? 'fixed' : 'percent', enabled);
+            var label = document.getElementById('tenantDepositValueLabel');
+            var input = document.getElementById('tenantDepositValue');
+            if (label) label.textContent = state.label;
+            if (!input) return;
+            input.min = state.min;
+            input.max = state.max;
+            input.step = state.step;
+            input.placeholder = state.placeholder;
+        };
+
         window.syncCancelFeeValueField = function () {
             var fixed = document.getElementById('tenantCancelFeeTypeFixed') && document.getElementById('tenantCancelFeeTypeFixed').checked;
             var label = document.getElementById('tenantCancelFeeValueLabel');
@@ -4859,7 +5146,8 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
         function appointmentReleasesSlot(app) {
             if (!app) return true;
             if (appointmentIsCancelled(app)) return true;
-            return String(app.status || '').toLowerCase() === 'denied';
+            var status = String(app.status || '').toLowerCase();
+            return status === 'denied' || status === 'pending_schedule';
         }
 
         function markAppointmentCancelled(app, by) {
@@ -7772,6 +8060,133 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             grid.innerHTML = desktop + mobile;
         }
 
+        function anchorMoreMenu(rect, menu, viewport) {
+            var width = Math.max((menu && menu.width) || 0, 180);
+            var viewWidth = viewport && viewport.width || 0;
+            var viewHeight = viewport && viewport.height || 0;
+            var sidebar = viewWidth >= 860 ? 244 : 0;
+            var topLimit = 72;
+            var bottomGap = viewWidth >= 860 ? 12 : 96;
+            var leftLimit = sidebar + 8;
+            var rightLimit = viewWidth - 8;
+            var bottomLimit = viewHeight - bottomGap;
+            var left = rect.right - width;
+            if (left < leftLimit) left = rect.left;
+            if (left + width > rightLimit) left = Math.max(leftLimit, rightLimit - width);
+            var natural = (menu && (menu.scrollHeight || menu.height)) || 220;
+            var spaceBelow = bottomLimit - (rect.bottom + 6);
+            var spaceAbove = rect.top - 6 - topLimit;
+            var openUp = spaceBelow < natural && spaceAbove > spaceBelow;
+            var room = Math.max(96, openUp ? spaceAbove : spaceBelow);
+            var maxHeight = Math.min(320, Math.floor(room));
+            var height = Math.min(natural, room);
+            var top = openUp ? rect.top - height - 6 : rect.bottom + 6;
+            var buttonVisible = rect.bottom > topLimit && rect.top < bottomLimit;
+            if (buttonVisible) {
+                if (top < topLimit) top = topLimit;
+                if (top + height > bottomLimit) top = Math.max(topLimit, bottomLimit - height);
+            }
+            return { left: Math.round(left), top: Math.round(top), maxHeight: maxHeight, width: width, openUp: openUp };
+        }
+
+        function offsetFixedMenu(placed, origin) {
+            var x = origin && origin.x || 0;
+            var y = origin && origin.y || 0;
+            return {
+                left: Math.round(placed.left - x),
+                top: Math.round(placed.top - y),
+                maxHeight: placed.maxHeight,
+                width: placed.width,
+                openUp: placed.openUp
+            };
+        }
+
+        function fixedMenuOrigin(fromEl) {
+            var el = fromEl && fromEl.parentElement;
+            while (el && el !== document.body && el !== document.documentElement) {
+                var style = window.getComputedStyle(el);
+                var backdrop = style.backdropFilter || style.webkitBackdropFilter || '';
+                var contain = style.contain || '';
+                var will = style.willChange || '';
+                var traps = (style.transform && style.transform !== 'none')
+                    || (style.filter && style.filter !== 'none')
+                    || (backdrop && backdrop !== 'none')
+                    || (style.perspective && style.perspective !== 'none')
+                    || /(paint|layout|strict|content)/.test(contain)
+                    || /(transform|filter|backdrop)/.test(will);
+                if (traps) {
+                    var box = el.getBoundingClientRect();
+                    return { x: box.left, y: box.top };
+                }
+                el = el.parentElement;
+            }
+            return { x: 0, y: 0 };
+        }
+
+        window.placeSchediMoreMenu = function (details) {
+            if (!details || !details.classList || !details.classList.contains('sd-more')) return;
+            var summary = details.querySelector('summary');
+            if (summary) summary.setAttribute('aria-expanded', details.open ? 'true' : 'false');
+            var menu = details.querySelector('.sd-more-menu');
+            if (!menu) return;
+            if (!details.open) {
+                menu.style.visibility = 'hidden';
+                return;
+            }
+            document.querySelectorAll('details.sd-more[open]').forEach(function (el) {
+                if (el !== details) el.open = false;
+            });
+            if (!summary) return;
+            menu.style.visibility = 'hidden';
+            menu.style.position = 'fixed';
+            menu.style.right = 'auto';
+            menu.style.bottom = 'auto';
+            menu.style.maxHeight = '';
+            menu.style.zIndex = '45';
+            var rect = summary.getBoundingClientRect();
+            var view = { width: window.innerWidth, height: window.innerHeight };
+            var placed = anchorMoreMenu(rect, { width: menu.offsetWidth, scrollHeight: menu.scrollHeight || menu.offsetHeight || 220 }, view);
+            menu.style.maxHeight = placed.maxHeight + 'px';
+            var used = menu.offsetHeight;
+            if (used && used < (menu.scrollHeight || used)) {
+                placed = anchorMoreMenu(rect, { width: placed.width, height: used, scrollHeight: used }, view);
+            }
+            var at = offsetFixedMenu(placed, fixedMenuOrigin(menu));
+            menu.style.left = at.left + 'px';
+            menu.style.top = at.top + 'px';
+            menu.style.visibility = 'visible';
+        };
+
+        if (!window.__svcMoreMenuBound) {
+            window.__svcMoreMenuBound = true;
+            document.addEventListener('click', function (event) {
+                var summaryHost = event.target;
+                if (summaryHost && summaryHost.nodeType === 3) summaryHost = summaryHost.parentElement;
+                var summaryNode = summaryHost && summaryHost.closest ? summaryHost.closest('details.sd-svc-more > summary') : null;
+                if (!summaryNode) return;
+                event.preventDefault();
+                var details = summaryNode.parentElement;
+                if (!details) return;
+                details.open = !details.open;
+                if (typeof window.placeSchediMoreMenu === 'function') window.placeSchediMoreMenu(details);
+            }, true);
+            document.addEventListener('toggle', function (event) {
+                var details = event.target;
+                if (!details || !details.classList || !details.classList.contains('sd-svc-more')) return;
+                if (typeof window.placeSchediMoreMenu === 'function') window.placeSchediMoreMenu(details);
+            }, true);
+            window.addEventListener('resize', function () {
+                document.querySelectorAll('details.sd-svc-more[open]').forEach(function (el) {
+                    if (typeof window.placeSchediMoreMenu === 'function') window.placeSchediMoreMenu(el);
+                });
+            });
+            window.addEventListener('scroll', function (event) {
+                var target = event.target;
+                if (target && target.closest && target.closest('.sd-more-menu')) return;
+                document.querySelectorAll('details.sd-svc-more[open]').forEach(function (el) { el.open = false; });
+            }, true);
+        }
+
         window.placeHqMoreMenu = function (details) {
             if (!details || !details.classList || !details.classList.contains('hq-more')) return;
             var menu = details.querySelector('.hq-more-menu');
@@ -7792,31 +8207,12 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             menu.style.maxHeight = '';
             menu.style.zIndex = '80';
             var rect = summary.getBoundingClientRect();
-            var width = Math.max(menu.offsetWidth || 0, 188);
-            var sidebar = window.innerWidth > 800 ? 244 : 0;
-            var topLimit = 72;
-            var bottomGap = window.innerWidth > 800 ? 12 : 80;
-            var leftLimit = sidebar + 8;
-            var rightLimit = window.innerWidth - 8;
-            var bottomLimit = window.innerHeight - bottomGap;
-            var left = rect.right - width;
-            if (left < leftLimit) left = rect.left;
-            if (left + width > rightLimit) left = Math.max(leftLimit, rightLimit - width);
-            var natural = menu.scrollHeight || menu.offsetHeight || 240;
-            var spaceBelow = bottomLimit - (rect.bottom + 6);
-            var spaceAbove = rect.top - 6 - topLimit;
-            var openUp = spaceBelow < natural && spaceAbove > spaceBelow;
-            var room = Math.max(96, openUp ? spaceAbove : spaceBelow);
-            menu.style.maxHeight = Math.min(320, Math.floor(room)) + 'px';
-            var height = menu.offsetHeight || Math.min(natural, room);
-            var top = openUp ? rect.top - height - 6 : rect.bottom + 6;
-            var buttonVisible = rect.bottom > topLimit && rect.top < bottomLimit;
-            if (buttonVisible) {
-                if (top < topLimit) top = topLimit;
-                if (top + height > bottomLimit) top = Math.max(topLimit, bottomLimit - height);
-            }
-            menu.style.left = Math.round(left) + 'px';
-            menu.style.top = Math.round(top) + 'px';
+            var view = { width: window.innerWidth, height: window.innerHeight };
+            var placed = anchorMoreMenu(rect, { width: Math.max(menu.offsetWidth || 0, 188), scrollHeight: menu.scrollHeight || menu.offsetHeight || 240 }, view);
+            menu.style.maxHeight = placed.maxHeight + 'px';
+            var at = offsetFixedMenu(placed, fixedMenuOrigin(menu));
+            menu.style.left = at.left + 'px';
+            menu.style.top = at.top + 'px';
             menu.style.visibility = 'visible';
         };
 
@@ -10181,6 +10577,9 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 out.push('<span class="text-[11px] font-bold text-rose-300 self-center">Cancelled</span>');
             } else if (st === 'denied') {
                 out.push('<span class="text-[11px] font-bold text-rose-300 self-center">Denied</span>');
+            } else if (st === 'pending_schedule') {
+                out.push(btn('openScheduleRequestModal', 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30', 'Schedule time'));
+                out.push(btn('openDeclineRequestModal', 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30', 'Decline'));
             } else {
                 if (st === 'pending') {
                     out.push(btn('acceptAppointment', 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30', 'Accept'));
@@ -10197,7 +10596,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             return out.join('\n');
         }
 
-        var ROSTER_SHEET_ACTIONS = ['acceptAppointment', 'denyAppointment', 'markAppointmentPaid', 'openEditAppointment', 'openTenantRescheduleModal', 'deleteAppointment', 'openRosterDeleteModal'];
+        var ROSTER_SHEET_ACTIONS = ['acceptAppointment', 'denyAppointment', 'markAppointmentPaid', 'openEditAppointment', 'openTenantRescheduleModal', 'deleteAppointment', 'openRosterDeleteModal', 'openScheduleRequestModal', 'openDeclineRequestModal'];
 
         // Pop-up action: close the details first, then run the same function the list button runs.
         window.rosterApptDo = function (fn, appId) {
@@ -10371,35 +10770,290 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             if (scheduleChanged) sendClientRescheduleEmail(tenant, app, prevSlot);
         }
 
+        function serviceOrderNumber(svc) {
+            if (!svc || typeof svc !== 'object') return null;
+            if (svc.sortOrder == null || svc.sortOrder === '') return null;
+            var n = Number(svc.sortOrder);
+            return isFinite(n) ? n : null;
+        }
+
+        function serviceIsInactive(svc) {
+            if (!svc || typeof svc !== 'object') return false;
+            if (svc.hidden === true || svc.inactive === true) return true;
+            if (svc.active === false || svc.enabled === false) return true;
+            var status = String(svc.status || '').toLowerCase();
+            return status === 'hidden' || status === 'inactive';
+        }
+
+        function serviceQuietLabel(svc) {
+            if (!serviceIsInactive(svc)) return '';
+            if (svc.hidden === true || String(svc.status || '').toLowerCase() === 'hidden') return 'Hidden';
+            return 'Inactive';
+        }
+
+        function orderedServices(list) {
+            var src = Array.isArray(list) ? list.slice() : [];
+            var any = false;
+            for (var i = 0; i < src.length; i++) {
+                if (serviceOrderNumber(src[i]) != null) { any = true; break; }
+            }
+            if (!any) return src;
+            return src.map(function (s, i) {
+                var key = serviceOrderNumber(s);
+                return { s: s, i: i, k: key == null ? i : key };
+            }).sort(function (a, b) {
+                if (a.k !== b.k) return a.k - b.k;
+                return a.i - b.i;
+            }).map(function (row) { return row.s; });
+        }
+
+        function stampServiceOrder(list) {
+            return (list || []).map(function (svc, i) {
+                if (!svc || typeof svc !== 'object') return svc;
+                var copy = {};
+                for (var k in svc) {
+                    if (Object.prototype.hasOwnProperty.call(svc, k)) copy[k] = svc[k];
+                }
+                copy.sortOrder = i;
+                return copy;
+            });
+        }
+
+        function ensureServiceOrder(tenant) {
+            if (!tenant) return [];
+            if (!Array.isArray(tenant.services)) {
+                tenant.services = [];
+                return tenant.services;
+            }
+            var next = orderedServices(tenant.services);
+            var same = next.length === tenant.services.length;
+            if (same) {
+                for (var i = 0; i < next.length; i++) {
+                    if (next[i] !== tenant.services[i]) { same = false; break; }
+                }
+            }
+            if (!same) tenant.services = next;
+            return tenant.services;
+        }
+
+        function moveServiceInList(list, id, delta) {
+            var ordered = orderedServices(list);
+            var idx = -1;
+            for (var i = 0; i < ordered.length; i++) {
+                if (ordered[i] && String(ordered[i].id) === String(id)) { idx = i; break; }
+            }
+            var step = Number(delta);
+            if (idx < 0 || (step !== 1 && step !== -1)) return ordered.slice();
+            var next = idx + step;
+            if (next < 0 || next >= ordered.length) return ordered.slice();
+            var copy = ordered.slice();
+            var item = copy.splice(idx, 1)[0];
+            copy.splice(next, 0, item);
+            return stampServiceOrder(copy);
+        }
+
+        function moveServiceBefore(list, fromId, toId) {
+            var ordered = orderedServices(list);
+            var from = -1;
+            var to = -1;
+            for (var i = 0; i < ordered.length; i++) {
+                if (!ordered[i]) continue;
+                if (String(ordered[i].id) === String(fromId)) from = i;
+                if (String(ordered[i].id) === String(toId)) to = i;
+            }
+            if (from < 0 || to < 0 || from === to) return ordered.slice();
+            var copy = ordered.slice();
+            var item = copy.splice(from, 1)[0];
+            copy.splice(to, 0, item);
+            return stampServiceOrder(copy);
+        }
+
+        function serviceMoveState(list, id) {
+            var ordered = orderedServices(list);
+            var idx = -1;
+            for (var i = 0; i < ordered.length; i++) {
+                if (ordered[i] && String(ordered[i].id) === String(id)) { idx = i; break; }
+            }
+            return {
+                index: idx,
+                count: ordered.length,
+                up: idx > 0,
+                down: idx >= 0 && idx < ordered.length - 1
+            };
+        }
+
+        function serviceCardById(id) {
+            var cards = document.querySelectorAll('#tenantServicesGrid [data-svc-id]');
+            var want = String(id);
+            for (var i = 0; i < cards.length; i++) {
+                if (cards[i].getAttribute('data-svc-id') === want && cards[i].classList.contains('sd-svc-card')) return cards[i];
+            }
+            return null;
+        }
+
+        function focusMovedService(id, delta) {
+            var card = serviceCardById(id);
+            if (!card) return;
+            var summary = card.querySelector('.sd-svc-more > summary');
+            var grip = card.querySelector('.sd-svc-grip');
+            var moves = delta == null ? null : card.querySelector('.sd-svc-moves [data-svc-move="' + delta + '"]');
+            var target = null;
+            if (moves && moves.offsetParent !== null && !moves.disabled) target = moves;
+            else if (grip && grip.offsetParent !== null) target = grip;
+            else if (summary && summary.offsetParent !== null) target = summary;
+            else if (moves) target = moves;
+            if (target && target.focus) target.focus();
+        }
+
+        function applyTenantServiceMove(id, target, mode) {
+            var tenant = (typeof getTenant === 'function') ? getTenant() : null;
+            if (!tenant || !Array.isArray(tenant.services)) return;
+            var before = orderedServices(tenant.services).map(function (s) { return String(s && s.id); }).join('|');
+            var next = mode === 'before' ? moveServiceBefore(tenant.services, id, target) : moveServiceInList(tenant.services, id, Number(target));
+            var after = next.map(function (s) { return String(s && s.id); }).join('|');
+            if (before === after) return;
+            tenant.services = next;
+            try { saveState(); } catch (errSaveOrder) {}
+            renderTenantServices(tenant);
+            try { renderLivePreviewIframe(); } catch (errPreview) {}
+            if (typeof showToast === 'function') showToast('Order saved', 'info');
+            focusMovedService(id, mode === 'delta' ? Number(target) : null);
+        }
+        window.moveTenantService = function (id, delta) { applyTenantServiceMove(id, delta, 'delta'); };
+
+        var serviceReorderBound = false;
+        function bindServiceReorder() {
+            if (serviceReorderBound) return;
+            serviceReorderBound = true;
+            var svcDrag = null;
+            function clearServiceDragStyles() {
+                document.querySelectorAll('#tenantServicesGrid .is-dragging, #tenantServicesGrid .is-drop').forEach(function (el) {
+                    el.classList.remove('is-dragging');
+                    el.classList.remove('is-drop');
+                });
+            }
+            function serviceCardFromPoint(x, y) {
+                var el = document.elementFromPoint(x, y);
+                var card = el && el.closest ? el.closest('#tenantServicesGrid .sd-svc-card') : null;
+                return card;
+            }
+            document.addEventListener('pointerdown', function (event) {
+                var grip = event.target && event.target.closest ? event.target.closest('#tenantServicesGrid .sd-svc-grip') : null;
+                if (!grip) return;
+                if (event.button != null && event.button !== 0) return;
+                var card = grip.closest('.sd-svc-card');
+                if (!card) return;
+                svcDrag = {
+                    id: card.getAttribute('data-svc-id'),
+                    x: event.clientX,
+                    y: event.clientY,
+                    moved: false,
+                    over: card.getAttribute('data-svc-id'),
+                    pointer: event.pointerId
+                };
+                try { grip.setPointerCapture(event.pointerId); } catch (errCap) {}
+                if (grip.focus) grip.focus();
+                event.preventDefault();
+            });
+            document.addEventListener('pointermove', function (event) {
+                if (!svcDrag || event.pointerId !== svcDrag.pointer) return;
+                if (!svcDrag.moved && Math.abs(event.clientX - svcDrag.x) + Math.abs(event.clientY - svcDrag.y) < 6) return;
+                svcDrag.moved = true;
+                var fromCard = serviceCardById(svcDrag.id);
+                if (fromCard) fromCard.classList.add('is-dragging');
+                document.querySelectorAll('#tenantServicesGrid .is-drop').forEach(function (el) { el.classList.remove('is-drop'); });
+                var over = serviceCardFromPoint(event.clientX, event.clientY);
+                if (over && over.getAttribute('data-svc-id') !== svcDrag.id) {
+                    over.classList.add('is-drop');
+                    svcDrag.over = over.getAttribute('data-svc-id');
+                }
+            });
+            document.addEventListener('pointerup', function (event) {
+                if (!svcDrag || event.pointerId !== svcDrag.pointer) return;
+                var drag = svcDrag;
+                svcDrag = null;
+                clearServiceDragStyles();
+                if (!drag.moved || !drag.over || drag.over === drag.id) return;
+                applyTenantServiceMove(drag.id, drag.over, 'before');
+            });
+            document.addEventListener('pointercancel', function (event) {
+                if (!svcDrag || event.pointerId !== svcDrag.pointer) return;
+                svcDrag = null;
+                clearServiceDragStyles();
+            });
+            document.addEventListener('keydown', function (event) {
+                var grip = event.target && event.target.closest ? event.target.closest('#tenantServicesGrid .sd-svc-grip') : null;
+                if (!grip) return;
+                if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                event.preventDefault();
+                var card = grip.closest('.sd-svc-card');
+                if (!card) return;
+                applyTenantServiceMove(card.getAttribute('data-svc-id'), event.key === 'ArrowUp' ? -1 : 1, 'delta');
+            });
+            document.addEventListener('click', function (event) {
+                var node = event.target && event.target.closest ? event.target : null;
+                if (node && node.nodeType === 3) node = node.parentElement;
+                if (!node || !node.closest) return;
+                var btn = node.closest('#tenantServicesGrid [data-svc-move]');
+                if (!btn || btn.disabled) return;
+                event.preventDefault();
+                var card = btn.closest('.sd-svc-card');
+                var id = btn.getAttribute('data-svc-id') || (card ? card.getAttribute('data-svc-id') : '');
+                applyTenantServiceMove(id, btn.getAttribute('data-svc-move'), 'delta');
+            });
+        }
+
         function renderTenantServices(tenant) {
             const grid = document.getElementById('tenantServicesGrid');
             if (!grid) return;
+            bindServiceReorder();
+            const services = ensureServiceOrder(tenant);
 
-            grid.innerHTML = tenant.services.map(s => `
-                <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-3 flex flex-col justify-between">
+            grid.innerHTML = services.map(s => {
+                var move = serviceMoveState(services, s.id);
+                var quiet = serviceQuietLabel(s);
+                var upAttr = move.up ? '' : ' disabled';
+                var downAttr = move.down ? '' : ' disabled';
+                var sid = esc(s.id);
+                var sname = esc(s.name);
+                return `
+                <div class="sd-svc-card p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-3 flex flex-col justify-between" data-svc-id="${sid}">
                     <div>
-                        <div class="flex items-center justify-between mb-2">
+                        <div class="sd-svc-top flex items-center gap-2 mb-2">
+                            <button type="button" class="sd-svc-grip" aria-label="Drag to reorder ${sname}. Press arrow up or arrow down to move."><span aria-hidden="true">⋮⋮</span></button>
                             <div class="w-9 h-9 rounded-xl bg-slate-800 text-brand-400 flex items-center justify-center">
                                 <i class="fa-solid ${esc(String(s.icon || 'fa-cubes').replace(/[^a-z0-9-]/gi, ''))} text-base"></i>
                             </div>
-                            <span class="text-xs font-bold text-white">${esc(formatServicePriceLabel(s) || 'No price')}</span>
+                            <span class="sd-svc-price text-xs font-bold text-white">${esc(formatServicePriceLabel(s) || 'No price')}</span>
+                            <details class="sd-more sd-svc-more">
+                                <summary aria-label="Reorder ${sname}" aria-expanded="false"><i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></summary>
+                                <div class="sd-more-menu" role="menu">
+                                    <button type="button" role="menuitem" data-svc-move="-1" data-svc-id="${sid}"${upAttr}>Move up</button>
+                                    <button type="button" role="menuitem" data-svc-move="1" data-svc-id="${sid}"${downAttr}>Move down</button>
+                                </div>
+                            </details>
                         </div>
-                        <h4 class="text-xs font-bold text-white">${esc(s.name)}</h4>
-                        <p class="text-[11px] text-slate-400 mt-1 line-clamp-2">${esc(s.desc)}</p>
+                        <h4 class="sd-svc-title text-xs font-bold text-white" title="${sname}">${esc(s.name)}${quiet ? ' <span class="sd-svc-quiet">' + esc(quiet) + '</span>' : ''}</h4>
+                        <p class="sd-svc-desc text-[11px] text-slate-400 mt-1 line-clamp-2">${esc(s.desc)}</p>
+                        <div class="sd-svc-moves" role="group" aria-label="Reorder ${sname}">
+                            <button type="button" class="sd-svc-move" data-svc-move="-1" data-svc-id="${sid}"${upAttr} aria-label="Move ${sname} up">Move up</button>
+                            <button type="button" class="sd-svc-move" data-svc-move="1" data-svc-id="${sid}"${downAttr} aria-label="Move ${sname} down">Move down</button>
+                        </div>
                     </div>
-                    <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px]">
-                        <span class="text-slate-500 font-semibold">${esc(formatServiceDuration(s.duration))}</span>
-                        <div class="space-x-2">
-                            <button type="button" onclick="openEditServiceModal(${Number(s.id) || 0})" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-brand-400 font-bold transition-all">
+                    <div class="sd-svc-foot pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px]">
+                        <span class="sd-svc-duration text-slate-500 font-semibold">${esc(formatServiceDuration(s.duration))}</span>
+                        <div class="sd-svc-actions flex gap-2">
+                            <button type="button" onclick="openEditServiceModal(${Number(s.id) || 0})" class="sd-svc-edit px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-brand-400 font-bold transition-all">
                                 <i class="fa-solid fa-pen-to-square mr-1"></i>Edit
                             </button>
-                            <button type="button" onclick="deleteService(${Number(s.id) || 0})" class="px-2 py-1 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-bold transition-all">
+                            <button type="button" onclick="deleteService(${Number(s.id) || 0})" class="sd-svc-delete px-2 py-1 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-bold transition-all">
                                 Delete
                             </button>
                         </div>
                     </div>
                 </div>
-            `).join('');
+            `;
+            }).join('');
         }
 
         function renderTenantHours(tenant) {
@@ -11395,14 +12049,11 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             if (depFixed) depFixed.checked = dep.type === 'fixed';
             if (depPercent) depPercent.disabled = !proPlan;
             if (depFixed) depFixed.disabled = !proPlan;
+            if (typeof syncDepositValueField === 'function') syncDepositValueField();
             if (depValue) {
                 depValue.disabled = !proPlan;
                 depValue.value = dep.type === 'fixed' ? String(dep.amount || 0) : String(dep.percent || 0);
-                depValue.max = dep.type === 'fixed' ? '100000' : '100';
-                depValue.step = dep.type === 'fixed' ? '0.01' : '1';
             }
-            var depLabel = document.getElementById('tenantDepositValueLabel');
-            if (depLabel) depLabel.textContent = dep.type === 'fixed' ? 'Fixed amount (USD)' : 'Percent of the service price';
             if (depNote) depNote.textContent = proPlan
                 ? 'Off unless you turn it on. Choose all services or only selected services. If a client chooses a method that takes a deposit, they pay it before the appointment is confirmed. Card is not required. The rest is due at the appointment.'
                 : 'Card deposits are on Pro only. Free and Starter cannot turn this on.';
@@ -12863,6 +13514,27 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             return dispatchTenantMail(tenant, booking, buildOwnerRescheduleNotice(tenant, booking, prev), 'owner_booking_reschedule', { to: to });
         }
 
+        function syncBookingModeFields() {
+            var owner = document.getElementById('bookingModeOwner');
+            var row = document.getElementById('requireServiceAddressRow');
+            var box = document.getElementById('requireServiceAddressCheck');
+            var on = !!(owner && owner.checked);
+            if (row) row.hidden = !on;
+            if (box) box.setAttribute('aria-checked', box.checked ? 'true' : 'false');
+        }
+        window.syncBookingModeFields = syncBookingModeFields;
+
+        function paintBookingMode(tenant) {
+            var owner = String(tenant && tenant.bookingMode || '') === 'owner';
+            var clientRadio = document.getElementById('bookingModeClient');
+            var ownerRadio = document.getElementById('bookingModeOwner');
+            if (clientRadio) clientRadio.checked = !owner;
+            if (ownerRadio) ownerRadio.checked = owner;
+            var addressRequired = document.getElementById('requireServiceAddressCheck');
+            if (addressRequired) addressRequired.checked = !tenant || tenant.requireServiceAddress !== false;
+            syncBookingModeFields();
+        }
+
         function renderTenantNotifications(tenant) {
             ensureTenantNotifications(tenant);
             var rem = ensureTenantReminderSettings(tenant);
@@ -12880,6 +13552,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             }
             var recNote = document.getElementById('tenantRecurringNote');
             if (recNote) recNote.textContent = normalizePlan(tenant) === 'pro' ? 'Let clients book weekly, biweekly, or monthly series on your public page.' : 'Repeating appointments are on Pro only.';
+            paintBookingMode(tenant);
             var remCheck = document.getElementById('tenantRemindersEnabledCheck');
             if (remCheck) remCheck.checked = rem.remindersEnabled;
             var smsCheck = document.getElementById('tenantSmsEnabledCheck');
@@ -12920,6 +13593,10 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 showToast(normalizePlan(tenant) === 'free' ? 'Free plan does not include recurring appointments. That setting was not saved.' : 'Repeating appointments are on Pro only. That setting was not saved.', 'error');
             }
             tenant.allowRecurringBookings = wantRecurring;
+            var modePick = document.querySelector('input[name="bookingMode"]:checked');
+            tenant.bookingMode = modePick && modePick.value === 'owner' ? 'owner' : 'client';
+            var addressRequired = document.getElementById('requireServiceAddressCheck');
+            tenant.requireServiceAddress = addressRequired ? !!addressRequired.checked : true;
             var remEl = document.getElementById('tenantRemindersEnabledCheck');
             tenant.remindersEnabled = remEl ? !!remEl.checked : true;
             var hourEl = document.getElementById('tenantReminderHourSelect');
@@ -12962,7 +13639,22 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
 
 
         window.handleSaveTenantPayments = function(e) {
-            e.preventDefault();
+            if (e && e.preventDefault) e.preventDefault();
+            if (typeof syncDepositValueField === 'function') syncDepositValueField();
+            var payForm = e && e.target && e.target.tagName === 'FORM' ? e.target : null;
+            if (!payForm) {
+                var depField = document.getElementById('tenantDepositValue');
+                payForm = depField && depField.form ? depField.form : null;
+            }
+            if (payForm && typeof payForm.checkValidity === 'function' && !payForm.checkValidity()) {
+                if (typeof payForm.reportValidity === 'function') payForm.reportValidity();
+                var badField = payForm.querySelector(':invalid');
+                var badMsg = badField && badField.id === 'tenantDepositValue'
+                    ? 'Check the deposit amount. Percent is 1 to 100. A fixed dollar amount can be more than $100.'
+                    : 'Check the highlighted field, then save again.';
+                showToast(badMsg, 'error');
+                return;
+            }
             const tenant = getTenant();
             if (!tenant) return;
             ensurePaymentGateways(tenant);
@@ -13009,12 +13701,11 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 if (wantDeposit) showToast('Card deposits are on Pro only. The deposit was not turned on.', 'error');
                 wantDeposit = false;
             }
-            if (wantDeposit && depType === 'percent' && (depRaw <= 0 || depRaw > 100)) {
-                showToast('Enter a deposit percent from 1 to 100.', 'error');
-                return;
-            }
-            if (wantDeposit && depType === 'fixed' && depRaw < 0.5) {
-                showToast('A fixed deposit must be at least $0.50.', 'error');
+            var depReject = depositValueRejection(depType, depRaw, wantDeposit);
+            if (depReject) {
+                showToast(depReject, 'error');
+                var depInput = document.getElementById('tenantDepositValue');
+                if (depInput && typeof depInput.reportValidity === 'function') depInput.reportValidity();
                 return;
             }
             depSettings.enabled = wantDeposit;
@@ -13728,6 +14419,205 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             }
             sendBookingConfirmationEmail(tenant, app);
             showToast('Accepted #' + appId + '. Confirmation email queued.', 'success');
+        };
+
+        function bufferConflictMessage(tenant) {
+            var gap = typeof getAppointmentBufferMins === 'function' ? getAppointmentBufferMins(tenant) : 15;
+            if (!gap) return 'That time is already booked.';
+            return 'Needs ' + gap + (gap === 1 ? ' minute' : ' minutes') + ' after the previous appointment.';
+        }
+
+        function clockLabelFromTimeInput(value) {
+            var parts = String(value || '').split(':');
+            if (parts.length < 2) return '';
+            var hour = parseInt(parts[0], 10);
+            var minute = parseInt(parts[1], 10);
+            if (!isFinite(hour) || !isFinite(minute)) return '';
+            return fromMinutes(hour * 60 + minute);
+        }
+
+        function findScheduleRequest(id) {
+            var tenant = null;
+            try { tenant = getTenant(); } catch (errTenant) { tenant = null; }
+            if (!tenant || !Array.isArray(tenant.appointments)) return null;
+            var app = tenant.appointments.find(function (row) { return row && String(row.id) === String(id); });
+            if (!app || String(app.status || '').toLowerCase() !== 'pending_schedule') return null;
+            return { tenant: tenant, app: app };
+        }
+
+        window.openScheduleRequestModal = function (appId) {
+            var found = findScheduleRequest(appId);
+            if (!found) return;
+            var app = found.app;
+            document.getElementById('scheduleRequestId').value = app.id;
+            var summary = document.getElementById('scheduleRequestSummary');
+            if (summary) summary.textContent = (app.clientName || 'Client') + ' · ' + (app.serviceName || 'Appointment');
+            var durEl = document.getElementById('scheduleRequestDuration');
+            var dur = appointmentDurationMins(found.tenant, app);
+            if (durEl) durEl.textContent = dur ? (dur + ' min visit') : '';
+            var dateEl = document.getElementById('scheduleRequestDate');
+            var timeEl = document.getElementById('scheduleRequestTime');
+            var firstDay = Array.isArray(app.preferredDays) && app.preferredDays[0] ? app.preferredDays[0] : '';
+            if (dateEl) dateEl.value = firstDay;
+            if (timeEl) timeEl.value = '';
+            var note = document.getElementById('scheduleRequestNote');
+            if (note) note.value = '';
+            paintScheduleConflict();
+            var modal = document.getElementById('scheduleRequestModal');
+            if (modal) modal.classList.remove('hidden');
+        };
+
+        window.closeScheduleRequestModal = function () {
+            var modal = document.getElementById('scheduleRequestModal');
+            if (modal) modal.classList.add('hidden');
+        };
+
+        window.paintScheduleConflict = function () {
+            var warn = document.getElementById('scheduleRequestConflict');
+            var confirmBtn = document.getElementById('scheduleRequestConfirm');
+            var found = findScheduleRequest((document.getElementById('scheduleRequestId') || {}).value);
+            var date = (document.getElementById('scheduleRequestDate') || {}).value || '';
+            var time = clockLabelFromTimeInput((document.getElementById('scheduleRequestTime') || {}).value || '');
+            var taken = false;
+            if (found && date && time) {
+                try { taken = isSlotTaken(found.tenant, date, time, appointmentDurationMins(found.tenant, found.app), found.app.id); } catch (errSlot) { taken = false; }
+            }
+            if (warn) {
+                warn.textContent = taken ? bufferConflictMessage(found.tenant) : '';
+                warn.classList.toggle('hidden', !taken);
+            }
+            if (confirmBtn) confirmBtn.disabled = !!taken;
+        };
+
+        window.confirmScheduleRequest = function (event) {
+            if (event && event.preventDefault) event.preventDefault();
+            var found = findScheduleRequest((document.getElementById('scheduleRequestId') || {}).value);
+            if (!found) return;
+            var date = (document.getElementById('scheduleRequestDate') || {}).value || '';
+            var time = clockLabelFromTimeInput((document.getElementById('scheduleRequestTime') || {}).value || '');
+            var note = ((document.getElementById('scheduleRequestNote') || {}).value || '').trim();
+            if (!date || !time) {
+                showToast('Pick a date and start time.', 'error');
+                return;
+            }
+            paintScheduleConflict();
+            if (isSlotTaken(found.tenant, date, time, appointmentDurationMins(found.tenant, found.app), found.app.id)) {
+                showToast(bufferConflictMessage(found.tenant), 'error');
+                return;
+            }
+            if (window.__SCHEDI_DEMO) {
+                found.app.date = date;
+                found.app.time = time;
+                found.app.status = 'accepted';
+                if (note) found.app.scheduleNote = note;
+                closeScheduleRequestModal();
+                try { renderSchediToday(found.tenant); } catch (errPaint) {}
+                showToast('Demo only. Nothing was saved or emailed.', 'info');
+                return;
+            }
+            var session = (typeof schediAuthSession === 'function') ? schediAuthSession() : '';
+            var btn = document.getElementById('scheduleRequestConfirm');
+            if (btn) btn.disabled = true;
+            fetch('https://schedi.app/api/bookings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'schedule_request',
+                    session: session,
+                    tenantId: found.tenant.id,
+                    bookingId: found.app.id,
+                    date: date,
+                    time: time,
+                    note: note
+                })
+            }).then(function (res) {
+                return res.json().then(function (data) { return { ok: res.ok, data: data || {} }; }, function () { return { ok: false, data: {} }; });
+            }).then(function (out) {
+                if (btn) btn.disabled = false;
+                if (!out.ok || !out.data || out.data.ok !== true) {
+                    var message = out.data && out.data.error === 'slot_taken' ? (out.data.message || 'That time overlaps another appointment.') : 'Could not confirm this time.';
+                    showToast(message, 'error');
+                    return;
+                }
+                var saved = out.data.booking || {};
+                found.app.date = saved.date || date;
+                found.app.time = saved.time || time;
+                found.app.status = 'accepted';
+                found.app.acceptedAt = saved.acceptedAt || new Date().toISOString();
+                if (note) found.app.scheduleNote = note;
+                rememberRosterRevision(found.tenant, out.data);
+                closeScheduleRequestModal();
+                try { renderSchediToday(found.tenant); } catch (errToday) {}
+                try { renderTenantRoster(found.tenant); } catch (errRoster) {}
+                showToast(out.data.clientMailed ? 'Time confirmed. The client was emailed.' : 'Time confirmed. The confirmation email could not be sent.', out.data.clientMailed ? 'success' : 'info');
+            }).catch(function () {
+                if (btn) btn.disabled = false;
+                showToast('Could not confirm this time.', 'error');
+            });
+        };
+
+        window.openDeclineRequestModal = function (appId) {
+            var found = findScheduleRequest(appId);
+            if (!found) return;
+            document.getElementById('declineRequestId').value = found.app.id;
+            var body = document.getElementById('declineRequestBody');
+            if (body) body.textContent = (found.app.clientName || 'This client') + ' will get an email. No calendar time is held.';
+            var note = document.getElementById('declineRequestNote');
+            if (note) note.value = '';
+            var modal = document.getElementById('declineRequestModal');
+            if (modal) modal.classList.remove('hidden');
+        };
+
+        window.closeDeclineRequestModal = function () {
+            var modal = document.getElementById('declineRequestModal');
+            if (modal) modal.classList.add('hidden');
+        };
+
+        window.confirmDeclineRequest = function (event) {
+            if (event && event.preventDefault) event.preventDefault();
+            var found = findScheduleRequest((document.getElementById('declineRequestId') || {}).value);
+            if (!found) return;
+            var note = ((document.getElementById('declineRequestNote') || {}).value || '').trim();
+            if (window.__SCHEDI_DEMO) {
+                found.app.status = 'denied';
+                if (note) found.app.scheduleNote = note;
+                closeDeclineRequestModal();
+                try { renderSchediToday(found.tenant); } catch (errPaint) {}
+                showToast('Demo only. Nothing was saved or emailed.', 'info');
+                return;
+            }
+            var session = (typeof schediAuthSession === 'function') ? schediAuthSession() : '';
+            var btn = document.getElementById('declineRequestConfirm');
+            if (btn) btn.disabled = true;
+            fetch('https://schedi.app/api/bookings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'decline_request',
+                    session: session,
+                    tenantId: found.tenant.id,
+                    bookingId: found.app.id,
+                    note: note
+                })
+            }).then(function (res) {
+                return res.json().then(function (data) { return { ok: res.ok, data: data || {} }; }, function () { return { ok: false, data: {} }; });
+            }).then(function (out) {
+                if (btn) btn.disabled = false;
+                if (!out.ok || !out.data || out.data.ok !== true) {
+                    showToast('Could not decline this request.', 'error');
+                    return;
+                }
+                found.app.status = 'denied';
+                if (note) found.app.scheduleNote = note;
+                rememberRosterRevision(found.tenant, out.data);
+                closeDeclineRequestModal();
+                try { renderSchediToday(found.tenant); } catch (errToday) {}
+                try { renderTenantRoster(found.tenant); } catch (errRoster) {}
+                showToast(out.data.clientMailed ? 'Request declined. The client was emailed.' : 'Request declined. The email could not be sent.', 'info');
+            }).catch(function () {
+                if (btn) btn.disabled = false;
+                showToast('Could not decline this request.', 'error');
+            });
         };
 
         window.denyAppointment = function(appId) {
@@ -14931,7 +15821,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 <a href="${clientHelpHref}" target="_blank" rel="noopener" class="text-xs text-slate-300 underline">Help</a>
                 ${schediPlanBadge}
                 <span class="text-xs text-emerald-400 font-semibold bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
-                    <i class="fa-solid fa-circle text-[8px] mr-1"></i> Live Booking Open
+                    <i class="fa-solid fa-circle text-[8px] mr-1"></i> <span id="liveBookingPillText">Live Booking Open</span>
                 </span>
             </span>
         </div>
@@ -14968,10 +15858,10 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             <div id="svcCartSummary" class="hidden p-3 rounded-xl bg-slate-900/80 border border-slate-800" aria-live="polite"></div>
         </div>
 
-        <div class="glass-card rounded-2xl p-6 space-y-6">
+        <div id="slotPickerCard" class="glass-card rounded-2xl p-6 space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
                 <div>
-                    <h2 class="text-xl font-extrabold text-white">2. Select Date & Time Slot</h2>
+                    <h2 id="slotStepTitle" class="text-xl font-extrabold text-white">2. Select Date & Time Slot</h2>
                     <p class="text-xs text-slate-400 mt-0.5">Pick a day, then choose a time that works for you.</p>
                 </div>
                 <div class="flex items-center space-x-2">
@@ -15015,6 +15905,25 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 </div>
                 <div id="timeSlotsContainer" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
             </div>
+        </div>
+
+        <div id="ownerScheduleCard" class="glass-card rounded-2xl p-6 space-y-4 hidden">
+            <div>
+                <h2 class="text-xl font-extrabold text-white">2. Preferred days and times</h2>
+                <p class="text-xs text-slate-400 mt-0.5">Pick the days that work and a time of day. The business confirms the exact time after they see your location.</p>
+            </div>
+            <div>
+                <p class="text-xs font-bold text-white uppercase tracking-wider">Preferred days</p>
+                <div id="prefDayGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2"></div>
+            </div>
+            <fieldset>
+                <legend class="text-xs font-bold text-white uppercase tracking-wider">Preferred time windows</legend>
+                <div class="flex flex-wrap gap-2 mt-2 text-xs">
+                    <label class="px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-slate-300 font-bold"><input type="checkbox" name="prefWindow" value="morning" class="mr-1"> Morning</label>
+                    <label class="px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-slate-300 font-bold"><input type="checkbox" name="prefWindow" value="afternoon" class="mr-1"> Afternoon</label>
+                    <label class="px-3 py-2 rounded-xl border border-slate-700 bg-slate-900 text-slate-300 font-bold"><input type="checkbox" name="prefWindow" value="evening" class="mr-1"> Evening</label>
+                </div>
+            </fieldset>
         </div>
 
         <div id="recurrenceCard" class="glass-card rounded-2xl p-6 space-y-4 hidden">
@@ -15070,8 +15979,8 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
 
         <div class="glass-card rounded-2xl p-6 space-y-5">
             <div>
-                <h2 class="text-xl font-extrabold text-white">3. Client Info & Payment Gateway</h2>
-                <p class="text-xs text-slate-400 mt-0.5">Enter your contact details to lock in your appointment.</p>
+                <h2 id="clientStepTitle" class="text-xl font-extrabold text-white">3. Client Info & Payment Gateway</h2>
+                <p id="clientStepLead" class="text-xs text-slate-400 mt-0.5">Enter your contact details to lock in your appointment.</p>
             </div>
 
             <form onsubmit="handlePublicBookingSubmit(event)" class="space-y-4">
@@ -15093,9 +16002,19 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                     </div>
                 </div>
 
+                <div id="pubServiceAddressWrap" class="hidden">
+                    <label class="block text-xs text-slate-300 mb-1" for="pubServiceAddress">Service address</label>
+                    <input type="text" id="pubServiceAddress" autocomplete="street-address" maxlength="240" placeholder="Street, city, and ZIP" class="w-full px-3 py-2 rounded-xl glass-input text-xs">
+                    <p class="text-[11px] text-slate-400 mt-1">Where the visit should happen. Only the business sees this.</p>
+                </div>
+                <div id="pubRequestNotesWrap" class="hidden">
+                    <label class="block text-xs text-slate-300 mb-1" for="pubRequestNotes">Notes (optional)</label>
+                    <textarea id="pubRequestNotes" rows="2" maxlength="500" placeholder="Gate code, parking, or what you need done." class="w-full px-3 py-2 rounded-xl glass-input text-xs resize-none"></textarea>
+                </div>
+
                 <div id="depositNoticeBox" class="hidden p-3 rounded-xl bg-indigo-950/40 border border-indigo-500/40 text-xs space-y-1">
-                    <div class="font-bold text-white">Card deposit, if you choose card</div>
-                    <p class="text-slate-300">If you pay by card, a deposit of <strong id="depositDueLabel" class="text-emerald-400"></strong> is due now. The rest (<strong id="depositBalanceLabel" class="text-white"></strong>) is due at the appointment. Card is optional. Cash App, Zelle, Venmo, PayPal, and pay at the appointment stay available.</p>
+                    <div class="font-bold text-white">Deposit required</div>
+                    <p class="text-slate-300">A deposit of <strong id="depositDueLabel" class="text-emerald-400"></strong> is due before the appointment is confirmed. The rest (<strong id="depositBalanceLabel" class="text-white"></strong>) is due at the appointment.</p>
                 </div>
 
                 <div id="noPricePayNote" class="pub-note hidden p-3 rounded-xl text-xs" role="status">
@@ -15166,7 +16085,8 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             <h2 id="confirmationHeading" class="text-xl font-extrabold text-white">Booking Requested</h2>
             <p id="confirmationNote" class="text-xs text-slate-400 hidden"></p>
             <p class="text-xs text-slate-400">Confirmation code: <strong id="resCode" class="text-white font-mono"></strong></p>
-            <p class="text-xs text-brand-400 font-bold">Scheduled for: <span id="resDateDisplay" class="text-white"></span> at <span id="resTimeDisplay" class="text-white"></span></p>
+            <p id="resScheduleLine" class="text-xs text-brand-400 font-bold">Scheduled for: <span id="resDateDisplay" class="text-white"></span> at <span id="resTimeDisplay" class="text-white"></span></p>
+            <p id="resPreferenceLine" class="hidden text-xs text-brand-400 font-bold"></p>
             <p id="resTzNote" class="tz-note"></p>
             <p id="resServiceLine" class="hidden text-xs text-slate-300 font-semibold"></p>
             <p id="resWhereLine" class="hidden text-xs text-slate-300"></p>
@@ -16830,6 +17750,67 @@ function paintBizHeader() {
             box.classList.remove('hidden');
         }
 
+        var PUBLIC_DEPOSIT_METHODS = ['card', 'cashapp', 'zelle', 'venmo', 'paypal'];
+        function publicDepositMethodMap() {
+            var stored = tenantData && tenantData.deposit && tenantData.deposit.methods;
+            var explicit = !!(stored && typeof stored === 'object' && !Array.isArray(stored));
+            var pg = (tenantData && tenantData.paymentGateways) || {};
+            var out = {};
+            PUBLIC_DEPOSIT_METHODS.forEach(function (key) {
+                var on = pg[key] === true;
+                if (explicit && typeof stored[key] === 'boolean') out[key] = stored[key] === true && on;
+                else out[key] = on;
+            });
+            return out;
+        }
+
+        function depositNoticeMethodNames() {
+            var map = publicDepositMethodMap();
+            var names = [];
+            if (map.card) names.push('card');
+            if (map.cashapp) names.push('Cash App');
+            if (map.zelle) names.push('Zelle');
+            if (map.venmo) names.push('Venmo');
+            if (map.paypal) names.push('PayPal');
+            return names;
+        }
+
+        function joinDepositMethods(names) {
+            if (!names || !names.length) return '';
+            if (names.length === 1) return names[0];
+            if (names.length === 2) return names[0] + ' or ' + names[1];
+            return names.slice(0, -1).join(', ') + ', or ' + names[names.length - 1];
+        }
+
+        function depositNoticeFallback() {
+            var names = depositNoticeMethodNames();
+            var cardOn = names.indexOf('card') !== -1;
+            var due = '<strong id="depositDueLabel" class="text-emerald-400"></strong>';
+            var rest = '<strong id="depositBalanceLabel" class="text-white"></strong>';
+            if (cardOn && names.length === 1) {
+                return {
+                    head: 'Card deposit, if you choose card',
+                    body: 'If you pay by card, a deposit of ' + due + ' is due now. The rest (' + rest + ') is due at the appointment. Card is optional. Other ways to pay stay available.'
+                };
+            }
+            if (cardOn) {
+                return {
+                    head: 'Deposit required',
+                    body: 'If you pay by ' + joinDepositMethods(names) + ', a deposit of ' + due + ' is due now. The rest (' + rest + ') is due at the appointment. Card is optional.'
+                };
+            }
+            if (names.length) {
+                return {
+                    head: 'Deposit required',
+                    body: 'If you pay by ' + joinDepositMethods(names) + ', a deposit of ' + due + ' is due now. The rest (' + rest + ') is due at the appointment.'
+                };
+            }
+            return {
+                head: 'Deposit required',
+                body: 'A deposit of ' + due + ' is due before the appointment is confirmed. The rest (' + rest + ') is due at the appointment.'
+            };
+        }
+
         function updatePayAmounts() {
             var price = cartPrice();
             var quote = quoteDeposit(price);
@@ -16838,6 +17819,17 @@ function paintBizHeader() {
             var bal = document.getElementById('depositBalanceLabel');
             var box = document.getElementById('depositNoticeBox');
             var noPriceNote = document.getElementById('noPricePayNote');
+            if (box) {
+                var head = box.querySelector('.font-bold');
+                var copy = box.querySelector('p');
+                if (copy) {
+                    var fallback = depositNoticeFallback();
+                    if (head) head.textContent = fallback.head;
+                    copy.innerHTML = fallback.body;
+                    due = document.getElementById('depositDueLabel');
+                    bal = document.getElementById('depositBalanceLabel');
+                }
+            }
             if (quote.required) {
                 if (amt) amt.textContent = '$' + quote.deposit.toFixed(2);
                 if (due) due.textContent = '$' + quote.deposit.toFixed(2);
@@ -17317,8 +18309,8 @@ function paintBizHeader() {
         window.updateRecurrencePreview = function() {
             var card = document.getElementById('recurrenceCard');
             if (card) {
-                if (recurrenceEnabled()) card.classList.remove('hidden');
-                else card.classList.add('hidden');
+                if (ownerSetsTime() || !recurrenceEnabled()) card.classList.add('hidden');
+                else card.classList.remove('hidden');
             }
             var freq = getSelectedRecurrenceFreq();
             var countWrap = document.getElementById('recurrenceCountWrap');
@@ -17985,6 +18977,7 @@ function paintBizHeader() {
             renderSvc();
             renderPay();
             updateRecurrencePreview();
+            applyOwnerScheduleMode();
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
@@ -18074,6 +19067,223 @@ function paintBizHeader() {
             return suggestion;
         }
 
+        function ownerSetsTime() {
+            return String(tenantData && tenantData.bookingMode || '').toLowerCase() === 'owner';
+        }
+
+        function serviceAddressRequired() {
+            return ownerSetsTime() && tenantData.requireServiceAddress !== false;
+        }
+
+        function prefAddDays(iso, days) {
+            var parts = String(iso || '').split('-');
+            var dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+            if (!dt || !dt.getFullYear()) return '';
+            dt.setDate(dt.getDate() + days);
+            var month = dt.getMonth() + 1;
+            var day = dt.getDate();
+            return dt.getFullYear() + '-' + (month < 10 ? '0' : '') + month + '-' + (day < 10 ? '0' : '') + day;
+        }
+
+        var preferredDaySet = {};
+
+        function paintPreferredDays() {
+            var grid = document.getElementById('prefDayGrid');
+            if (!grid) return;
+            var today = bizTodayIso();
+            var html = '';
+            for (var i = 0; i < 14; i++) {
+                var iso = prefAddDays(today, i);
+                var on = !!preferredDaySet[iso];
+                var label = '';
+                try { label = prettyDatePub(iso); } catch (errDay) { label = iso; }
+                html += '<button type="button" class="cal-day ' + (on ? 'cal-day-selected' : 'cal-day-open') + '" data-pref-day="' + iso + '" onclick="togglePrefDay(this.getAttribute(\\\'data-pref-day\\\'))">' +
+                    '<span class="cal-day-num">' + label + '</span></button>';
+            }
+            grid.innerHTML = html;
+        }
+
+        window.togglePrefDay = function (iso) {
+            if (!iso) return;
+            if (preferredDaySet[iso]) delete preferredDaySet[iso];
+            else preferredDaySet[iso] = true;
+            paintPreferredDays();
+        };
+
+        function selectedPrefDays() {
+            return Object.keys(preferredDaySet).sort();
+        }
+
+        function selectedPrefWindows() {
+            var boxes = document.querySelectorAll('input[name="prefWindow"]:checked');
+            var out = [];
+            for (var i = 0; i < boxes.length; i++) out.push(boxes[i].value);
+            return out;
+        }
+
+        function applyOwnerScheduleMode() {
+            var on = ownerSetsTime();
+            var slotCard = document.getElementById('slotPickerCard');
+            var requestCard = document.getElementById('ownerScheduleCard');
+            var addressWrap = document.getElementById('pubServiceAddressWrap');
+            var notesWrap = document.getElementById('pubRequestNotesWrap');
+            var address = document.getElementById('pubServiceAddress');
+            var title = document.getElementById('clientStepTitle');
+            var lead = document.getElementById('clientStepLead');
+            var button = document.getElementById('pubSubmitBtnText');
+            var pill = document.getElementById('liveBookingPillText');
+            if (slotCard) slotCard.classList.toggle('hidden', on);
+            if (requestCard) requestCard.classList.toggle('hidden', !on);
+            if (addressWrap) addressWrap.classList.toggle('hidden', !on);
+            if (notesWrap) notesWrap.classList.toggle('hidden', !on);
+            if (address) address.required = on && serviceAddressRequired();
+            var addressLabel = addressWrap && addressWrap.querySelector('label');
+            if (addressLabel) addressLabel.textContent = (on && serviceAddressRequired()) ? 'Service address *' : 'Service address';
+            if (title) title.textContent = on ? '3. Your details' : '3. Client Info & Payment Gateway';
+            if (lead) lead.textContent = on ? 'Enter your contact details and where the visit should happen.' : 'Enter your contact details to lock in your appointment.';
+            if (button && button.textContent.indexOf('Reserv') !== 0 && button.textContent.indexOf('Sending') !== 0) {
+                button.textContent = on ? 'Request appointment' : 'Confirm & Reserve Appointment';
+            }
+            if (pill) pill.textContent = on ? 'Request an appointment' : 'Live Booking Open';
+            if (on) paintPreferredDays();
+        }
+
+        function showOwnerRequestConfirmation(refId, days, windows) {
+            var cards = document.querySelectorAll('main > .glass-card');
+            cards.forEach(function (card) {
+                if (card.id !== 'confirmationCard') card.classList.add('hidden');
+            });
+            var confirmCard = document.getElementById('confirmationCard');
+            if (confirmCard) confirmCard.classList.remove('hidden');
+            var heading = document.getElementById('confirmationHeading');
+            if (heading) heading.textContent = 'Request received';
+            var note = document.getElementById('confirmationNote');
+            if (note) {
+                note.textContent = 'The business will review your location and preferred times and confirm the exact appointment time by email.';
+                note.classList.remove('hidden');
+            }
+            var code = document.getElementById('resCode');
+            if (code) code.textContent = '#' + refId;
+            var scheduleLine = document.getElementById('resScheduleLine');
+            if (scheduleLine) scheduleLine.classList.add('hidden');
+            var prefLine = document.getElementById('resPreferenceLine');
+            if (prefLine) {
+                var dayText = days.join(', ');
+                var windowText = windows.map(function (id) {
+                    if (id === 'morning') return 'Morning';
+                    if (id === 'afternoon') return 'Afternoon';
+                    if (id === 'evening') return 'Evening';
+                    return id;
+                }).join(', ');
+                prefLine.textContent = 'Preferred: ' + dayText + (windowText ? (' · ' + windowText) : '');
+                prefLine.classList.remove('hidden');
+            }
+            var payBoxes = ['resCardReceiptBox', 'cashAppPayBox', 'zellePayBox', 'venmoPayBox', 'paypalPayBox', 'resSeriesBox'];
+            payBoxes.forEach(function (id) {
+                var el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function submitOwnerScheduleRequest(name, phone, email, fail) {
+            if (bookingPlan() === 'free' && selectedPay !== 'later') {
+                fail('Free plan only allows pay at the appointment. This request was not saved.');
+                return;
+            }
+            if (bookingPlan() !== 'pro' && selectedPay === 'card') {
+                fail('Card checkout is on Pro only. This request was not saved.');
+                return;
+            }
+            var days = selectedPrefDays();
+            var windows = selectedPrefWindows();
+            var addressEl = document.getElementById('pubServiceAddress');
+            var notesEl = document.getElementById('pubRequestNotes');
+            var address = addressEl ? addressEl.value.trim() : '';
+            var notes = notesEl ? notesEl.value.trim() : '';
+            if (!days.length) {
+                fail('Pick at least one preferred day.');
+                return;
+            }
+            if (!windows.length) {
+                fail('Pick at least one time window.');
+                return;
+            }
+            if (serviceAddressRequired() && address.length < 5) {
+                fail('Enter the service address so the business can reach you.');
+                return;
+            }
+            var submitBtnText = document.getElementById('pubSubmitBtnText');
+            var submitBtn = document.getElementById('pubSubmitBtn');
+            if (submitBtnText) submitBtnText.textContent = 'Sending your request...';
+            if (submitBtn) submitBtn.disabled = true;
+            function makeRefId() {
+                return 'BK-' + (window.crypto && window.crypto.randomUUID
+                    ? window.crypto.randomUUID().split('-')[0].toUpperCase()
+                    : Math.random().toString(36).slice(2, 8).toUpperCase());
+            }
+            var booking = {
+                id: makeRefId(),
+                clientName: name,
+                clientPhone: phone,
+                clientEmail: email,
+                serviceName: cartServiceName(),
+                items: cartItems(),
+                serviceAddress: address,
+                notes: notes,
+                preferredDays: days,
+                preferredWindows: windows,
+                durationMins: cartDurationMins(),
+                paymentStatus: 'PAY AT APPOINTMENT',
+                paymentMethod: selectedPay || 'later',
+                paymentOptionLabel: paymentOptionLabel(selectedPay || 'later'),
+                status: 'pending_schedule'
+            };
+            var amount = cartPrice();
+            if (amount !== null && amount !== undefined) booking.amount = amount;
+            function finish(ok, message) {
+                if (submitBtn) submitBtn.disabled = false;
+                if (submitBtnText) submitBtnText.textContent = 'Request appointment';
+                if (!ok) {
+                    fail(message || 'Could not send this request. Nothing was saved.');
+                    return;
+                }
+                showOwnerRequestConfirmation(booking.id, days, windows);
+                if (window.parent && window.parent !== window) {
+                    try {
+                        window.parent.postMessage({ type: 'SCHEDULE_REQUEST_SAVED', tenantId: tenantData.id }, (PLATFORM_ORIGIN && PLATFORM_ORIGIN !== 'null') ? PLATFORM_ORIGIN : '*');
+                    } catch (errMsg) {}
+                }
+            }
+            if (SCHEDI_DEMO) {
+                finish(true);
+                return;
+            }
+            fetch('https://schedi.app/api/bookings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'request', tenantId: tenantData.id, booking: booking })
+            }).then(function (res) {
+                return res.json().then(function (data) { return { ok: res.ok, data: data || {} }; }, function () { return { ok: false, data: {} }; });
+            }).then(function (out) {
+                if (!out.ok || !out.data || out.data.ok !== true) {
+                    var code = out.data && out.data.error;
+                    var message = 'Could not send this request. Nothing was saved.';
+                    if (code === 'address_required') message = 'Enter the service address so the business can reach you.';
+                    else if (code === 'preferred_day_required') message = 'Pick at least one preferred day.';
+                    else if (code === 'preferred_window_required') message = 'Pick at least one time window.';
+                    else if (code === 'email_required') message = 'Please enter a valid email address.';
+                    else if (code === 'invalid_service') message = 'Choose a service from the list.';
+                    finish(false, message);
+                    return;
+                }
+                if (out.data.booking && out.data.booking.id) booking.id = out.data.booking.id;
+                finish(true);
+            }).catch(function () {
+                finish(false, 'Could not send this request. Nothing was saved.');
+            });
+        }
+
         window.handlePublicBookingSubmit = function(e) {
             e.preventDefault();
             const errMsg = document.getElementById('bookingErrMsg');
@@ -18112,6 +19322,11 @@ function paintBizHeader() {
 
             if (!cartLines().length) {
                 fail('Please choose a service.');
+                return;
+            }
+
+            if (ownerSetsTime()) {
+                submitOwnerScheduleRequest(name, phone, email, fail);
                 return;
             }
 
