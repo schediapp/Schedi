@@ -33,6 +33,8 @@ import { planFromStripePrice } from './entitlements.js';
 import { catalogChargeDollars, ownerQuotedDollars } from './card-quote-link.js';
 import { invoiceAmountDue, invoiceFullyPaid } from './invoice.js';
 import { hydrateTenantBookings, persistTenantAppointments, handlePrivateBookingHttp, loadPrivateAppointments } from './private-bookings.js';
+import { handleRouteSuggest } from './route-suggest.js';
+import { cleanupExpiredRouteCache } from './route-cache.js';
 import { handleClientsHttp, runClientsBackfillOnce } from './private-clients.js';
 import { adminAuthHeaders } from './firebase-admin.js';
 import { handleProfileRequest } from './profile-store.js';
@@ -3301,6 +3303,13 @@ export default {
       if (request.method !== 'GET') return json({ ok: false, error: 'method_not_allowed' }, 405, origin);
       return handleManagePay(request, env, url);
     }
+    if (path === '/api/route/suggest') {
+      return handleRouteSuggest(request, env, origin, {
+        json,
+        isAllowedOrigin,
+        getTenantById,
+      });
+    }
     if (path === '/api/bookings' || path === '/api/manage') {
       return handlePrivateBookingHttp(request, env, origin, path, {
         json,
@@ -3502,6 +3511,11 @@ export default {
       runSignupReminders(env, { firebaseAnonymousToken, listAllTenants, patchTenantFields, sendResend, onboardingFrom: ONBOARDING_FROM })
         .then((r) => { if (r.sent || r.errors) console.log('signup reminders', JSON.stringify({ sent: r.sent, errors: r.errors })); })
         .catch((err) => console.error('signup reminders failed', err && err.message ? err.message : err))
+    );
+    ctx.waitUntil(
+      cleanupExpiredRouteCache(env)
+        .then((r) => { if (r && r.deleted) console.log('route cache cleanup', JSON.stringify(r)); })
+        .catch((err) => console.error('route cache cleanup failed', err && err.message ? err.message : err))
     );
     ctx.waitUntil(
       runSquareReconcile(env)

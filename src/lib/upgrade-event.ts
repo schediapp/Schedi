@@ -23,6 +23,7 @@ export const UPGRADE_META = {
   recurring: { targetPlan: "pro", price: 49, plans: ["free", "starter"] },
   invoice: { targetPlan: "pro", price: 49, plans: ["free", "starter"] },
   waitlist: { targetPlan: "pro", price: 49, plans: ["free", "starter"] },
+  route: { targetPlan: "pro", price: 49, plans: ["free", "starter"] },
 } as const;
 
 export type UpgradeLocation = keyof typeof UPGRADE_META;

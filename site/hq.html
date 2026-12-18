@@ -431,7 +431,7 @@
         html.schedi-light #bookingDecisionModal .bdm-later:hover { background-color: #cbd5e1 !important; }
         html.schedi-light #bookingDecisionModal .bdm-kicker { color: #047857 !important; }
         html.schedi-light #bookingDecisionModal .divide-slate-800\/80 > * { border-color: #e2e8f0 !important; }
-    
+
         /* A card blur traps position:fixed menus inside the card, so the ⋮ menu
            lands in the middle of the screen instead of on the button. */
 #tenantPortalSection #tenantServicesGrid .sd-svc-grip,
@@ -1803,6 +1803,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                         </div>
                     </div>
                     <p id="rosterCalendarNote" class="hidden text-[11px] text-slate-500"></p>
+                    <div id="schediDayRouteLinks" class="flex flex-wrap gap-2 mb-3" hidden></div>
 
                     <div id="rosterListWrap" class="overflow-x-auto">
                         <table class="w-full text-left text-xs text-slate-300">
@@ -2259,6 +2260,40 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                             </label>
                         </fieldset>
 
+                        <fieldset id="routePlanningCard" hidden class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-3">
+                            <legend class="font-bold text-white text-sm px-1">Route planning</legend>
+                            <p class="text-[11px] text-slate-400">Shown for businesses that set the visit time. Suggestions are off until you turn them on.</p>
+                            <div id="routePlanningUpgrade" hidden class="space-y-2">
+                                <p class="text-[11px] text-slate-300">Drive-time suggestions are on Pro. Opening the day's route in Google Maps or Apple Maps stays free.</p>
+                                <button type="button" class="px-3 py-2 rounded-xl bg-brand-500 text-slate-950 font-bold text-xs" onclick="if (window.schediUpgradeOffer) schediUpgradeOffer('route'); else showToast('Drive-time suggestions are on Pro.', 'info');">See Pro</button>
+                            </div>
+                            <div id="routePlanningFields" hidden class="space-y-3">
+                                <label class="flex items-start gap-2" for="routeSuggestEnabled">
+                                    <input type="checkbox" id="routeSuggestEnabled" class="mt-0.5">
+                                    <span><span class="font-bold text-white">Turn on route suggestions</span><span class="block text-slate-400">Show a few times that add the least driving when you schedule a visit.</span></span>
+                                </label>
+                                <label class="block"><span class="block text-[11px] text-slate-400 mb-1" for="routeHomeAddress">Starting address / home base</span>
+                                    <input type="text" id="routeHomeAddress" maxlength="240" class="w-full px-3 py-2 rounded-lg glass-input" placeholder="Optional. Used for the drive to the first stop.">
+                                </label>
+                                <label class="block"><span class="block text-[11px] text-slate-400 mb-1" for="routeTravelBuffer">Travel buffer</span>
+                                    <select id="routeTravelBuffer" class="w-full px-3 py-2 rounded-lg glass-input">
+                                        <option value="0">0 min</option>
+                                        <option value="5">5 min</option>
+                                        <option value="10" selected>10 min</option>
+                                        <option value="15">15 min</option>
+                                        <option value="20">20 min</option>
+                                        <option value="30">30 min</option>
+                                    </select>
+                                </label>
+                                <label class="block"><span class="block text-[11px] text-slate-400 mb-1" for="routeMaxRadius">Max drive radius (miles, optional)</span>
+                                    <input type="number" id="routeMaxRadius" min="1" max="500" step="1" class="w-full px-3 py-2 rounded-lg glass-input" placeholder="Flag stops outside this radius">
+                                </label>
+                                <label class="flex items-start gap-2" for="routeReturnHome">
+                                    <input type="checkbox" id="routeReturnHome" class="mt-0.5">
+                                    <span><span class="font-bold text-white">End the day back at home base</span><span class="block text-slate-400">Counts the drive home in added drive time.</span></span>
+                                </label>
+                            </div>
+                        </fieldset>
                         <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between">
                             <div class="flex items-center space-x-3">
                                 <i class="fa-solid fa-envelope-circle-check text-brand-400 text-lg"></i>
@@ -2838,6 +2873,11 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             <p id="scheduleRequestDuration" class="text-xs font-bold text-emerald-300"></p>
             <form id="scheduleRequestForm" onsubmit="confirmScheduleRequest(event)" class="space-y-3 text-xs">
                 <input type="hidden" id="scheduleRequestId" value="">
+                <div id="scheduleRouteFit" data-route-fit class="hidden space-y-2">
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Best route fit</p>
+                    <div id="scheduleRouteFitList" data-date-target="scheduleRequestDate" data-time-target="scheduleRequestTime" class="space-y-2"></div>
+                    <p id="scheduleRouteFitNote" class="text-[11px] text-slate-400"></p>
+                </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <label class="block"><span class="block text-[11px] text-slate-400 mb-1" for="scheduleRequestDate">Date</span><input type="date" id="scheduleRequestDate" required class="w-full px-3 py-2 rounded-lg glass-input" onchange="paintScheduleConflict()"></label>
                     <label class="block"><span class="block text-[11px] text-slate-400 mb-1" for="scheduleRequestTime">Start time</span><input type="time" id="scheduleRequestTime" required class="w-full px-3 py-2 rounded-lg glass-input" onchange="paintScheduleConflict()"></label>
@@ -3262,10 +3302,19 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                     </div>
                 </div>
 
+                <div id="manServiceAddressWrap" class="hidden">
+                    <label class="block font-semibold text-slate-300 mb-1" for="manServiceAddress">Service address</label>
+                    <input type="text" id="manServiceAddress" maxlength="240" class="w-full px-3 py-2 rounded-xl glass-input" placeholder="Where you will meet the client" oninput="schediQueueManualRouteFit()">
+                </div>
+                <div id="manRouteFit" data-route-fit class="hidden space-y-2">
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Best route fit</p>
+                    <div id="manRouteFitList" data-date-target="manDate" data-time-target="manTime" class="space-y-2"></div>
+                    <p id="manRouteFitNote" class="text-[11px] text-slate-400"></p>
+                </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block font-semibold text-slate-300 mb-1">Appointment Date *</label>
-                        <input type="date" id="manDate" required class="w-full px-3 py-2 rounded-xl glass-input">
+                        <input type="date" id="manDate" required class="w-full px-3 py-2 rounded-xl glass-input" onchange="schediQueueManualRouteFit()">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-300 mb-1">Time Slot *</label>
@@ -3654,7 +3703,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
         // Owner contact + billing fields are NOT on the public tenant docs anymore. The worker keeps them in an
         // Admin-only private doc. Signed-in owners (own business) and the agency (all) load them with
         // POST /api/profile {action:'private'}; they live in memory only (never localStorage, never the public page).
-        var SCHEDI_PRIVATE_TENANT_KEYS = ['ownerName', 'ownerEmail', 'ownerPhone', 'stripeCustomerId', 'stripeSubscriptionId', 'billingExempt', 'complimentaryPro', 'monthlyPrice', 'paymentForm', 'hqTags', 'subscriptionStatus', 'signupStartedAt', 'stripeConnectStatus', 'phiAcknowledgment', 'ownerIdleTimeoutMin', 'ownerIdleDefaultApplied', 'signupAttribution'];
+        var SCHEDI_PRIVATE_TENANT_KEYS = ['ownerName', 'ownerEmail', 'ownerPhone', 'stripeCustomerId', 'stripeSubscriptionId', 'billingExempt', 'complimentaryPro', 'monthlyPrice', 'paymentForm', 'hqTags', 'subscriptionStatus', 'signupStartedAt', 'stripeConnectStatus', 'phiAcknowledgment', 'ownerIdleTimeoutMin', 'ownerIdleDefaultApplied', 'signupAttribution', 'routeSettings'];
         // HQ-only tags are saved only once the worker says it keeps them private (otherwise they stay local to this tab).
         var schediHqTagsServer = false;
         var SCHEDI_OWNER_SENTINEL = '__schedi_owner__';
@@ -10688,6 +10737,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             if (!tenant || !tenant.appointments || tenant.appointments.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-500">No client appointments logged yet.</td></tr>`;
                 renderRosterCalendar(tenant);
+                try { schediPaintRosterDayRoute(tenant); } catch (errRoute) {}
                 return;
             }
 
@@ -10715,6 +10765,14 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 </tr>
             `).join('');
             renderRosterCalendar(tenant);
+            try { schediPaintRosterDayRoute(tenant); } catch (errRoute) {}
+        }
+
+        function schediPaintRosterDayRoute(tenant) {
+            var today = '';
+            try { today = rosterTodayIso(tenant); } catch (errToday) { today = ''; }
+            var apps = ((tenant && tenant.appointments) || []).filter(function (app) { return app && String(app.date || '') === today; });
+            schediPaintDayRouteLinks(tenant, apps);
         }
 
         window.openTenantRescheduleModal = function(appId) {
@@ -13514,6 +13572,329 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             return dispatchTenantMail(tenant, booking, buildOwnerRescheduleNotice(tenant, booking, prev), 'owner_booking_reschedule', { to: to });
         }
 
+        function schediChunkRouteAddresses(addresses, maxWaypoints) {
+            var points = [];
+            (addresses || []).forEach(function (item) {
+                var text = String(item || '').trim();
+                if (text) points.push(text);
+            });
+            var waypoints = Math.max(0, Math.floor(Number(maxWaypoints)));
+            if (!isFinite(waypoints)) waypoints = 9;
+            var capacity = waypoints + 2;
+            if (points.length < 2) return [];
+            if (points.length <= capacity) return [points.slice()];
+            var legs = [];
+            var index = 0;
+            while (index < points.length - 1) {
+                var end = Math.min(points.length, index + capacity);
+                var leg = points.slice(index, end);
+                if (leg.length < 2) break;
+                legs.push(leg);
+                if (end >= points.length) break;
+                index = end - 1;
+            }
+            return legs;
+        }
+
+        function schediBuildDayRouteLinks(stops, options) {
+            options = options || {};
+            function same(a, b) {
+                return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+            }
+            var addresses = [];
+            var home = String(options.homeAddress || '').trim();
+            if (home) addresses.push(home);
+            (stops || []).forEach(function (stop) {
+                var address = String((stop && (stop.address || stop.serviceAddress)) || '').trim();
+                if (!address) return;
+                if (addresses.length && same(addresses[addresses.length - 1], address)) return;
+                addresses.push(address);
+            });
+            if (options.returnHome && home) {
+                if (!addresses.length || !same(addresses[addresses.length - 1], home)) addresses.push(home);
+            }
+            var chunks = schediChunkRouteAddresses(addresses, options.mobile ? 3 : 9);
+            var count = chunks.length;
+            return {
+                addresses: addresses,
+                legs: chunks.map(function (leg, i) {
+                    var origin = leg[0];
+                    var destination = leg[leg.length - 1];
+                    var middle = leg.slice(1, -1);
+                    var google = 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(origin) + '&destination=' + encodeURIComponent(destination) + '&travelmode=driving';
+                    if (middle.length) google += '&waypoints=' + middle.map(encodeURIComponent).join('|');
+                    var apple = 'https://maps.apple.com/directions?source=' + encodeURIComponent(origin) + '&destination=' + encodeURIComponent(destination) + '&mode=driving';
+                    middle.forEach(function (stop) { apple += '&waypoint=' + encodeURIComponent(stop); });
+                    var n = i + 1;
+                    return {
+                        index: n,
+                        count: count,
+                        addresses: leg.slice(),
+                        googleHref: google,
+                        appleHref: apple,
+                        googleLabel: count > 1 ? ('Leg ' + n + ' of ' + count + ' · Open in Google Maps') : "Open day's route in Google Maps",
+                        appleLabel: count > 1 ? ('Leg ' + n + ' of ' + count + ' · Open in Apple Maps') : 'Open in Apple Maps'
+                    };
+                })
+            };
+        }
+
+        function schediRouteLinksMobile() {
+            try {
+                if (window.matchMedia && window.matchMedia('(max-width: 768px)').matches) return true;
+                return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+            } catch (errMobile) {
+                return false;
+            }
+        }
+
+        function schediDayRouteStops(apps) {
+            return (apps || []).filter(function (app) {
+                if (!app || app.cancelled === true) return false;
+                var status = String(app.status || '').toLowerCase();
+                if (status === 'cancelled' || status === 'canceled' || status === 'denied' || status === 'pending' || status === 'requested' || status === 'pending_schedule') return false;
+                return String(app.serviceAddress || '').trim().length > 0;
+            }).slice().sort(function (a, b) {
+                var at = clockToSortable(a.time);
+                var bt = clockToSortable(b.time);
+                return at - bt;
+            });
+        }
+
+        function clockToSortable(label) {
+            var match = /^\s*(\d{1,2}):(\d{2})\s*(AM|PM)?\s*$/i.exec(String(label || ''));
+            if (!match) return 0;
+            var hour = parseInt(match[1], 10);
+            var minute = parseInt(match[2], 10);
+            var suffix = (match[3] || '').toUpperCase();
+            if (suffix === 'PM' && hour !== 12) hour += 12;
+            if (suffix === 'AM' && hour === 12) hour = 0;
+            return hour * 60 + minute;
+        }
+
+        function schediPaintDayRouteLinks(tenant, apps) {
+            var host = document.getElementById('schediDayRouteLinks');
+            if (!host) return;
+            var owner = String(tenant && tenant.bookingMode || '') === 'owner';
+            var settings = (tenant && tenant.routeSettings) || {};
+            var built = owner ? schediBuildDayRouteLinks(schediDayRouteStops(apps), {
+                homeAddress: settings.homeAddress || '',
+                returnHome: settings.returnHome === true,
+                mobile: schediRouteLinksMobile()
+            }) : { legs: [] };
+            if (!built.legs.length) {
+                host.hidden = true;
+                host.innerHTML = '';
+                return;
+            }
+            host.hidden = false;
+            host.innerHTML = '<p class="w-full text-[11px] font-bold uppercase tracking-wider text-slate-400">Open today\'s route</p>' + built.legs.map(function (leg) {
+                return '<a class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-emerald-300 font-bold text-xs" href="' + esc(leg.googleHref) + '" target="_blank" rel="noopener noreferrer">' + esc(leg.googleLabel) + '</a>'
+                    + '<a class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 font-bold text-xs" href="' + esc(leg.appleHref) + '" target="_blank" rel="noopener noreferrer">' + esc(leg.appleLabel) + '</a>';
+            }).join('');
+        }
+
+        function schediRouteUnavailableNote() {
+            return 'Route suggestions unavailable right now. Pick a time below.';
+        }
+
+        function schediShowRouteFitLoading(listId, noteId) {
+            var list = document.getElementById(listId);
+            var box = list && list.closest ? list.closest('[data-route-fit]') : null;
+            if (box) box.classList.remove('hidden');
+            if (list) list.innerHTML = '<p class="text-[11px] text-slate-400">Checking drive time…</p>';
+            var note = document.getElementById(noteId);
+            if (note) note.textContent = '';
+        }
+
+        function schediPaintRouteFit(listId, noteId, data, timeMode) {
+            var list = document.getElementById(listId);
+            if (!list) return;
+            var box = list.closest ? list.closest('[data-route-fit]') : null;
+            var reason = (data && data.reason) || '';
+            var suggestions = (data && data.suggestions) || [];
+            var quietHide = !data || reason === 'plan' || reason === 'disabled' || reason === 'no_address' || reason === 'no_days';
+            if (quietHide) {
+                if (box) box.classList.add('hidden');
+                list.innerHTML = '';
+                var quietNote = document.getElementById(noteId);
+                if (quietNote) quietNote.textContent = '';
+                return;
+            }
+            if (box) box.classList.remove('hidden');
+            if (!suggestions.length) {
+                list.innerHTML = '';
+                var emptyNote = document.getElementById(noteId);
+                if (emptyNote) emptyNote.textContent = reason === 'none' ? 'No route-friendly gap on the preferred days. Pick a time below.' : schediRouteUnavailableNote();
+                return;
+            }
+            var dateTarget = list.getAttribute('data-date-target') || 'scheduleRequestDate';
+            var timeTarget = list.getAttribute('data-time-target') || 'scheduleRequestTime';
+            list.innerHTML = suggestions.map(function (row, index) {
+                var title = (index === 0 ? 'Best route fit · ' : '') + (row.label || ((row.date || '') + ', ' + (row.time || '')));
+                var timeVal = timeMode === 'label' ? (row.time || '') : (row.timeValue || '');
+                var amber = row.outsideServiceArea ? ' border-amber-500/50' : ' border-slate-700';
+                return '<button type="button" class="w-full text-left px-3 py-2 rounded-xl bg-slate-900 border' + amber + '" data-route-date="' + esc(row.date || '') + '" data-route-time="' + esc(timeVal) + '" data-date-target="' + esc(dateTarget) + '" data-time-target="' + esc(timeTarget) + '" onclick="schediPickRouteSuggestion(this)">'
+                    + '<span class="block font-bold text-white">' + esc(title) + '</span>'
+                    + '<span class="block text-[11px] text-slate-300">' + esc(row.summary || '') + '</span>'
+                    + '</button>';
+            }).join('');
+            var note = document.getElementById(noteId);
+            if (note) note.textContent = data.worstAddedMins == null ? '' : ('Worst option on your preferred days adds ' + data.worstAddedMins + ' min driving.');
+        }
+
+        window.schediPickRouteSuggestion = function (button) {
+            if (!button) return;
+            var dateEl = document.getElementById(button.getAttribute('data-date-target') || '');
+            var timeEl = document.getElementById(button.getAttribute('data-time-target') || '');
+            if (dateEl) dateEl.value = button.getAttribute('data-route-date') || '';
+            var timeVal = button.getAttribute('data-route-time') || '';
+            if (timeEl && timeEl.tagName === 'SELECT') {
+                var exists = false;
+                for (var i = 0; i < timeEl.options.length; i++) {
+                    if (timeEl.options[i].value === timeVal) exists = true;
+                }
+                if (!exists && timeVal) {
+                    var opt = document.createElement('option');
+                    opt.value = timeVal;
+                    opt.textContent = timeVal;
+                    timeEl.appendChild(opt);
+                }
+            }
+            if (timeEl) timeEl.value = timeVal;
+            if (dateEl && dateEl.id === 'scheduleRequestDate' && typeof paintScheduleConflict === 'function') paintScheduleConflict();
+        };
+
+        var schediRouteFitTicket = 0;
+        function schediFetchRouteSuggestions(payload) {
+            var session = (typeof schediAuthSession === 'function') ? schediAuthSession() : '';
+            return fetch('https://schedi.app/api/route/suggest', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(Object.assign({ session: session }, payload || {}))
+            }).then(function (res) {
+                return res.json().then(function (data) { return data || {}; }, function () { return { ok: true, suggestions: [], reason: 'maps_unavailable' }; });
+            }).catch(function () {
+                return { ok: true, suggestions: [], reason: 'maps_unavailable' };
+            });
+        }
+
+        function schediRouteSuggestionsOn(tenant) {
+            var pro = false;
+            try { pro = typeof normalizePlan === 'function' && normalizePlan(tenant) === 'pro'; } catch (errPlan) { pro = false; }
+            return !!(pro && tenant && tenant.routeSettings && tenant.routeSettings.enabled === true);
+        }
+
+        function schediLoadScheduleRouteFit(tenant, app) {
+            var ticket = ++schediRouteFitTicket;
+            if (!schediRouteSuggestionsOn(tenant) || !app || String(app.serviceAddress || '').trim().length < 5) {
+                schediPaintRouteFit('scheduleRouteFitList', 'scheduleRouteFitNote', { reason: 'disabled', suggestions: [] }, 'value');
+                return;
+            }
+            schediShowRouteFitLoading('scheduleRouteFitList', 'scheduleRouteFitNote');
+            schediFetchRouteSuggestions({ tenantId: tenant.id, bookingId: app.id }).then(function (data) {
+                if (ticket !== schediRouteFitTicket) return;
+                if (data && typeof data.rosterRevision === 'number' && typeof rememberRosterRevision === 'function') rememberRosterRevision(tenant, data);
+                schediPaintRouteFit('scheduleRouteFitList', 'scheduleRouteFitNote', data, 'value');
+            });
+        }
+
+        var schediManualRouteTimer = 0;
+        window.schediQueueManualRouteFit = function () {
+            if (schediManualRouteTimer) clearTimeout(schediManualRouteTimer);
+            schediManualRouteTimer = setTimeout(function () {
+                var tenant = null;
+                try { tenant = getTenant(); } catch (errTenant) { tenant = null; }
+                if (!schediRouteSuggestionsOn(tenant)) {
+                    schediPaintRouteFit('manRouteFitList', 'manRouteFitNote', { reason: 'disabled', suggestions: [] }, 'label');
+                    return;
+                }
+                var address = String((document.getElementById('manServiceAddress') || {}).value || '').trim();
+                var date = String((document.getElementById('manDate') || {}).value || '').trim();
+                var duration = parseInt((document.getElementById('manDurationMins') || {}).value, 10);
+                if (address.length < 5 || !date) {
+                    schediPaintRouteFit('manRouteFitList', 'manRouteFitNote', { reason: 'no_address', suggestions: [] }, 'label');
+                    return;
+                }
+                var ticket = ++schediRouteFitTicket;
+                schediShowRouteFitLoading('manRouteFitList', 'manRouteFitNote');
+                schediFetchRouteSuggestions({
+                    tenantId: tenant.id,
+                    serviceAddress: address,
+                    durationMins: isFinite(duration) ? duration : 60,
+                    preferredDays: [date],
+                    preferredWindows: ['morning', 'afternoon', 'evening']
+                }).then(function (data) {
+                    if (ticket !== schediRouteFitTicket) return;
+                    schediPaintRouteFit('manRouteFitList', 'manRouteFitNote', data, 'label');
+                });
+            }, 400);
+        };
+
+        function schediSyncManualServiceAddress(tenant, address) {
+            var wrap = document.getElementById('manServiceAddressWrap');
+            var input = document.getElementById('manServiceAddress');
+            var owner = String(tenant && tenant.bookingMode || '') === 'owner';
+            if (wrap) wrap.classList.toggle('hidden', !owner);
+            if (input && address !== undefined) input.value = address || '';
+            if (!owner) schediPaintRouteFit('manRouteFitList', 'manRouteFitNote', { reason: 'disabled', suggestions: [] }, 'label');
+        }
+
+        function schediPaintRoutePlanning(tenant) {
+            var card = document.getElementById('routePlanningCard');
+            if (!card) return;
+            var ownerRadio = document.getElementById('bookingModeOwner');
+            var owner = ownerRadio ? !!ownerRadio.checked : String(tenant && tenant.bookingMode || '') === 'owner';
+            card.hidden = !owner;
+            var pro = false;
+            try { pro = typeof normalizePlan === 'function' && normalizePlan(tenant) === 'pro'; } catch (errPlan) { pro = false; }
+            var upgrade = document.getElementById('routePlanningUpgrade');
+            var fields = document.getElementById('routePlanningFields');
+            if (upgrade) upgrade.hidden = !owner || pro;
+            if (fields) fields.hidden = !owner || !pro;
+            var settings = (tenant && tenant.routeSettings) || {};
+            var enabled = document.getElementById('routeSuggestEnabled');
+            if (enabled) enabled.checked = settings.enabled === true && pro;
+            var home = document.getElementById('routeHomeAddress');
+            if (home) {
+                if (settings.homeAddress) home.value = settings.homeAddress;
+                else if (!tenant || !tenant.routeSettings) home.value = (tenant && (tenant.address || tenant.businessAddress || tenant.location)) || '';
+                else home.value = '';
+            }
+            var buffer = document.getElementById('routeTravelBuffer');
+            if (buffer) {
+                var choice = String(settings.travelBufferMin == null ? 10 : settings.travelBufferMin);
+                if ([].some.call(buffer.options, function (opt) { return opt.value === choice; })) buffer.value = choice;
+                else buffer.value = '10';
+            }
+            var radius = document.getElementById('routeMaxRadius');
+            if (radius) radius.value = settings.maxRadiusMiles == null || settings.maxRadiusMiles === '' ? '' : String(settings.maxRadiusMiles);
+            var back = document.getElementById('routeReturnHome');
+            if (back) back.checked = settings.returnHome === true;
+        }
+
+        function schediReadRouteSettings() {
+            var enabled = document.getElementById('routeSuggestEnabled');
+            var home = document.getElementById('routeHomeAddress');
+            var buffer = document.getElementById('routeTravelBuffer');
+            var radius = document.getElementById('routeMaxRadius');
+            var back = document.getElementById('routeReturnHome');
+            var miles = radius ? String(radius.value || '').trim() : '';
+            var parsed = miles ? Number(miles) : null;
+            return {
+                enabled: !!(enabled && enabled.checked),
+                homeAddress: home ? home.value.trim() : '',
+                travelBufferMin: buffer ? Number(buffer.value) : 10,
+                maxRadiusMiles: parsed && isFinite(parsed) ? parsed : null,
+                returnHome: !!(back && back.checked)
+            };
+        }
+
+        function schediManualServiceAddressValue() {
+            var input = document.getElementById('manServiceAddress');
+            return input ? String(input.value || '').trim() : '';
+        }
+
         function syncBookingModeFields() {
             var owner = document.getElementById('bookingModeOwner');
             var row = document.getElementById('requireServiceAddressRow');
@@ -13521,6 +13902,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             var on = !!(owner && owner.checked);
             if (row) row.hidden = !on;
             if (box) box.setAttribute('aria-checked', box.checked ? 'true' : 'false');
+            try { schediPaintRoutePlanning(typeof getTenant === 'function' ? getTenant() : null); } catch (errRoute) {}
         }
         window.syncBookingModeFields = syncBookingModeFields;
 
@@ -13537,6 +13919,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
 
         function renderTenantNotifications(tenant) {
             ensureTenantNotifications(tenant);
+            try { schediPaintRoutePlanning(tenant); } catch (errRoute) {}
             var rem = ensureTenantReminderSettings(tenant);
             var check = document.getElementById('tenantEmailConfirmCheck');
             var reply = document.getElementById('tenantNotifyReplyTo');
@@ -13597,6 +13980,9 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             tenant.bookingMode = modePick && modePick.value === 'owner' ? 'owner' : 'client';
             var addressRequired = document.getElementById('requireServiceAddressCheck');
             tenant.requireServiceAddress = addressRequired ? !!addressRequired.checked : true;
+            if (tenant.bookingMode === 'owner' && normalizePlan(tenant) === 'pro' && hasPrivateProfile(tenant)) {
+                tenant.routeSettings = schediReadRouteSettings();
+            }
             var remEl = document.getElementById('tenantRemindersEnabledCheck');
             tenant.remindersEnabled = remEl ? !!remEl.checked : true;
             var hourEl = document.getElementById('tenantReminderHourSelect');
@@ -14014,6 +14400,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             document.getElementById('manClientName').value = '';
             document.getElementById('manClientPhone').value = '';
             document.getElementById('manClientEmail').value = '';
+            try { schediSyncManualServiceAddress(tenant, ''); } catch (errAddr) {}
             document.getElementById('manCustomServiceName').value = '';
             fillManualServiceSelect(tenant, '');
             document.getElementById('manDurationMins').value = '60';
@@ -14042,6 +14429,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             document.getElementById('manClientName').value = app.clientName || '';
             document.getElementById('manClientPhone').value = app.clientPhone || '';
             document.getElementById('manClientEmail').value = app.clientEmail || '';
+            try { schediSyncManualServiceAddress(tenant, app.serviceAddress || ''); } catch (errAddr) {}
             fillManualServiceSelect(tenant, app.serviceName || '');
             var known = (tenant.services || []).some(function (s) { return s.name === app.serviceName; });
             document.getElementById('manCustomServiceBox').classList.toggle('hidden', known);
@@ -14144,6 +14532,9 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 existing.clientName = clientName;
                 existing.clientPhone = clientPhone;
                 existing.clientEmail = clientEmail;
+                var editedAddress = schediManualServiceAddressValue();
+                if (editedAddress) existing.serviceAddress = editedAddress;
+                else delete existing.serviceAddress;
                 if (existing.serviceName !== choice.serviceName) delete existing.items;
                 existing.serviceName = choice.serviceName;
                 existing.durationMins = choice.durationMins;
@@ -14170,6 +14561,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 clientName,
                 clientPhone,
                 clientEmail,
+                ...(schediManualServiceAddressValue() ? { serviceAddress: schediManualServiceAddressValue() } : {}),
                 serviceName: choice.serviceName,
                 durationMins: choice.durationMins,
                 date,
@@ -14463,6 +14855,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             var note = document.getElementById('scheduleRequestNote');
             if (note) note.value = '';
             paintScheduleConflict();
+            try { schediLoadScheduleRouteFit(found.tenant, app); } catch (errRoute) {}
             var modal = document.getElementById('scheduleRequestModal');
             if (modal) modal.classList.remove('hidden');
         };

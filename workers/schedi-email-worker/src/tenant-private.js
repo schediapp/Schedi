@@ -43,6 +43,7 @@ export const PRIVATE_TENANT_KEYS = [
   'ownerIdleTimeoutMin',
   'ownerIdleDefaultApplied',
   'signupAttribution',
+  'routeSettings',
 ];
 /** Kept on the public doc after it is copied to the private doc. */
 export const PUBLIC_BOOKING_TIER_KEY = 'plan';

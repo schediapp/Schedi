@@ -22,11 +22,12 @@ import {
   WORKER_ONLY_PRIVATE_KEYS,
   decodeDoc,
 } from './tenant-private.js';
-import { applyOwnerEntitlementLock, preserveServerOwnedConnectFields, SERVER_OWNED_CONNECT_KEYS } from './entitlements.js';
+import { applyOwnerEntitlementLock, preserveServerOwnedConnectFields, SERVER_OWNED_CONNECT_KEYS, tenantPlanName } from './entitlements.js';
 import { normalizeMinNoticeHours } from './booking-notice.js';
 import { sanitizeDepositRecord } from './deposit-scope.js';
 import { resolvePhiAcknowledgment } from './phi-ack.js';
 import { canonicalOwnerIdleMinutes, OWNER_IDLE_DEFAULT_MIN } from './owner-idle.js';
+import { applyRouteSettingsOnSave } from './route-settings.js';
 
 const FORBIDDEN = new Set([
   'ownerPassword',
@@ -278,6 +279,10 @@ async function putTenant(env, tenantId, profile, role, actor) {
   if (phi.phiAcknowledgment) priv.phiAcknowledgment = phi.phiAcknowledgment;
   priv = preserveServerOwnedPrivate(priv, storedPub, storedPriv);
   priv = applyOwnerIdleOnSave(priv, storedPriv);
+  const routePlan = tenantPlanName(Object.assign({}, storedPub || {}, storedPriv || {}, priv || {}));
+  const routed = applyRouteSettingsOnSave(priv, storedPriv, routePlan);
+  priv = routed.priv;
+  ignored = ignored.concat(routed.ignored);
   if (Object.keys(priv).length) await patchPrivateTenant(env, tenantId, priv);
   const mask = publicWriteMask(pub);
   const qs = mask.map((k) => 'updateMask.fieldPaths=' + encodeURIComponent(k)).join('&');

@@ -8,6 +8,7 @@ main = "src/index.js"
 compatibility_date = "2026-09-28"
 
 # Secrets (set via `wrangler secret put`, never commit real values):
+#   MAPBOX_ACCESS_TOKEN  (Permanent Geocoding + Matrix; never commit a token)
 #   RESEND_API_KEY
 #   WEBHOOK_SECRET  (server-side maintenance Bearer for run_reminders only; never put it in page code)
 #   TWILIO_ACCOUNT_SID
@@ -44,6 +45,10 @@ zone_name = "schedi.app"
 
 [[routes]]
 pattern = "schedi.app/api/bookings*"
+zone_name = "schedi.app"
+
+[[routes]]
+pattern = "schedi.app/api/route/*"
 zone_name = "schedi.app"
 
 [[routes]]
