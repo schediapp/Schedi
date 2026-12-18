@@ -1,6 +1,7 @@
 /**
- * Mapbox adapter. Permanent Geocoding v6 so coordinates may be stored.
- * The token is env.MAPBOX_ACCESS_TOKEN. Nothing in this file is a credential.
+ * Mapbox adapter. Geocoding v6 is temporary, so requests omit the permanent
+ * flag and callers must not store the coordinates. The token is env.MAPBOX_ACCESS_TOKEN.
+ * Nothing in this file is a credential.
  */
 
 const GEOCODE_URL = 'https://api.mapbox.com/search/geocode/v6/forward';
@@ -45,7 +46,6 @@ export async function mapboxGeocode(env, address, options) {
   const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : MAPBOX_TIMEOUT_MS;
   const url = new URL(GEOCODE_URL);
   url.searchParams.set('q', query);
-  url.searchParams.set('permanent', 'true');
   url.searchParams.set('limit', '1');
   url.searchParams.set('access_token', token);
   const res = await mapboxFetch(url.toString(), timeoutMs, opts.fetchImpl);

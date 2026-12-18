@@ -1,14 +1,14 @@
 /**
- * Geocode and drive-time cache on the private Firestore path.
+ * Per-tenant daily Mapbox usage counts on the private Firestore path.
+ * Temporary geocoding forbids storing coordinates, so this collection does not
+ * keep geocode results or drive legs keyed by lat/lng. Those live only in
+ * memory for a single suggest request.
  * Rules deny all; only the Admin service account writes it.
  * Do not put this in AUTH_KV. KV write quotas have already taken sign-in down.
  */
 import { adminAuthHeaders } from './firebase-admin.js';
 import { decodeValue, encodeValue } from './tenant-private.js';
 
-const GEOCODE_TTL_MS = 180 * 24 * 60 * 60 * 1000;
-const DRIVE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-const FAIL_TTL_MS = 24 * 60 * 60 * 1000;
 const USAGE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 export const GEOCODE_DAILY_CAP = 50;
 export const MATRIX_DAILY_CAP = 200;
@@ -27,30 +27,6 @@ export function routeCacheCollection(env) {
 
 function docUrl(env, key) {
   return routeCacheCollection(env) + '/' + encodeURIComponent(key);
-}
-
-export async function sha256Hex(text) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text || '')));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-export function roundKeyCoord(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return '';
-  return n.toFixed(4);
-}
-
-export async function geocodeCacheKey(address, provider) {
-  const hash = await sha256Hex(String(address || '') + '|' + String(provider || 'mapbox'));
-  return 'g_' + hash;
-}
-
-export function driveCacheKey(provider, origin, destination) {
-  return 'd_' + String(provider || 'mapbox')
-    + '_' + roundKeyCoord(origin && origin.lng)
-    + '_' + roundKeyCoord(origin && origin.lat)
-    + '__' + roundKeyCoord(destination && destination.lng)
-    + '_' + roundKeyCoord(destination && destination.lat);
 }
 
 export function usageCacheKey(tenantId, day) {
@@ -103,36 +79,6 @@ async function writeRouteCache(env, key, doc) {
     const text = await res.text().catch(() => '');
     console.warn('route cache write failed', res.status, text.slice(0, 120));
   }
-}
-
-export async function writeGeocodeCache(env, key, record, nowMs) {
-  const now = nowMs == null ? Date.now() : nowMs;
-  const failed = !record || record.ok !== true;
-  const doc = {
-    kind: 'geocode',
-    provider: 'mapbox',
-    ok: !failed,
-    expiresAt: new Date(now + (failed ? FAIL_TTL_MS : GEOCODE_TTL_MS)).toISOString(),
-  };
-  if (!failed) {
-    doc.lat = record.lat;
-    doc.lng = record.lng;
-    doc.status = record.status || 'ok';
-  } else {
-    doc.status = 'failed';
-  }
-  await writeRouteCache(env, key, doc);
-}
-
-export async function writeDriveCache(env, key, minutes, meters, nowMs) {
-  const now = nowMs == null ? Date.now() : nowMs;
-  await writeRouteCache(env, key, {
-    kind: 'drive',
-    provider: 'mapbox',
-    minutes,
-    meters: Number.isFinite(Number(meters)) ? Math.round(Number(meters)) : null,
-    expiresAt: new Date(now + DRIVE_TTL_MS).toISOString(),
-  });
 }
 
 export async function readUsage(env, tenantId, day, nowMs) {

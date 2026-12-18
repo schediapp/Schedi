@@ -14,10 +14,10 @@ import {
   preserveRouteServerFields,
   sanitizeRouteSettings,
 } from "../workers/schedi-email-worker/src/route-settings.js";
-import { rankRouteSuggestions, suggestForDay } from "../workers/schedi-email-worker/src/route-suggest.js";
+import { GEOCODE_CONCURRENCY, rankRouteSuggestions, suggestForDay } from "../workers/schedi-email-worker/src/route-suggest.js";
 import { handleRouteSuggest } from "../workers/schedi-email-worker/src/route-suggest.js";
 import { publicSlotFromBooking, persistTenantAppointments, loadPrivateRoster } from "../workers/schedi-email-worker/src/private-bookings.js";
-import { shapePublicBookingFields } from "../workers/schedi-email-worker/src/tenant-private.js";
+import { patchPrivateTenant, shapePublicBookingFields } from "../workers/schedi-email-worker/src/tenant-private.js";
 
 const indexHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const hqHtml = readFileSync(new URL("../site/hq.html", import.meta.url), "utf8");
@@ -233,11 +233,12 @@ describe("mapbox fallback", () => {
     expect(timed.error).toBe("timeout");
   });
 
-  it("reads a permanent geocode and a drive matrix from Mapbox", async () => {
+  it("reads a temporary geocode and a drive matrix from Mapbox", async () => {
     const geo = await mapboxGeocode({ MAPBOX_ACCESS_TOKEN: "test-token" }, "30 Pine St", {
       fetchImpl: async (url: string) => {
-        expect(String(url)).toContain("permanent=true");
+        expect(String(url)).not.toContain("permanent=");
         expect(String(url)).toContain("access_token=test-token");
+        expect(mapsSource).not.toMatch(/searchParams\.set\(\s*['"]permanent['"]/);
         expect(mapsSource).not.toMatch(/pk\.ey|sk\./);
         return new Response(JSON.stringify({
           features: [{ geometry: { coordinates: [-122.405, 37.79] }, properties: { match_code: { confidence: "high" } } }],
@@ -360,7 +361,12 @@ describe("suggest endpoint", () => {
     };
   }
 
-  async function post(store: ReturnType<typeof env>, body: Record<string, unknown>, current = tenant("pro")) {
+  async function post(
+    store: ReturnType<typeof env>,
+    body: Record<string, unknown>,
+    current = tenant("pro"),
+    extraDeps: Record<string, unknown> = {},
+  ) {
     store.AUTH_KV.store.set("session:owner-token", JSON.stringify({ role: "owner", tenantId: "acme", exp: Date.now() + 3600_000 }));
     store.AUTH_KV.store.set("privateAppts:acme", JSON.stringify({ appointments: current.appointments, revision: 3 }));
     const res = await handleRouteSuggest(new Request("https://schedi.app/api/route/suggest", {
@@ -372,11 +378,21 @@ describe("suggest endpoint", () => {
       isAllowedOrigin: () => true,
       getTenantById: async () => current,
       busyBlocksForTenant: async () => [],
+      now: new Date("2026-12-22T13:00:00.000Z"),
+      ...extraDeps,
     });
     return { status: res.status, data: await res.json() as Record<string, unknown> };
   }
 
-  it("suggests a route fit for a Pro business and caches outside KV", async () => {
+  function firestoreBodies() {
+    return (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.map((call) => {
+      const url = String(call[0]);
+      const init = call[1] as { body?: string } | undefined;
+      return { url, body: init && init.body ? String(init.body) : "" };
+    }).filter((call) => call.url.includes("firestore.googleapis.com") || call.url.includes("routeCache"));
+  }
+
+  it("suggests a route fit for a Pro business without storing geocoded coordinates", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-22T13:00:00.000Z"));
     const store = env();
@@ -391,10 +407,128 @@ describe("suggest endpoint", () => {
     expect(suggestions[0].addedDriveMins).toBeGreaterThanOrEqual(0);
     expect(JSON.stringify(result.data)).not.toMatch(/"lat"|"lng"|serviceAddress/);
     const urls = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.map((call) => String(call[0]));
+    const geocodeUrls = urls.filter((url) => url.includes("api.mapbox.com/search/geocode"));
+    expect(geocodeUrls.length).toBeGreaterThan(0);
+    expect(geocodeUrls.every((url) => !url.includes("permanent="))).toBe(true);
     expect(urls.some((url) => url.includes("/private/data/routeCache"))).toBe(true);
+    for (const call of firestoreBodies()) {
+      expect(call.body).not.toMatch(/"lat"|"lng"|homeLat|homeLng/);
+    }
+    expect(store.AUTH_KV.put).not.toHaveBeenCalled();
     const kvKeys = [...store.AUTH_KV.store.keys()];
     expect(kvKeys.some((key) => key.startsWith("g_") || key.startsWith("d_") || key.includes("routeCache"))).toBe(false);
     expect(mapboxCalls).toBeGreaterThan(0);
+  });
+
+  it("geocodes each normalized address once per suggest call and caps concurrency", async () => {
+    vi.useRealTimers();
+    const calls: string[] = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const timer = setTimeout(release, 1000);
+    const geocode = async (_env: unknown, address: string) => {
+      calls.push(normalizeAddress(address));
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      if (inFlight >= GEOCODE_CONCURRENCY) release();
+      await gate;
+      inFlight -= 1;
+      return { ok: true, lat: 37.7 + calls.length / 100, lng: -122.4, status: "ok" as const };
+    };
+    const current = tenant("pro", {
+      routeSettings: {
+        enabled: true,
+        homeAddress: "1 Home Rd, Austin TX",
+        travelBufferMin: 0,
+        maxRadiusMiles: null,
+        returnHome: false,
+        homeLat: 1,
+        homeLng: 2,
+      },
+      appointments: [
+        {
+          id: "BK-REQ00001",
+          status: "pending_schedule",
+          serviceAddress: "30 Pine St, San Francisco",
+          durationMins: 60,
+          preferredDays: ["2026-12-22"],
+          preferredWindows: ["morning"],
+        },
+        {
+          id: "BK-STOP0001",
+          status: "accepted",
+          date: "2026-12-22",
+          time: "9:00 AM",
+          durationMins: 60,
+          serviceAddress: "10 Maple St",
+          lat: 37.78,
+          lng: -122.41,
+        },
+        {
+          id: "BK-STOP0002",
+          status: "accepted",
+          date: "2026-12-22",
+          time: "11:00 AM",
+          durationMins: 60,
+          serviceAddress: "10  maple st!",
+          lat: 99,
+          lng: 99,
+        },
+        {
+          id: "BK-STOP0003",
+          status: "accepted",
+          date: "2026-12-22",
+          time: "1:00 PM",
+          durationMins: 60,
+          serviceAddress: "20 Oak Ave",
+        },
+        {
+          id: "BK-STOP0004",
+          status: "accepted",
+          date: "2026-12-22",
+          time: "2:00 PM",
+          durationMins: 60,
+          serviceAddress: "40 Elm Street",
+        },
+        {
+          id: "BK-STOP0005",
+          status: "accepted",
+          date: "2026-12-22",
+          time: "3:00 PM",
+          durationMins: 60,
+          serviceAddress: "50 Cedar Road",
+        },
+      ],
+    });
+    const store = env();
+    const result = await post(store, { bookingId: "BK-REQ00001" }, current, { geocode });
+    clearTimeout(timer);
+    expect(result.status).toBe(200);
+    expect(result.data.ok).toBe(true);
+    const unique = [
+      "30 pine st san francisco",
+      "10 maple st",
+      "20 oak ave",
+      "40 elm street",
+      "50 cedar road",
+      "1 home rd austin tx",
+    ];
+    expect(calls.slice().sort()).toEqual(unique.slice().sort());
+    expect(maxInFlight).toBe(GEOCODE_CONCURRENCY);
+    expect(maxInFlight).toBeLessThanOrEqual(GEOCODE_CONCURRENCY);
+    for (const call of firestoreBodies()) {
+      expect(call.body).not.toMatch(/"lat"|"lng"|homeLat|homeLng/);
+    }
+    expect(store.AUTH_KV.put).not.toHaveBeenCalled();
+    const saved = JSON.parse(store.AUTH_KV.store.get("privateAppts:acme") || "{}") as {
+      revision: number;
+      appointments: { id: string; lat?: number }[];
+    };
+    expect(saved.revision).toBe(3);
+    expect(saved.appointments.find((row) => row.id === "BK-REQ00001")?.lat).toBeUndefined();
+    expect(saved.appointments.find((row) => row.id === "BK-STOP0003")?.lat).toBeUndefined();
   });
 
   it("falls back when the token is missing, Mapbox errors, or geocoding finds nothing", async () => {
@@ -450,16 +584,24 @@ describe("suggest endpoint", () => {
     vi.useRealTimers();
 
     const stored = { enabled: false, homeAddress: "1 Home Rd", homeLat: 1, homeLng: 2, travelBufferMin: 10, returnHome: false, reshuffleLockHours: 24 };
-    expect(applyRouteSettingsOnSave({ routeSettings: { enabled: true, homeAddress: "9 Other St" } }, { routeSettings: stored }, "starter").priv.routeSettings).toMatchObject({
+    const starterSaved = applyRouteSettingsOnSave({ routeSettings: { enabled: true, homeAddress: "9 Other St" } }, { routeSettings: stored }, "starter").priv.routeSettings;
+    expect(starterSaved).toMatchObject({
       enabled: false,
       homeAddress: "1 Home Rd",
-      homeLat: 1,
     });
-    expect(applyRouteSettingsOnSave({ routeSettings: { enabled: true, homeAddress: "9 Other St", homeLat: 99 } }, { routeSettings: stored }, "pro").priv.routeSettings).toMatchObject({
+    expect(starterSaved?.homeLat).toBeUndefined();
+    expect(starterSaved?.homeLng).toBeUndefined();
+    const proSaved = applyRouteSettingsOnSave({ routeSettings: { enabled: true, homeAddress: "9 Other St", homeLat: 99, homeLng: 88 } }, { routeSettings: stored }, "pro").priv.routeSettings;
+    expect(proSaved).toMatchObject({
       enabled: true,
       homeAddress: "9 Other St",
-      homeLat: null,
     });
+    expect(proSaved?.homeLat).toBeUndefined();
+    expect(proSaved?.homeLng).toBeUndefined();
+    const sameAddress = applyRouteSettingsOnSave({ routeSettings: { enabled: true, homeAddress: "1 Home Rd", homeLat: 5, homeLng: 6 } }, { routeSettings: stored }, "pro").priv.routeSettings;
+    expect(sameAddress?.homeAddress).toBe("1 Home Rd");
+    expect(sameAddress?.homeLat).toBeUndefined();
+    expect(sameAddress?.homeLng).toBeUndefined();
     expect(sanitizeRouteSettings({ enabled: true }, null).enabled).toBe(true);
     expect(sanitizeRouteSettings({}, null).enabled).toBe(false);
   });
@@ -502,6 +644,38 @@ describe("privacy and roster preservation", () => {
     expect(shaped.pub.routeSettings).toBeUndefined();
     expect(JSON.stringify(shaped.pub)).not.toMatch(/homeAddress|homeLat|1 Home Rd/);
     expect(shaped.priv.routeSettings).toMatchObject({ homeAddress: "1 Home Rd" });
+    expect(shaped.priv.routeSettings.homeLat).toBeUndefined();
+    expect(shaped.priv.routeSettings.homeLng).toBeUndefined();
+  });
+
+  it("does not write geocoded coordinates onto the private tenant doc", async () => {
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
+    const prev = globalThis.fetch;
+    globalThis.fetch = fetchMock as typeof fetch;
+    await patchPrivateTenant({
+      FIREBASE_PROJECT_ID: "siteforge-97699",
+      FIREBASE_APP_ID: "siteforge-97699",
+    }, "acme", {
+      routeSettings: {
+        enabled: true,
+        homeAddress: "1 Home Rd",
+        homeLat: 37.7,
+        homeLng: -122.4,
+        homeGeocodedAt: "2026-12-01T00:00:00.000Z",
+        lat: 1,
+        lng: 2,
+      },
+    });
+    globalThis.fetch = prev;
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1].body));
+    const fields = body.fields.routeSettings.mapValue.fields;
+    expect(fields.homeAddress.stringValue).toBe("1 Home Rd");
+    expect(fields.homeLat).toBeUndefined();
+    expect(fields.homeLng).toBeUndefined();
+    expect(fields.homeGeocodedAt).toBeUndefined();
+    expect(fields.lat).toBeUndefined();
+    expect(fields.lng).toBeUndefined();
+    expect(JSON.stringify(body)).not.toMatch(/37\.7|-122\.4/);
   });
 
   it("restores server geo fields across a full-list save and drops them when the address changes", async () => {
@@ -547,8 +721,8 @@ describe("privacy and roster preservation", () => {
     globalThis.fetch = realFetch;
     const kept = saved.find((row: { id: string }) => row.id === "BK-KEEP0001");
     expect(kept.clientName).toBe("Ada Edited");
-    expect(kept.lat).toBe(37.79);
-    expect(kept.lng).toBe(-122.405);
+    expect(kept.lat).toBeUndefined();
+    expect(kept.lng).toBeUndefined();
     expect(kept.geocodeStatus).toBe("ok");
     expect(kept.geoAddressHash).toBe("abc");
     expect(kept.lockedFromReshuffle).toBe(true);
@@ -556,11 +730,14 @@ describe("privacy and roster preservation", () => {
 
     const moved = preserveRouteServerFields({ ...previous, serviceAddress: "99 New St", lat: 1 }, previous);
     expect(moved.lat).toBeUndefined();
+    expect(moved.lng).toBeUndefined();
     expect(moved.geocodeStatus).toBeUndefined();
     expect(moved.lockedFromReshuffle).toBe(true);
     expect(normalizeAddress(" 30  Pine St! ")).toBe("30 pine st");
     const roster = await loadPrivateRoster(env, "acme");
-    expect(roster.appointments[0].lat).toBe(37.79);
+    expect(roster.appointments[0].lat).toBeUndefined();
+    expect(roster.appointments[0].lng).toBeUndefined();
+    expect(JSON.stringify(roster.appointments[0])).not.toMatch(/"lat"|"lng"/);
   });
 });
 
