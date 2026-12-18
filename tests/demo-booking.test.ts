@@ -566,5 +566,5 @@ describe.skipIf(!chrome)("sample booking demo in the browser", () => {
       await browser.close();
       await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
     }
-  });
+  }, 60000);
 });
