@@ -133,6 +133,12 @@ export function sanitizeProfile(raw, tenantId) {
   if (Object.prototype.hasOwnProperty.call(out, 'minNoticeHours')) {
     out.minNoticeHours = normalizeMinNoticeHours(out.minNoticeHours);
   }
+  if (Object.prototype.hasOwnProperty.call(out, 'bookingMode')) {
+    out.bookingMode = String(out.bookingMode || '').toLowerCase() === 'owner' ? 'owner' : 'client';
+  }
+  if (Object.prototype.hasOwnProperty.call(out, 'requireServiceAddress')) {
+    out.requireServiceAddress = out.requireServiceAddress === true;
+  }
   out.id = tenantId;
   return out;
 }
