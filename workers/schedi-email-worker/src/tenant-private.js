@@ -11,6 +11,7 @@
  */
 import { adminAuthHeaders } from './firebase-admin.js';
 import { tenantPlanName } from './cancellation-fee.js';
+import { omitGeocodedCoordinates } from './route-settings.js';
 import { planOwnerIdleDefault, summarizeOwnerIdlePlans } from './owner-idle.js';
 import { BOOKING_PAGE_KEEP_FIELDS } from '../../../worker/booking-page-keep.js';
 
@@ -172,7 +173,7 @@ export function splitTenant(tenant) {
   for (const k of Object.keys(tenant || {})) {
     if (tenant[k] === undefined) continue;
     if (PRIVATE_SET.has(k) || WORKER_ONLY_PRIVATE_KEYS.includes(k)) {
-      priv[k] = tenant[k];
+      priv[k] = k === 'routeSettings' ? omitGeocodedCoordinates(tenant[k]) : tenant[k];
       continue;
     }
     if (k === PRIVATE_REPLY_TO_KEY || k === SQUARE_CONNECTION_KEY) {
@@ -338,7 +339,7 @@ export async function patchPrivateTenant(env, tenantId, priv) {
   const keys = Object.keys(priv || {}).filter((k) => priv[k] !== undefined && (PRIVATE_SET.has(k) || WORKER_ONLY_PRIVATE_KEYS.includes(k) || k === PRIVATE_REPLY_TO_KEY || k === SQUARE_CONNECTION_KEY));
   if (!keys.length) return { ok: true, written: 0 };
   const body = {};
-  for (const k of keys) body[k] = priv[k];
+  for (const k of keys) body[k] = k === 'routeSettings' ? omitGeocodedCoordinates(priv[k]) : priv[k];
   body.tenantId = id;
   body.privateUpdatedAt = new Date().toISOString();
   const allKeys = Object.keys(body);

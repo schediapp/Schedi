@@ -1,8 +1,9 @@
 /**
- * Private route-planning settings and server-owned booking geo fields.
+ * Private route-planning settings and server-owned booking fields.
  * routeSettings lives on the private tenant doc. Browsers cannot set coordinates.
- * A full-list roster save restores the previous row's geo fields, the same way
- * deposit stamps are kept. Geocode and drive-time caches are not stored here.
+ * Mapbox temporary geocoding forbids storing lat/lng, so home coordinates and
+ * booking coordinates are never written. A full-list roster save still restores
+ * reshuffle pins and non-coordinate geo metadata. Geocode results are not stored here.
  */
 
 export const TRAVEL_BUFFER_CHOICES = [0, 5, 10, 15, 20, 30];
@@ -32,22 +33,26 @@ function clip(value, max) {
   return String(value == null ? '' : value).trim().slice(0, max);
 }
 
-function finiteCoord(value, places) {
-  const n = roundCoord(value, places);
-  if (n === null || n < -180 || n > 180) return null;
-  return n;
+const STORED_COORD_KEYS = ['lat', 'lng', 'homeLat', 'homeLng', 'homeGeocodedAt'];
+
+/**
+ * Drop geocoded coordinates. Temporary geocoding results must not be stored.
+ */
+export function omitGeocodedCoordinates(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const next = Object.assign({}, value);
+  for (const key of STORED_COORD_KEYS) delete next[key];
+  return next;
 }
 
 /**
- * Owner-sent route settings. Coordinates always come from the stored row
- * unless the home address text changed, which clears them for a later geocode.
+ * Owner-sent route settings. The home address is text only. Coordinates from
+ * Mapbox are resolved in memory during a suggest call and are not saved.
  */
 export function sanitizeRouteSettings(raw, stored) {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const prev = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
   const homeAddress = clip(src.homeAddress != null ? src.homeAddress : '', 240);
-  const prevAddress = clip(prev.homeAddress, 240);
-  const addressSame = normalizeAddress(homeAddress) === normalizeAddress(prevAddress) && normalizeAddress(homeAddress) !== '';
   const buffer = Number(src.travelBufferMin);
   const travelBufferMin = TRAVEL_BUFFER_CHOICES.indexOf(buffer) >= 0 ? buffer : (
     TRAVEL_BUFFER_CHOICES.indexOf(Number(prev.travelBufferMin)) >= 0 ? Number(prev.travelBufferMin) : 10
@@ -61,9 +66,6 @@ export function sanitizeRouteSettings(raw, stored) {
   return {
     enabled: src.enabled === true,
     homeAddress,
-    homeLat: addressSame ? finiteCoord(prev.homeLat, 5) : null,
-    homeLng: addressSame ? finiteCoord(prev.homeLng, 5) : null,
-    homeGeocodedAt: addressSame ? clip(prev.homeGeocodedAt, 40) : '',
     travelBufferMin,
     maxRadiusMiles,
     returnHome: src.returnHome === true,
@@ -105,8 +107,9 @@ function keepServerValue(value) {
 }
 
 /**
- * Drop browser-supplied geo fields, then copy the previous row's server fields.
- * An edited service address drops coordinates so the next suggestion re-geocodes.
+ * Drop browser-supplied geo fields, then copy the previous row's non-coordinate
+ * server fields. lat/lng are never copied: temporary geocodes are not stored.
+ * An edited service address drops the remaining geo metadata.
  */
 export function preserveRouteServerFields(booking, prev) {
   if (!booking || typeof booking !== 'object') return booking;
@@ -115,13 +118,8 @@ export function preserveRouteServerFields(booking, prev) {
   const addressSame = normalizeAddress(booking.serviceAddress) === normalizeAddress(prev.serviceAddress);
   if (addressSame) {
     for (const key of ROUTE_GEO_KEYS) {
+      if (key === 'lat' || key === 'lng') continue;
       if (!keepServerValue(prev[key]) && prev[key] !== 0) continue;
-      if (key === 'lat' || key === 'lng') {
-        const coord = finiteCoord(prev[key], 5);
-        if (coord === null) continue;
-        booking[key] = coord;
-        continue;
-      }
       if (key === 'geocodeStatus') {
         const status = String(prev[key] || '');
         if (GEO_STATUS[status]) booking[key] = status;
