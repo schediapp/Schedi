@@ -22,9 +22,51 @@ import { encodeValue } from "../workers/schedi-email-worker/src/tenant-private.j
 import worker from "../workers/schedi-email-worker/src/index.js";
 
 const indexHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const siteIndexHtml = readFileSync(new URL("../site/index.html", import.meta.url), "utf8");
 const hqHtml = readFileSync(new URL("../site/hq.html", import.meta.url), "utf8");
 const workerIndex = readFileSync(new URL("../workers/schedi-email-worker/src/index.js", import.meta.url), "utf8");
 const reshuffleSource = readFileSync(new URL("../workers/schedi-email-worker/src/route-reshuffle.js", import.meta.url), "utf8");
+
+function extractFunction(source: string, name: string): string {
+  const marker = "function " + name;
+  const start = source.indexOf(marker);
+  if (start < 0) throw new Error("missing " + name);
+  const brace = source.indexOf("{", start);
+  let depth = 0;
+  for (let i = brace; i < source.length; i++) {
+    if (source[i] === "{") depth++;
+    else if (source[i] === "}") {
+      depth--;
+      if (depth === 0) return source.slice(start, i + 1);
+    }
+  }
+  throw new Error("unclosed " + name);
+}
+
+function paintReshufflePreview(html: string, data: Record<string, unknown>, tenant?: { appointments?: Record<string, unknown>[] }) {
+  const body = { innerHTML: "" };
+  const applyBtn = { disabled: true };
+  const api = new Function(
+    "document",
+    "esc",
+    "getTenant",
+    `${extractFunction(html, "esc")}
+     ${extractFunction(html, "schediReshufflePrimaryBefore")}
+     ${extractFunction(html, "schediPaintReshufflePreview")}
+     return { schediPaintReshufflePreview, schediReshufflePrimaryBefore };`,
+  )(
+    {
+      getElementById: (id: string) => (id === "routeReshuffleBody" ? body : id === "routeReshuffleApply" ? applyBtn : null),
+    },
+    (value: unknown) => String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch] || ch)),
+    () => tenant || { appointments: [] },
+  ) as {
+    schediPaintReshufflePreview: (payload: Record<string, unknown>) => void;
+    schediReshufflePrimaryBefore: (proposal: Record<string, unknown>, primary: Record<string, unknown>) => string;
+  };
+  api.schediPaintReshufflePreview(data);
+  return { html: body.innerHTML, applyDisabled: applyBtn.disabled, beforeLabel: api.schediReshufflePrimaryBefore };
+}
 
 const OPEN = { open: true, start: "09:00 AM", end: "05:00 PM" };
 const WEEK = { Sun: OPEN, Mon: OPEN, Tue: OPEN, Wed: OPEN, Thu: OPEN, Fri: OPEN, Sat: OPEN };
@@ -174,6 +216,29 @@ describe("reshuffle solver", () => {
     const moved = solve().proposal?.moves || [];
     expect(moved.every((row) => row.insideWindow)).toBe(true);
   });
+
+  it("records the prior appointment date and time on a reschedule proposal", () => {
+    const jane = dayBookings()[0];
+    const result = solve({
+      mode: "reschedule",
+      primary: {
+        bookingId: jane.id,
+        clientName: jane.clientName,
+        date: "2026-12-22",
+        time: "10:30 AM",
+        durationMins: 60,
+        point: FAR,
+      },
+    });
+    expect(result.proposal).toBeTruthy();
+    expect(result.proposal?.primary).toMatchObject({
+      bookingId: "BK-FAR00001",
+      date: "2026-12-22",
+      time: "10:30 AM",
+      fromDate: "2026-12-22",
+      fromTime: "9:00 AM",
+    });
+  });
 });
 
 describe("reshuffle endpoints", () => {
@@ -284,6 +349,23 @@ describe("reshuffle endpoints", () => {
     expect(store.AUTH_KV.put).not.toHaveBeenCalled();
   });
 
+  it("includes the prior appointment time when previewing a reschedule", async () => {
+    const store = env();
+    const result = await preview(store, { mode: "reschedule", bookingId: "BK-FAR00001", date: "2026-12-22", time: "10:30 AM" });
+    expect(result.status).toBe(200);
+    expect(result.data.ok).toBe(true);
+    const proposal = result.data.proposal as { primary?: { fromDate?: string; fromTime?: string; time?: string } } | null;
+    expect(proposal?.primary).toMatchObject({
+      fromDate: "2026-12-22",
+      fromTime: "9:00 AM",
+      time: "10:30 AM",
+    });
+    expect(JSON.stringify(result.data)).not.toMatch(/"lat"|"lng"|serviceAddress/);
+    const urls = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.map((call) => String(call[0]));
+    expect(urls.filter((url) => url.includes("geocode")).every((url) => !url.includes("permanent="))).toBe(true);
+    expect(store.AUTH_KV.put).not.toHaveBeenCalled();
+  });
+
   it("refuses a stale roster and emails every moved client on apply", async () => {
     const store = env();
     const current = tenant();
@@ -362,7 +444,7 @@ describe("reshuffle endpoints", () => {
 
 describe("owner shells", () => {
   it("shows Apply & notify and the three reshuffle entry points, with no silent apply", () => {
-    for (const html of [indexHtml, hqHtml]) {
+    for (const html of [indexHtml, siteIndexHtml, hqHtml]) {
       expect(html).toContain("Apply &amp; notify");
       expect(html).not.toContain("Apply without emailing");
       expect(html).toContain("Check reshuffle options");
@@ -377,6 +459,91 @@ describe("owner shells", () => {
     expect(reshuffleSource).toContain("firebaseAnonymousToken");
     expect(reshuffleSource).not.toContain("getTenantById(env, ''");
     expect(reshuffleSource).not.toContain('permanent=true');
+  });
+
+  it("stacks the reshuffle review modal above parent owner modals without relying on uncompiled z-[80]", () => {
+    for (const html of [indexHtml, siteIndexHtml, hqHtml]) {
+      const modal = html.match(/<div id="routeReshuffleModal"[^>]*>/);
+      expect(modal?.[0]).toBeTruthy();
+      expect(modal?.[0]).toContain('style="z-index:80"');
+      expect(html).toContain('id="tenantRescheduleModal"');
+      expect(html).toContain('id="scheduleRequestModal"');
+    }
+    expect(siteIndexHtml).toBe(indexHtml);
+  });
+
+  it("renders the actual prior appointment time in the Before column", () => {
+    for (const html of [indexHtml, hqHtml]) {
+      expect(html).not.toContain("'current time'");
+      const sameDay = paintReshufflePreview(html, {
+        proposal: {
+          mode: "reschedule",
+          date: "2026-12-22",
+          beforeDriveMins: 40,
+          afterDriveMins: 22,
+          savedMins: 18,
+          primary: {
+            bookingId: "BK-FAR00001",
+            date: "2026-12-22",
+            time: "2:00 PM",
+            fromDate: "2026-12-22",
+            fromTime: "1:00 PM",
+          },
+          moves: [],
+        },
+      });
+      expect(sameDay.html).toContain("This appointment");
+      expect(sameDay.html).toContain(">1:00 PM</td>");
+      expect(sameDay.html).toContain("2026-12-22 2:00 PM");
+      expect(sameDay.html).not.toContain("current time");
+
+      const crossDay = paintReshufflePreview(html, {
+        proposal: {
+          mode: "reschedule",
+          date: "2026-12-23",
+          beforeDriveMins: 40,
+          afterDriveMins: 22,
+          savedMins: 18,
+          primary: {
+            bookingId: "BK-FAR00001",
+            date: "2026-12-23",
+            time: "2:00 PM",
+            fromDate: "2026-12-22",
+            fromTime: "1:00 PM",
+          },
+          moves: [],
+        },
+      });
+      expect(crossDay.html).toContain(">2026-12-22 1:00 PM</td>");
+      expect(crossDay.html).toContain("2026-12-23 2:00 PM");
+
+      const lookup = paintReshufflePreview(html, {
+        proposal: {
+          mode: "reschedule",
+          date: "2026-12-22",
+          beforeDriveMins: 40,
+          afterDriveMins: 22,
+          savedMins: 18,
+          primary: { bookingId: "BK-FAR00001", date: "2026-12-22", time: "2:00 PM" },
+          moves: [],
+        },
+      }, { appointments: [{ id: "BK-FAR00001", date: "2026-12-22", time: "1:00 PM" }] });
+      expect(lookup.html).toContain(">1:00 PM</td>");
+
+      const fit = paintReshufflePreview(html, {
+        proposal: {
+          mode: "fit",
+          date: "2026-12-22",
+          beforeDriveMins: 40,
+          afterDriveMins: 22,
+          savedMins: 18,
+          primary: { bookingId: "BK-NEW00001", date: "2026-12-22", time: "1:00 PM" },
+          moves: [],
+        },
+      });
+      expect(fit.html).toContain("New request");
+      expect(fit.html).toContain(">no fit</td>");
+    }
   });
 });
 

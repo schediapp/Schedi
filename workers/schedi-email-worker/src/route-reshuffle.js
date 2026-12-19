@@ -340,6 +340,9 @@ export function solveDayReshuffle(input) {
     const start = clockToMinutes(primary.time);
     if (start === null) return { ok: true, proposal: null, reason: 'invalid_time', beforeDriveMins: beforeDrive.minutes };
     const duration = durationOf(primary);
+    const original = (Array.isArray(appointments) ? appointments : []).find((row) => row && String(row.id) === String(primary.bookingId || ''))
+      || bookingsById.get(String(primary.bookingId || ''));
+    const fromStart = original ? clockToMinutes(original.time) : null;
     primaryPlacement = {
       bookingId: primary.bookingId || '',
       clientName: clip(primary.clientName, 80) || 'Client',
@@ -347,6 +350,8 @@ export function solveDayReshuffle(input) {
       time: minutesToClock(start),
       timeValue: minutesToTimeValue(start),
       startMins: start,
+      fromDate: mode === 'reschedule' ? String((original && original.date) || '') : '',
+      fromTime: mode === 'reschedule' ? (fromStart == null ? String((original && original.time) || '') : minutesToClock(fromStart)) : '',
     };
     const withoutPrimary = workingStops.filter((stop) => String(stop.id) !== String(primary.bookingId));
     const point = primary.point || {};
