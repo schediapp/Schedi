@@ -1,6 +1,7 @@
 // Public sample booking page at /demo.
 // Standard mode: visitors pick a service and a time. Confirm does not create a booking.
-// Mobile mode: a route business places a requested stop. No booking is saved and no map API is called.
+// Mobile mode: a route business places a requested stop, then reschedules a visit and
+// reviews a route reshuffle. No booking is saved and no map API is called.
 // Signup links carry ?ref=demo.
 
 export const DEMO_PATH = "/demo";
@@ -11,7 +12,7 @@ export const DEMO_STANDARD_LEDE =
   "This is Fresh Cuts Studio, a sample barbershop. Pick a service and a time. Nothing you choose is saved.";
 
 export const DEMO_MOBILE_LEDE =
-  "This is Apex Mobile Detailing, a sample mobile auto detailing business in Pawtucket and Providence, Rhode Island. Clients request a day and a window. You place the stop. Nothing is booked.";
+  "This is Apex Mobile Detailing, a sample mobile auto detailing business in Pawtucket and Providence, Rhode Island. Clients request a day and a window. You place the stop, or reschedule a visit and review how the route for that day moves other clients. Nothing is booked.";
 
 export const DEMO_SERVICES = [
   { id: "cut", name: "Classic cut", mins: 45, price: 35, blurb: "Scissor cut and a clean finish." },
@@ -37,7 +38,58 @@ export const DEMO_MOBILE_MONDAY = [
   { id: "jordan", time: "8:30 AM", client: "Jordan Hale", service: "Full detail", mins: 90, address: "25 Dorrance St, Providence, RI 02903" },
   { id: "sam", time: "1:00 PM", client: "Sam Ortiz", service: "Maintenance wash", mins: 45, address: "100 Westminster St, Providence, RI 02903" },
   { id: "dana", time: "3:30 PM", client: "Dana Brooks", service: "Interior detail", mins: 75, address: "45 Broad St, Pawtucket, RI 02860" },
+  { id: "morgan", time: "4:45 PM", client: "Morgan Ellis", service: "Maintenance wash", mins: 45, address: "50 Kennedy Plaza, Providence, RI 02903", pinned: true },
 ] as const;
+
+export const DEMO_MOBILE_RESHUFFLE = {
+  guidedId: "dana",
+  monday: {
+    primaryId: "dana",
+    beforeDriveMins: 86,
+    afterDriveMins: 61,
+    savedMins: 25,
+    times: {
+      dana: "9:00 AM",
+      jordan: "11:15 AM",
+      sam: "2:15 PM",
+      morgan: "4:45 PM",
+      riley: "",
+    },
+    timeValues: {
+      dana: "09:00",
+      jordan: "11:15",
+      sam: "14:15",
+      morgan: "16:45",
+      riley: "10:30",
+    },
+    moves: [
+      { id: "jordan", client: "Jordan Hale", fromTime: "8:30 AM", toTime: "11:15 AM", windowText: "Inside saved window: Morning (5 AM-12 PM)" },
+      { id: "sam", client: "Sam Ortiz", fromTime: "1:00 PM", toTime: "2:15 PM", windowText: "Inside saved window: Afternoon (12-5 PM)" },
+    ],
+    pinned: { id: "morgan", client: "Morgan Ellis", time: "4:45 PM", reason: "Pinned time — untouched" },
+  },
+  today: {
+    primaryId: "chris",
+    beforeDriveMins: 54,
+    afterDriveMins: 42,
+    savedMins: 12,
+    times: {
+      alex: "9:00 AM",
+      chris: "11:00 AM",
+      priya: "2:00 PM",
+    },
+    timeValues: {
+      alex: "09:00",
+      chris: "11:00",
+      priya: "14:00",
+    },
+    moves: [
+      { id: "chris", client: "Chris Nguyen", fromTime: "3:00 PM", toTime: "11:00 AM", windowText: "Inside saved window: Morning (5 AM-12 PM)" },
+      { id: "priya", client: "Priya Shah", fromTime: "11:30 AM", toTime: "2:00 PM", windowText: "Inside saved window: Afternoon (12-5 PM)" },
+    ],
+    pinned: null,
+  },
+} as const;
 
 export const DEMO_MOBILE_REQUEST = {
   id: "riley",
@@ -56,7 +108,7 @@ export const DEMO_MOBILE_SUGGESTIONS = [
   { time: "11:00 AM", timeValue: "11:00", added: 16, summary: "10 min from prior stop (25 Dorrance St) · adds 16 min driving" },
   { time: "11:45 AM", timeValue: "11:45", added: 19, summary: "10 min from prior stop (25 Dorrance St) · adds 19 min driving" },
   { time: "2:15 PM", timeValue: "14:15", added: 22, summary: "12 min from prior stop (100 Westminster St) · adds 22 min driving" },
-  { time: "5:00 PM", timeValue: "17:00", added: 26, summary: "16 min from prior stop (45 Broad St) · adds 26 min driving" },
+  { time: "5:00 PM", timeValue: "17:00", added: 26, summary: "12 min from prior stop (50 Kennedy Plaza) · adds 26 min driving" },
 ] as const;
 
 export function demoModeFromUrl(url: URL): "standard" | "mobile" {
@@ -110,7 +162,7 @@ export function demoBookingBody(mode: "standard" | "mobile" = "standard"): strin
     </div>
     <div id="demo-route-panel" aria-live="polite"></div>
     <noscript>
-      <p>This sample needs JavaScript to place the stop. <a href="${DEMO_SIGNUP_HREF}">Create your booking page</a>.</p>
+      <p>This sample needs JavaScript to place a stop and review a route reshuffle. <a href="${DEMO_SIGNUP_HREF}">Create your booking page</a>.</p>
     </noscript>
   </div>
 </div>`;
@@ -128,6 +180,7 @@ export function renderDemoBookingScript(): string {
     monday: DEMO_MOBILE_MONDAY,
     request: DEMO_MOBILE_REQUEST,
     suggestions: DEMO_MOBILE_SUGGESTIONS,
+    reshuffle: DEMO_MOBILE_RESHUFFLE,
   });
   return `(function(){
 var SERVICES = ${services};
@@ -343,6 +396,11 @@ var routeState = {
   selectedTime: "",
   note: "",
   justConfirmed: false,
+  justReshuffled: "",
+  rescheduleId: "",
+  review: false,
+  mondayReshuffled: false,
+  todayReshuffled: false,
   client: defaultClient()
 };
 
@@ -370,7 +428,33 @@ function mondayDate(now) {
 }
 
 function cloneStop(stop) {
-  return { id: stop.id, time: stop.time, client: stop.client, service: stop.service, mins: stop.mins, address: stop.address, fresh: false };
+  return {
+    id: stop.id,
+    time: stop.time,
+    client: stop.client,
+    service: stop.service,
+    mins: stop.mins,
+    address: stop.address,
+    pinned: stop.pinned === true,
+    fresh: false,
+    moved: false,
+    rescheduled: false
+  };
+}
+
+function applyPlanTimes(stops, plan) {
+  if (!plan || !plan.times) return stops;
+  var i;
+  for (i = 0; i < stops.length; i++) {
+    var next = plan.times[stops[i].id];
+    if (!next) continue;
+    if (stops[i].time !== next) {
+      stops[i].moved = true;
+      if (stops[i].id === plan.primaryId) stops[i].rescheduled = true;
+    }
+    stops[i].time = next;
+  }
+  return stops;
 }
 
 function mondayStops() {
@@ -384,11 +468,58 @@ function mondayStops() {
       service: req.service,
       mins: req.mins,
       address: req.address,
-      fresh: true
+      pinned: false,
+      fresh: true,
+      moved: false,
+      rescheduled: false
     });
   }
+  if (routeState.mondayReshuffled) applyPlanTimes(stops, ROUTE.reshuffle.monday);
   stops.sort(function (a, b) { return timeMins(a.time) - timeMins(b.time); });
   return stops;
+}
+
+function todayStops() {
+  var stops = ROUTE.today.map(cloneStop);
+  if (routeState.todayReshuffled) applyPlanTimes(stops, ROUTE.reshuffle.today);
+  stops.sort(function (a, b) { return timeMins(a.time) - timeMins(b.time); });
+  return stops;
+}
+
+function findStop(id) {
+  var lists = [mondayStops(), todayStops()];
+  var i;
+  var j;
+  for (i = 0; i < lists.length; i++) {
+    for (j = 0; j < lists[i].length; j++) if (lists[i][j].id === id) return lists[i][j];
+  }
+  return null;
+}
+
+function stopDay(id) {
+  var monday = mondayStops();
+  var i;
+  for (i = 0; i < monday.length; i++) if (monday[i].id === id) return "monday";
+  return "today";
+}
+
+function planFor(day) {
+  return day === "today" ? ROUTE.reshuffle.today : ROUTE.reshuffle.monday;
+}
+
+function plannedTime(stop, day) {
+  var plan = planFor(day);
+  if (plan && plan.times && plan.times[stop.id]) return plan.times[stop.id];
+  return stop.time;
+}
+
+function plannedTimeValue(stop, day) {
+  var plan = planFor(day);
+  if (plan && plan.timeValues && plan.timeValues[stop.id]) return plan.timeValues[stop.id];
+  var mins = timeMins(plannedTime(stop, day));
+  var h = Math.floor(mins / 60);
+  var m = mins % 60;
+  return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
 }
 
 function cleanAddress(value) {
@@ -506,12 +637,21 @@ function routeLinksHtml(day, stops) {
 }
 
 function stopHtml(stop) {
-  return '<article class="demo-stop' + (stop.fresh ? " is-new" : "") + '">' +
+  var cls = "demo-stop";
+  if (stop.fresh) cls += " is-new";
+  if (stop.moved || stop.rescheduled) cls += " is-moved";
+  var pin = stop.pinned ? ' <span class="demo-pin">Pinned</span>' : "";
+  var movedNote = stop.rescheduled
+    ? '<p class="demo-stop-flag">Rescheduled</p>'
+    : (stop.moved ? '<p class="demo-stop-flag">Moved to fit the route</p>' : "");
+  return '<article class="' + cls + '" data-stop="' + esc(stop.id) + '">' +
     '<p class="demo-stop-time">' + esc(stop.time) + "</p>" +
     '<div class="demo-stop-body">' +
-    '<p class="demo-stop-name">' + esc(stop.client) + "</p>" +
+    '<p class="demo-stop-name">' + esc(stop.client) + pin + "</p>" +
     '<p class="demo-stop-meta">' + esc(stop.service + " · " + stop.mins + " min") + "</p>" +
     '<p class="demo-stop-addr">' + esc(stop.address) + "</p>" +
+    movedNote +
+    '<div class="demo-stop-actions"><button type="button" class="demo-reschedule" data-reschedule="' + esc(stop.id) + '">Reschedule</button></div>' +
     "</div></article>";
 }
 
@@ -536,6 +676,19 @@ function requestHtml() {
     '<p class="demo-stop-meta">Prefers ' + esc(req.day + " · " + req.windows.join(", ")) + " · pending schedule</p>" +
     '<p class="demo-pending-note">No time is locked. Place the stop where the drive fits.</p>' +
     '<div class="demo-actions"><button type="button" class="btn btn-primary" data-schedule="' + esc(req.id) + '">Schedule time</button></div>' +
+    "</article>";
+}
+
+function reshufflePromptHtml() {
+  if (routeState.mondayReshuffled) return "";
+  var dana = findStop(ROUTE.reshuffle.guidedId);
+  if (!dana) return "";
+  return '<article class="demo-reshuffle-card">' +
+    '<p class="demo-kicker">Reschedule &amp; route reshuffle</p>' +
+    '<p class="demo-stop-name">' + esc(dana.client) + "</p>" +
+    '<p class="demo-stop-meta">' + esc(dana.service + " · Monday " + dana.time) + "</p>" +
+    '<p class="demo-pending-note">Move this visit and review how the day\\'s route shifts other clients. A pinned stop stays put.</p>' +
+    '<div class="demo-actions"><button type="button" class="btn btn-primary" data-reschedule="' + esc(dana.id) + '">Try rescheduling a client</button></div>' +
     "</article>";
 }
 
@@ -589,6 +742,111 @@ function modalHtml(now) {
     "</div></div></div>";
 }
 
+function rescheduleModalHtml(now) {
+  if (!routeState.rescheduleId || routeState.review) return "";
+  var stop = findStop(routeState.rescheduleId);
+  if (!stop) return "";
+  var day = stopDay(stop.id);
+  var monday = mondayDate(now);
+  var dateValue = day === "monday" ? isoDate(monday) : isoDate(now);
+  var dayName = day === "monday" ? "Monday" : "Today";
+  var pinNote = stop.pinned
+    ? '<p class="demo-pending-note">This time is pinned. A reshuffle will leave it untouched unless you pick a new time yourself.</p>'
+    : '<p class="demo-pending-note">Check the route reshuffle to see which other clients can move inside their saved windows.</p>';
+  return '<div class="demo-modal">' +
+    '<div class="demo-modal-card" role="dialog" aria-modal="true" aria-labelledby="demo-reschedule-title">' +
+    '<div class="demo-modal-head"><div><p class="demo-kicker">Reschedule</p><h3 id="demo-reschedule-title">Reschedule appointment</h3></div>' +
+    '<button type="button" class="demo-modal-x" data-close="reschedule" aria-label="Close">&times;</button></div>' +
+    '<div class="demo-modal-scroll">' +
+    "<p>" + esc(stop.client + " · " + stop.service) + "</p>" +
+    '<p class="demo-duration">Currently ' + esc(dayName + " " + stop.time) + "</p>" +
+    pinNote +
+    '<div class="demo-field-row">' +
+    '<label class="demo-field">New date<input type="date" id="demo-reschedule-date" value="' + esc(dateValue) + '"></label>' +
+    '<label class="demo-field">New time<input type="time" id="demo-reschedule-time" value="' + esc(plannedTimeValue(stop, day)) + '"></label>' +
+    "</div>" +
+    '<button type="button" class="demo-check-route" data-reshuffle-check="1">Check route reshuffle</button>' +
+    "</div>" +
+    '<div class="demo-actions demo-modal-actions">' +
+    '<button type="button" class="btn btn-ghost" data-close="reschedule">Cancel</button>' +
+    "</div></div></div>";
+}
+
+function moveRowsHtml(plan, primaryId) {
+  var rows = [];
+  var i;
+  var moves = plan.moves || [];
+  for (i = 0; i < moves.length; i++) {
+    var move = moves[i];
+    if (move.id === primaryId) continue;
+    rows.push(
+      '<div class="demo-move">' +
+      '<p class="demo-move-name">' + esc(move.client) + "</p>" +
+      '<p class="demo-move-times"><span>' + esc(move.fromTime) + "</span> → <strong>" + esc(move.toTime) + "</strong></p>" +
+      '<p class="demo-move-window"><span aria-hidden="true">✓</span> ' + esc(move.windowText) + "</p>" +
+      "</div>"
+    );
+  }
+  var listedPrimary = false;
+  for (i = 0; i < moves.length; i++) if (moves[i].id === plan.primaryId) listedPrimary = true;
+  if (plan.primaryId && plan.primaryId !== primaryId && !listedPrimary) {
+    var primaryStop = findStop(plan.primaryId);
+    var fromTime = primaryStop ? primaryStop.time : "";
+    var toTime = plan.times[plan.primaryId] || "";
+    if (fromTime && toTime && fromTime !== toTime) {
+      rows.unshift(
+        '<div class="demo-move">' +
+        '<p class="demo-move-name">' + esc(primaryStop ? primaryStop.client : "Client") + "</p>" +
+        '<p class="demo-move-times"><span>' + esc(fromTime) + "</span> → <strong>" + esc(toTime) + "</strong></p>" +
+        '<p class="demo-move-window"><span aria-hidden="true">✓</span> Inside saved window</p>' +
+        "</div>"
+      );
+    }
+  }
+  return rows.join("");
+}
+
+function reviewModalHtml() {
+  if (!routeState.review || !routeState.rescheduleId) return "";
+  var stop = findStop(routeState.rescheduleId);
+  if (!stop) return "";
+  var day = stopDay(stop.id);
+  var plan = planFor(day);
+  var saved = plan.savedMins;
+  var savedText = saved > 0 ? ("saves " + saved + " min") : (saved < 0 ? ("adds " + Math.abs(saved) + " min") : "same drive time");
+  var newTime = plannedTime(stop, day);
+  var pinHtml = "";
+  if (plan.pinned) {
+    pinHtml = '<div class="demo-pin-note"><p class="demo-move-name">' + esc(plan.pinned.client + " · " + plan.pinned.time) +
+      '</p><p class="demo-pending-note">' + esc(plan.pinned.reason) + "</p></div>";
+  } else if (stop.pinned) {
+    pinHtml = '<div class="demo-pin-note"><p class="demo-move-name">' + esc(stop.client + " · " + stop.time) +
+      '</p><p class="demo-pending-note">Pinned time — untouched</p></div>';
+  }
+  return '<div class="demo-modal demo-modal-review">' +
+    '<div class="demo-modal-card" role="dialog" aria-modal="true" aria-labelledby="demo-reshuffle-title">' +
+    '<div class="demo-modal-head"><div><p class="demo-kicker">Route reshuffle</p><h3 id="demo-reshuffle-title">Review before and after</h3></div>' +
+    '<button type="button" class="demo-modal-x" data-close="reshuffle" aria-label="Close">&times;</button></div>' +
+    '<div class="demo-modal-scroll">' +
+    '<table class="demo-review">' +
+    "<thead><tr><th></th><th>Before</th><th>After</th></tr></thead>" +
+    "<tbody>" +
+    '<tr><td>Day drive time</td><td>' + esc(plan.beforeDriveMins + " min") + "</td><td><strong>" +
+      esc(plan.afterDriveMins + " min (" + savedText + ")") + "</strong></td></tr>" +
+    '<tr><td>This appointment</td><td>' + esc(stop.time) + "</td><td><strong>" + esc(newTime) + "</strong></td></tr>" +
+    "</tbody></table>" +
+    '<p class="demo-drive-save">' + esc(plan.beforeDriveMins + " min → " + plan.afterDriveMins + " min (" + savedText + ")") + "</p>" +
+    '<p class="demo-fit-kicker">Moves</p>' +
+    moveRowsHtml(plan, stop.id) +
+    pinHtml +
+    '<p class="demo-fit-note">Apply &amp; notify emails every moved client with the updated time.</p>' +
+    "</div>" +
+    '<div class="demo-actions demo-modal-actions">' +
+    '<button type="button" class="btn btn-ghost" data-close="reshuffle">Cancel</button>' +
+    '<button type="button" class="btn btn-primary" data-reshuffle-apply="1">Apply &amp; notify</button>' +
+    "</div></div></div>";
+}
+
 function footHtml() {
   return '<div class="demo-foot">' +
     '<button type="button" class="demo-reset" data-demo-reset="1">Reset demo</button>' +
@@ -604,13 +862,16 @@ function ownerHtml(now) {
   var banner = routeState.banner ? '<p class="demo-banner" role="status">' + esc(routeState.banner) + "</p>" : "";
   return banner +
     (routeState.confirmed ? "" : requestHtml()) +
-    '<p class="demo-home">Home base ' + esc(ROUTE.home) + ". Eastern time. Clients request a day. You place the stop.</p>" +
+    reshufflePromptHtml() +
+    '<p class="demo-home">Home base ' + esc(ROUTE.home) + ". Eastern time. Clients request a day. You place the stop, or reschedule a visit and review the route reshuffle.</p>" +
     '<div class="demo-agenda">' +
     dayHtml("monday", mondayTitle, mondayStops()) +
-    dayHtml("today", todayTitle, ROUTE.today.map(cloneStop)) +
+    dayHtml("today", todayTitle, todayStops()) +
     "</div>" +
     footHtml() +
-    modalHtml(now);
+    modalHtml(now) +
+    rescheduleModalHtml(now) +
+    reviewModalHtml();
 }
 
 function findMobileService(id) {
@@ -680,9 +941,11 @@ function renderRoute(panel) {
   var now = new Date();
   panel.innerHTML = routeState.view === "client" ? clientHtml() : ownerHtml(now);
   paintViews();
-  if (routeState.justConfirmed) {
+  if (routeState.justConfirmed || routeState.justReshuffled) {
+    var dayId = routeState.justReshuffled === "today" ? "demo-day-today" : "demo-day-monday";
     routeState.justConfirmed = false;
-    var dayEl = document.getElementById("demo-day-monday");
+    routeState.justReshuffled = "";
+    var dayEl = document.getElementById(dayId);
     if (dayEl && dayEl.scrollIntoView) {
       try { dayEl.scrollIntoView({ block: "nearest" }); } catch (errScroll) {}
     }
@@ -718,7 +981,25 @@ function resetRoute() {
   routeState.selectedTime = "";
   routeState.note = "";
   routeState.justConfirmed = false;
+  routeState.justReshuffled = "";
+  routeState.rescheduleId = "";
+  routeState.review = false;
+  routeState.mondayReshuffled = false;
+  routeState.todayReshuffled = false;
   routeState.client = defaultClient();
+}
+
+function applyReshuffle() {
+  var stop = findStop(routeState.rescheduleId);
+  if (!stop) return;
+  var day = stopDay(stop.id);
+  if (day === "today") routeState.todayReshuffled = true;
+  else routeState.mondayReshuffled = true;
+  routeState.banner = "Reshuffle applied · Moved clients were emailed their updated times";
+  routeState.review = false;
+  routeState.rescheduleId = "";
+  routeState.modal = false;
+  routeState.justReshuffled = day;
 }
 
 function onRouteClick(event) {
@@ -728,6 +1009,9 @@ function onRouteClick(event) {
   var target = event.target;
   var suggest = attrFrom(target, panel, "data-suggest");
   var schedule = attrFrom(target, panel, "data-schedule");
+  var reschedule = attrFrom(target, panel, "data-reschedule");
+  var check = attrFrom(target, panel, "data-reshuffle-check");
+  var apply = attrFrom(target, panel, "data-reshuffle-apply");
   var confirm = attrFrom(target, panel, "data-confirm");
   var close = attrFrom(target, panel, "data-close");
   var reset = attrFrom(target, panel, "data-demo-reset");
@@ -745,6 +1029,17 @@ function onRouteClick(event) {
     routeState.modalError = "";
     routeState.selectedTime = "";
     routeState.note = "";
+    routeState.rescheduleId = "";
+    routeState.review = false;
+  } else if (reschedule) {
+    routeState.rescheduleId = reschedule;
+    routeState.review = false;
+    routeState.modal = false;
+    routeState.modalError = "";
+  } else if (check) {
+    if (routeState.rescheduleId) routeState.review = true;
+  } else if (apply) {
+    applyReshuffle();
   } else if (confirm === "schedule") {
     if (!routeState.selectedTime) routeState.modalError = "Pick a suggested time.";
     else {
@@ -759,6 +1054,9 @@ function onRouteClick(event) {
   } else if (close === "schedule") {
     routeState.modal = false;
     routeState.modalError = "";
+  } else if (close === "reschedule" || close === "reshuffle") {
+    routeState.review = false;
+    routeState.rescheduleId = "";
   } else if (reset) {
     resetRoute();
   } else if (service) {
@@ -870,7 +1168,11 @@ function onShellClick(event) {
   if (view === "client" || view === "owner") {
     captureFields();
     routeState.view = view;
-    if (view !== "owner") routeState.modal = false;
+    if (view !== "owner") {
+      routeState.modal = false;
+      routeState.review = false;
+      routeState.rescheduleId = "";
+    }
     renderRoute(document.getElementById("demo-route-panel"));
   }
 }

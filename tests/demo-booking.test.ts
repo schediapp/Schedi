@@ -9,6 +9,7 @@ import {
   DEMO_MOBILE_LEDE,
   DEMO_MOBILE_MONDAY,
   DEMO_MOBILE_REQUEST,
+  DEMO_MOBILE_RESHUFFLE,
   DEMO_MOBILE_SUGGESTIONS,
   DEMO_MOBILE_TODAY,
   DEMO_SCRIPT_PATH,
@@ -103,9 +104,21 @@ function clockMins(label: string): number {
   return hour * 60 + minute;
 }
 
-function mondayAddresses(confirmedTime = ""): string[] {
-  const stops = DEMO_MOBILE_MONDAY.map((stop) => ({ time: stop.time, address: stop.address }));
+function mondayAddresses(confirmedTime = "", reshuffled = false): string[] {
+  const stops = DEMO_MOBILE_MONDAY.map((stop) => ({
+    time: reshuffled ? DEMO_MOBILE_RESHUFFLE.monday.times[stop.id] : stop.time,
+    address: stop.address,
+  }));
   if (confirmedTime) stops.push({ time: confirmedTime, address: DEMO_MOBILE_REQUEST.address });
+  stops.sort((a, b) => clockMins(a.time) - clockMins(b.time));
+  return stops.map((stop) => stop.address);
+}
+
+function todayAddresses(reshuffled = false): string[] {
+  const stops = DEMO_MOBILE_TODAY.map((stop) => ({
+    time: reshuffled ? DEMO_MOBILE_RESHUFFLE.today.times[stop.id] : stop.time,
+    address: stop.address,
+  }));
   stops.sort((a, b) => clockMins(a.time) - clockMins(b.time));
   return stops.map((stop) => stop.address);
 }
@@ -326,6 +339,9 @@ describe("sample booking demo", () => {
     expect(script).not.toContain("mapbox");
     expect(script).not.toContain("firestore");
     expect(script).not.toContain("googleapis");
+    expect(script).toContain("Check route reshuffle");
+    expect(script).toContain("Apply &amp; notify");
+    expect(script).not.toContain("Apply without emailing");
 
     const messy = await handleRequest(new Request("https://schedi.app/demo?mode=Mobile&utm_source=outreach"), env(), ctx());
     expect(messy.status).toBe(301);
@@ -350,8 +366,11 @@ describe("sample booking demo", () => {
     expect(demo.routePanel.innerHTML).toContain("Morning, Afternoon");
     expect(demo.routePanel.innerHTML).toContain("Schedule time");
     expect(demo.routePanel.innerHTML).toContain("25 Dorrance St, Providence, RI 02903");
+    expect(demo.routePanel.innerHTML).toContain("Try rescheduling a client");
+    expect(demo.routePanel.innerHTML).toContain("Pinned");
+    expect(demo.routePanel.innerHTML).toContain("Morgan Ellis");
     expectDayLinks(demo.routePanel.innerHTML, "monday", mondayAddresses());
-    expectDayLinks(demo.routePanel.innerHTML, "today", DEMO_MOBILE_TODAY.map((stop) => stop.address));
+    expectDayLinks(demo.routePanel.innerHTML, "today", todayAddresses());
     expect(routeHref(demo.routePanel.innerHTML, "monday", "google")).not.toContain(encodeURIComponent(DEMO_MOBILE_REQUEST.address));
 
     click(demo.routePanel, "data-schedule", DEMO_MOBILE_REQUEST.id);
@@ -375,26 +394,92 @@ describe("sample booking demo", () => {
     expectDayLinks(demo.routePanel.innerHTML, "monday", mondayAddresses("10:30 AM"));
     const google = new URL(routeHref(demo.routePanel.innerHTML, "monday", "google"));
     expect(google.searchParams.get("origin")).toBe(DEMO_MOBILE_HOME);
-    expect(google.searchParams.get("destination")).toBe("45 Broad St, Pawtucket, RI 02860");
+    expect(google.searchParams.get("destination")).toBe("50 Kennedy Plaza, Providence, RI 02903");
     expect(google.searchParams.get("waypoints")).toBe(
-      ["25 Dorrance St, Providence, RI 02903", DEMO_MOBILE_REQUEST.address, "100 Westminster St, Providence, RI 02903"].join("|"),
+      ["25 Dorrance St, Providence, RI 02903", DEMO_MOBILE_REQUEST.address, "100 Westminster St, Providence, RI 02903", "45 Broad St, Pawtucket, RI 02860"].join("|"),
     );
     expect(google.searchParams.get("travelmode")).toBe("driving");
     const apple = new URL(routeHref(demo.routePanel.innerHTML, "monday", "apple"));
     expect(apple.searchParams.get("source")).toBe(DEMO_MOBILE_HOME);
-    expect(apple.searchParams.get("destination")).toBe("45 Broad St, Pawtucket, RI 02860");
+    expect(apple.searchParams.get("destination")).toBe("50 Kennedy Plaza, Providence, RI 02903");
     expect(apple.searchParams.getAll("waypoint")).toEqual([
       "25 Dorrance St, Providence, RI 02903",
       DEMO_MOBILE_REQUEST.address,
       "100 Westminster St, Providence, RI 02903",
+      "45 Broad St, Pawtucket, RI 02860",
     ]);
-    expectDayLinks(demo.routePanel.innerHTML, "today", DEMO_MOBILE_TODAY.map((stop) => stop.address));
+    expectDayLinks(demo.routePanel.innerHTML, "today", todayAddresses());
 
     click(demo.routePanel, "data-demo-reset", "1");
     expect(demo.routePanel.innerHTML).not.toContain("Client notified");
     expect(demo.routePanel.innerHTML).toContain("Schedule time");
     expectDayLinks(demo.routePanel.innerHTML, "monday", mondayAddresses());
     expect(routeHref(demo.routePanel.innerHTML, "monday", "google")).not.toContain(encodeURIComponent(DEMO_MOBILE_REQUEST.address));
+  });
+
+  it("reschedules a Monday stop and applies the route reshuffle", () => {
+    const demo = bootDemo("?mode=mobile");
+    expect(demo.routePanel.innerHTML).toContain('data-reschedule="dana"');
+    expect(demo.routePanel.innerHTML).toContain('data-reschedule="jordan"');
+    expect(demo.routePanel.innerHTML).toContain('data-reschedule="chris"');
+    expect(demo.routePanel.innerHTML).toContain("Pinned");
+
+    click(demo.routePanel, "data-reschedule", "dana");
+    expect(demo.routePanel.innerHTML).toContain("Reschedule appointment");
+    expect(demo.routePanel.innerHTML).toContain("Currently Monday 3:30 PM");
+    expect(demo.routePanel.innerHTML).toContain('value="09:00"');
+    expect(demo.routePanel.innerHTML).toContain("Check route reshuffle");
+    expect(demo.routePanel.innerHTML).not.toContain("Review before and after");
+
+    click(demo.routePanel, "data-reshuffle-check", "1");
+    expect(demo.routePanel.innerHTML).toContain("Review before and after");
+    expect(demo.routePanel.innerHTML).toContain("Day drive time");
+    expect(demo.routePanel.innerHTML).toContain("86 min → 61 min (saves 25 min)");
+    expect(demo.routePanel.innerHTML).toContain("9:00 AM");
+    expect(demo.routePanel.innerHTML).toContain("Jordan Hale");
+    expect(demo.routePanel.innerHTML).toContain("8:30 AM");
+    expect(demo.routePanel.innerHTML).toContain("11:15 AM");
+    expect(demo.routePanel.innerHTML).toContain("Sam Ortiz");
+    expect(demo.routePanel.innerHTML).toContain("1:00 PM");
+    expect(demo.routePanel.innerHTML).toContain("2:15 PM");
+    expect(demo.routePanel.innerHTML).toContain("Inside saved window: Morning (5 AM-12 PM)");
+    expect(demo.routePanel.innerHTML).toContain("Inside saved window: Afternoon (12-5 PM)");
+    expect(demo.routePanel.innerHTML).toContain("Pinned time — untouched");
+    expect(demo.routePanel.innerHTML).toContain("Apply &amp; notify");
+    expect(demo.routePanel.innerHTML).toContain(">Cancel<");
+    expect(demo.routePanel.innerHTML).not.toContain("Apply without emailing");
+
+    click(demo.routePanel, "data-close", "reshuffle");
+    expect(demo.routePanel.innerHTML).not.toContain("Review before and after");
+    expectDayLinks(demo.routePanel.innerHTML, "monday", mondayAddresses());
+
+    click(demo.routePanel, "data-reschedule", "dana");
+    click(demo.routePanel, "data-reshuffle-check", "1");
+    click(demo.routePanel, "data-reshuffle-apply", "1");
+    expect(demo.routePanel.innerHTML).toContain("Reshuffle applied · Moved clients were emailed their updated times");
+    expect(demo.routePanel.innerHTML).toContain("Rescheduled");
+    expect(demo.routePanel.innerHTML).toContain("Moved to fit the route");
+    expect(demo.routePanel.innerHTML).not.toContain("Try rescheduling a client");
+    expectDayLinks(demo.routePanel.innerHTML, "monday", mondayAddresses("", true));
+    const google = new URL(routeHref(demo.routePanel.innerHTML, "monday", "google"));
+    expect(google.searchParams.get("origin")).toBe(DEMO_MOBILE_HOME);
+    expect(google.searchParams.get("destination")).toBe("50 Kennedy Plaza, Providence, RI 02903");
+    expect(google.searchParams.get("waypoints")).toBe(
+      ["45 Broad St, Pawtucket, RI 02860", "25 Dorrance St, Providence, RI 02903", "100 Westminster St, Providence, RI 02903"].join("|"),
+    );
+    const apple = new URL(routeHref(demo.routePanel.innerHTML, "monday", "apple"));
+    expect(apple.searchParams.getAll("waypoint")).toEqual([
+      "45 Broad St, Pawtucket, RI 02860",
+      "25 Dorrance St, Providence, RI 02903",
+      "100 Westminster St, Providence, RI 02903",
+    ]);
+    expectDayLinks(demo.routePanel.innerHTML, "today", todayAddresses());
+
+    click(demo.routePanel, "data-demo-reset", "1");
+    expect(demo.routePanel.innerHTML).not.toContain("Reshuffle applied");
+    expect(demo.routePanel.innerHTML).toContain("Try rescheduling a client");
+    expect(demo.routePanel.innerHTML).toContain("Schedule time");
+    expectDayLinks(demo.routePanel.innerHTML, "monday", mondayAddresses());
   });
 
   it("opens the route demo from the hash and previews a client request", () => {
@@ -493,7 +578,7 @@ describe.skipIf(!chrome)("sample booking demo in the browser", () => {
     }
   });
 
-  it("schedules a route stop on desktop and on a phone width", async () => {
+  it("schedules a route stop and applies a reshuffle on desktop and on a phone width", async () => {
     const server = createServer(async (req, res) => {
       const response = await handleRequest(new Request(`https://schedi.app${req.url || "/"}`), env(), ctx());
       const headers: Record<string, string> = {};
@@ -549,6 +634,44 @@ describe.skipIf(!chrome)("sample booking demo in the browser", () => {
         await page.click("[data-demo-reset]");
         await page.waitForSelector("button[data-schedule]", { timeout: 5000 });
         expect(await page.$(".demo-banner")).toBeNull();
+
+        await page.click('button[data-reschedule="dana"]');
+        await page.waitForSelector('button[data-reshuffle-check="1"]', { timeout: 5000 });
+        expect(await overflow()).toBeLessThanOrEqual(1);
+        const rescheduleModal = await page.$eval(".demo-modal", (el) => el.textContent || "");
+        expect(rescheduleModal).toContain("Currently Monday 3:30 PM");
+        expect(rescheduleModal).toContain("Check route reshuffle");
+        await page.click('button[data-reshuffle-check="1"]');
+        await page.waitForSelector("#demo-reshuffle-title", { timeout: 5000 });
+        expect(await overflow()).toBeLessThanOrEqual(1);
+        const review = await page.$eval(".demo-modal-review", (el) => el.textContent || "");
+        expect(review).toContain("86 min → 61 min (saves 25 min)");
+        expect(review).toContain("Jordan Hale");
+        expect(review).toContain("Sam Ortiz");
+        expect(review).toContain("Inside saved window: Morning (5 AM-12 PM)");
+        expect(review).toContain("Inside saved window: Afternoon (12-5 PM)");
+        expect(review).toContain("Pinned time — untouched");
+        expect(review).toContain("Apply & notify");
+        expect(review).not.toContain("Apply without emailing");
+        await page.click('button[data-reshuffle-apply="1"]');
+        await page.waitForSelector(".demo-banner", { timeout: 5000 });
+        const reshuffleBanner = await page.$eval(".demo-banner", (el) => el.textContent || "");
+        expect(reshuffleBanner).toBe("Reshuffle applied · Moved clients were emailed their updated times");
+        expect(await overflow()).toBeLessThanOrEqual(1);
+        const reshuffledGoogle = await page.$eval('[data-day-route="monday"] a[data-route="google"]', (el) => el.getAttribute("href") || "");
+        const reshuffledApple = await page.$eval('[data-day-route="monday"] a[data-route="apple"]', (el) => el.getAttribute("href") || "");
+        expect(new URL(reshuffledGoogle).searchParams.get("waypoints")).toBe(
+          ["45 Broad St, Pawtucket, RI 02860", "25 Dorrance St, Providence, RI 02903", "100 Westminster St, Providence, RI 02903"].join("|"),
+        );
+        expect(new URL(reshuffledApple).searchParams.getAll("waypoint")).toEqual([
+          "45 Broad St, Pawtucket, RI 02860",
+          "25 Dorrance St, Providence, RI 02903",
+          "100 Westminster St, Providence, RI 02903",
+        ]);
+        await page.click("[data-demo-reset]");
+        await page.waitForSelector("button[data-schedule]", { timeout: 5000 });
+        expect(await page.$(".demo-banner")).toBeNull();
+        expect(await page.$eval("#demo-route-panel", (el) => el.textContent || "")).toContain("Try rescheduling a client");
       }
       await page.click("#demo-view-client");
       await page.waitForSelector("#demo-client-address", { timeout: 5000 });
@@ -566,5 +689,5 @@ describe.skipIf(!chrome)("sample booking demo in the browser", () => {
       await browser.close();
       await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
     }
-  }, 60000);
+  }, 90000);
 });
