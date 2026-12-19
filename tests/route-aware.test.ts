@@ -777,7 +777,6 @@ describe("privacy and roster preservation", () => {
       lat: 1,
       lng: 2,
       geocodeStatus: "failed",
-      lockedFromReshuffle: false,
       clientName: "Ada Edited",
     }]);
     globalThis.fetch = realFetch;
@@ -854,6 +853,8 @@ describe("day route links", () => {
     expect(indexHtml).not.toContain("SCHEDI_HQ_START");
     expect(indexHtml).not.toContain("hq-9h7p52");
     expect(workerIndex).toContain("path === '/api/route/suggest'");
+    expect(workerIndex).toContain("path === '/api/route/reshuffle'");
+    expect(workerIndex).toContain("path === '/api/route/apply-reshuffle'");
     expect(workerIndex).toContain("cleanupExpiredRouteCache");
   });
 

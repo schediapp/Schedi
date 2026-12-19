@@ -175,6 +175,7 @@ const BOOKING_KEYS = [
   'squareRefundId', 'squareRefundStatus', 'squareRefundedCents', 'squareAmountCents', 'squareCurrency',
   'items',
   'serviceAddress', 'preferredDays', 'preferredWindows', 'scheduleNote',
+  'lockedFromReshuffle',
 ];
 
 /** Written by the Square webhook and refund route. A booking save from the browser cannot set them. */
@@ -361,6 +362,12 @@ export function sanitizeBooking(raw, tenantId) {
     if (key === 'scheduleNote') {
       const note = clip(raw.scheduleNote, 500);
       if (note) out.scheduleNote = note;
+      continue;
+    }
+    if (key === 'lockedFromReshuffle') {
+      if (raw.lockedFromReshuffle === true || raw.lockedFromReshuffle === false) {
+        out.lockedFromReshuffle = raw.lockedFromReshuffle === true;
+      }
       continue;
     }
     if (key === 'amount' || key === 'depositAmount' || key === 'balanceDue' || key === 'durationMins' || key === 'cancellationFeeAmount') {
@@ -790,6 +797,9 @@ function applyServerOnlyFields(booking, prev, options) {
     if (stamp.paymentOptionLabel) booking.paymentOptionLabel = clip(stamp.paymentOptionLabel, 60);
   }
   preserveRouteServerFields(booking, prev);
+  const routeStamps = options && options.routeStamps;
+  const routeStamp = routeStamps && booking && booking.id ? routeStamps[String(booking.id)] : null;
+  if (routeStamp && routeStamp.reshuffledAt) booking.reshuffledAt = String(routeStamp.reshuffledAt).slice(0, 40);
   return booking;
 }
 
@@ -943,7 +953,7 @@ async function externalBusyReject(env, tenant, booking) {
   }
 }
 
-function slotTaken(existing, booking, ignoreId, bufferMins) {
+export function slotTaken(existing, booking, ignoreId, bufferMins) {
   const start = toMinutes(booking.time);
   if (start === null || !booking.date) return false;
   const dur = Number(booking.durationMins) > 0 ? Math.round(Number(booking.durationMins)) : 60;

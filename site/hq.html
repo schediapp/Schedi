@@ -1804,6 +1804,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                     </div>
                     <p id="rosterCalendarNote" class="hidden text-[11px] text-slate-500"></p>
                     <div id="schediDayRouteLinks" class="flex flex-wrap gap-2 mb-3" hidden></div>
+                                <div id="schediDayRouteOptimize" class="flex flex-wrap gap-2 mb-3" hidden></div>
 
                     <div id="rosterListWrap" class="overflow-x-auto">
                         <table class="w-full text-left text-xs text-slate-300">
@@ -2291,6 +2292,13 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                                 <label class="flex items-start gap-2" for="routeReturnHome">
                                     <input type="checkbox" id="routeReturnHome" class="mt-0.5">
                                     <span><span class="font-bold text-white">End the day back at home base</span><span class="block text-slate-400">Counts the drive home in added drive time.</span></span>
+                                </label>
+                                <label class="block"><span class="block text-[11px] text-slate-400 mb-1" for="routeReshuffleLockHours">Keep times locked before a visit</span>
+                                    <select id="routeReshuffleLockHours" class="w-full px-3 py-2 rounded-lg glass-input">
+                                        <option value="12">12 hours</option>
+                                        <option value="24" selected>24 hours</option>
+                                        <option value="48">48 hours</option>
+                                    </select>
                                 </label>
                             </div>
                         </fieldset>
@@ -2877,6 +2885,9 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                     <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Best route fit</p>
                     <div id="scheduleRouteFitList" data-date-target="scheduleRequestDate" data-time-target="scheduleRequestTime" class="space-y-2"></div>
                     <p id="scheduleRouteFitNote" class="text-[11px] text-slate-400"></p>
+                    <div id="scheduleReshuffleOffer" class="hidden">
+                        <button type="button" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-emerald-300 font-bold text-xs" onclick="schediCheckScheduleReshuffle()">Check reshuffle options</button>
+                    </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <label class="block"><span class="block text-[11px] text-slate-400 mb-1" for="scheduleRequestDate">Date</span><input type="date" id="scheduleRequestDate" required class="w-full px-3 py-2 rounded-lg glass-input" onchange="paintScheduleConflict()"></label>
@@ -2889,6 +2900,29 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                     <button type="submit" id="scheduleRequestConfirm" class="px-4 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-slate-950 font-bold">Confirm &amp; notify client</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    
+    <div id="routeReshuffleModal" role="dialog" aria-modal="true" aria-labelledby="routeReshuffleTitle" tabindex="-1" class="fixed inset-0 z-[80] bg-slate-950/80 backdrop-blur-md flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain hidden" onclick="if (event.target === this) closeRouteReshuffleModal()">
+        <div class="max-w-lg w-full glass-card rounded-2xl p-5 sm:p-6 space-y-4 fade-in my-4 min-w-0">
+            <div class="sd-form-head">
+                <div class="min-w-0">
+                    <p class="sd-kind-badge">Route reshuffle</p>
+                    <h3 id="routeReshuffleTitle" class="text-lg font-bold text-white">Review before and after</h3>
+                </div>
+                <button type="button" class="sd-form-close" onclick="closeRouteReshuffleModal()" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+            </div>
+            <p id="routeReshuffleNote" class="text-xs text-slate-400"></p>
+            <div id="routeReshuffleBody" class="space-y-2"></div>
+            <label class="flex items-start gap-2 text-xs text-slate-300" for="routeReshuffleDeposits">
+                <input type="checkbox" id="routeReshuffleDeposits" class="mt-0.5" onchange="schediTogglePaidDepositReshuffle()">
+                <span>Include appointments with paid deposits</span>
+            </label>
+            <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+                <button type="button" onclick="closeRouteReshuffleModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">Cancel</button>
+                <button type="button" id="routeReshuffleApply" onclick="schediApplyReshuffle()" class="px-4 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-slate-950 font-bold" disabled>Apply &amp; notify</button>
+            </div>
         </div>
     </div>
 
@@ -2936,6 +2970,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                         <option value="05:00 PM">05:00 PM</option>
                     </select>
                 </div>
+                <button type="button" id="rescheduleRouteCheck" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-emerald-300 font-bold text-xs" onclick="schediCheckRescheduleReshuffle()">Check route reshuffle</button>
                 <div class="pt-2 flex justify-end space-x-2">
                     <button type="button" onclick="closeTenantRescheduleModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300">Cancel</button>
                     <button type="submit" class="px-5 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-slate-950 font-bold glow-emerald">Update Reservation</button>
@@ -10639,13 +10674,14 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 }
                 out.push(btn('openEditAppointment', 'bg-slate-800 hover:bg-slate-700 text-slate-200', 'Edit'));
                 out.push(btn('openTenantRescheduleModal', 'bg-slate-800 hover:bg-slate-700 text-brand-400', '<i class="fa-solid fa-calendar-days mr-1"></i>Reschedule'));
+                out.push(btn('schediToggleReshufflePin', 'bg-slate-800 hover:bg-slate-700 text-slate-200', app.lockedFromReshuffle === true ? 'Unpin this time' : 'Pin this time'));
                 out.push(btn('deleteAppointment', 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30', '<i class="fa-solid fa-xmark mr-1"></i>Cancel'));
             }
             out.push(btn('openRosterDeleteModal', 'bg-rose-600/15 hover:bg-rose-600/25 text-rose-300 border border-rose-500/40', '<i class="fa-solid fa-trash mr-1"></i>Delete'));
             return out.join('\n');
         }
 
-        var ROSTER_SHEET_ACTIONS = ['acceptAppointment', 'denyAppointment', 'markAppointmentPaid', 'openEditAppointment', 'openTenantRescheduleModal', 'deleteAppointment', 'openRosterDeleteModal', 'openScheduleRequestModal', 'openDeclineRequestModal'];
+        var ROSTER_SHEET_ACTIONS = ['acceptAppointment', 'denyAppointment', 'markAppointmentPaid', 'openEditAppointment', 'openTenantRescheduleModal', 'schediToggleReshufflePin', 'deleteAppointment', 'openRosterDeleteModal', 'openScheduleRequestModal', 'openDeclineRequestModal'];
 
         // Pop-up action: close the details first, then run the same function the list button runs.
         window.rosterApptDo = function (fn, appId) {
@@ -10772,6 +10808,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             var today = '';
             try { today = rosterTodayIso(tenant); } catch (errToday) { today = ''; }
             schediPaintDayRouteLinks(tenant, (tenant && tenant.appointments) || [], today);
+            try { schediPaintDayRouteOptimize(tenant, (tenant && tenant.appointments) || [], today); } catch (errOpt) {}
         }
 
         window.openTenantRescheduleModal = function(appId) {
@@ -13842,6 +13879,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 if (ticket !== schediRouteFitTicket) return;
                 if (data && typeof data.rosterRevision === 'number' && typeof rememberRosterRevision === 'function') rememberRosterRevision(tenant, data);
                 schediPaintRouteFit('scheduleRouteFitList', 'scheduleRouteFitNote', data, 'value');
+                try { schediSyncScheduleReshuffleOffer(data); } catch (errOffer) {}
             });
         }
 
@@ -13886,6 +13924,262 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             if (!owner) schediPaintRouteFit('manRouteFitList', 'manRouteFitNote', { reason: 'disabled', suggestions: [] }, 'label');
         }
 
+/* Phase 2 owner-approved reshuffle UI. Injected into index.html and site/hq.html. */
+
+        var schediReshuffleState = null;
+
+        function schediReshuffleHost() {
+            return document.getElementById('routeReshuffleModal');
+        }
+
+        window.closeRouteReshuffleModal = function () {
+            var modal = schediReshuffleHost();
+            if (modal) modal.classList.add('hidden');
+            schediReshuffleState = null;
+        };
+
+        function schediReshuffleNote(text) {
+            var note = document.getElementById('routeReshuffleNote');
+            if (note) note.textContent = text || '';
+        }
+
+        function schediPaintReshufflePreview(data) {
+            var body = document.getElementById('routeReshuffleBody');
+            var applyBtn = document.getElementById('routeReshuffleApply');
+            if (!body) return;
+            var proposal = data && data.proposal;
+            if (!proposal) {
+                var reason = (data && data.reason) || '';
+                var message = 'No owner-approved reshuffle is available for this day.';
+                if (reason === 'plan' || reason === 'disabled') message = 'Turn on route suggestions to check a reshuffle.';
+                else if (reason === 'no_savings') message = 'This day is already as tight as the saved windows allow.';
+                else if (reason === 'no_fit') message = 'Moving 1–2 eligible visits still cannot fit this request.';
+                else if (reason === 'maps_unavailable' || reason === 'geocode_failed' || reason === 'quota') message = 'Route suggestions unavailable right now.';
+                body.innerHTML = '<p class="text-sm text-slate-300">' + esc(message) + '</p>';
+                if (applyBtn) applyBtn.disabled = true;
+                return;
+            }
+            var saved = proposal.savedMins;
+            var savedText = saved == null ? '' : (saved > 0 ? ('saves ' + saved + ' min') : (saved < 0 ? ('adds ' + Math.abs(saved) + ' min') : 'same drive time'));
+            var primary = proposal.primary;
+            var rows = (proposal.moves || []).map(function (move) {
+                return '<tr>'
+                    + '<td class="py-2 pr-3 text-slate-200">' + esc(move.clientName || 'Client') + '</td>'
+                    + '<td class="py-2 pr-3 text-slate-400">' + esc(move.fromTime || '') + '</td>'
+                    + '<td class="py-2 text-emerald-300 font-bold">' + esc(move.toTime || '') + '</td>'
+                    + '</tr>'
+                    + '<tr><td colspan="3" class="pb-2 text-[11px] text-emerald-300"><i class="fa-solid fa-check mr-1" aria-hidden="true"></i>' + esc(move.windowText || 'Inside saved window') + '</td></tr>';
+            }).join('');
+            body.innerHTML = '<table class="w-full text-xs text-left">'
+                + '<thead><tr><th class="pb-2 text-slate-400 font-bold"> </th><th class="pb-2 text-slate-400 font-bold">Before</th><th class="pb-2 text-slate-400 font-bold">After</th></tr></thead>'
+                + '<tbody>'
+                + '<tr><td class="py-2 pr-3 text-slate-300">Day drive time</td><td class="py-2 pr-3">' + esc(proposal.beforeDriveMins == null ? '—' : (proposal.beforeDriveMins + ' min')) + '</td><td class="py-2 text-emerald-300 font-bold">' + esc((proposal.afterDriveMins == null ? '—' : (proposal.afterDriveMins + ' min')) + (savedText ? (' (' + savedText + ')') : '')) + '</td></tr>'
+                + (primary ? ('<tr><td class="py-2 pr-3 text-slate-300">' + esc(proposal.mode === 'fit' ? 'New request' : 'This appointment') + '</td><td class="py-2 pr-3 text-slate-400">' + esc(proposal.mode === 'fit' ? 'no fit' : 'current time') + '</td><td class="py-2 text-white font-bold">' + esc((primary.date || '') + ' ' + (primary.time || '')) + '</td></tr>') : '')
+                + '</tbody></table>'
+                + '<div class="mt-3"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Moves</p><table class="w-full text-xs">' + rows + '</table></div>'
+                + '<p class="mt-3 text-[11px] text-slate-400">Apply &amp; notify emails every moved client with the existing reschedule card.</p>';
+            if (applyBtn) applyBtn.disabled = false;
+        }
+
+        function schediFetchReshuffle(payload) {
+            var session = (typeof schediAuthSession === 'function') ? schediAuthSession() : '';
+            var tenant = null;
+            try { tenant = getTenant(); } catch (errTenant) { tenant = null; }
+            var body = Object.assign({
+                session: session,
+                tenantId: tenant && tenant.id,
+                includePaidDeposits: !!(document.getElementById('routeReshuffleDeposits') || {}).checked
+            }, payload || {});
+            return fetch('https://schedi.app/api/route/reshuffle', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            }).then(function (res) {
+                return res.json().then(function (data) { return data || {}; }, function () { return { ok: false, reason: 'maps_unavailable' }; });
+            }).catch(function () {
+                return { ok: false, reason: 'maps_unavailable' };
+            });
+        }
+
+        function schediOpenReshufflePreview(payload) {
+            var tenant = null;
+            try { tenant = getTenant(); } catch (errTenant) { tenant = null; }
+            if (!schediRouteSuggestionsOn(tenant)) {
+                showToast('Turn on route suggestions to check a reshuffle.', 'info');
+                return;
+            }
+            var modal = schediReshuffleHost();
+            if (modal) modal.classList.remove('hidden');
+            schediReshuffleNote('Checking the day…');
+            var body = document.getElementById('routeReshuffleBody');
+            if (body) body.innerHTML = '<p class="text-sm text-slate-400">Checking drive time…</p>';
+            var applyBtn = document.getElementById('routeReshuffleApply');
+            if (applyBtn) applyBtn.disabled = true;
+            schediReshuffleState = { payload: payload, proposal: null, rosterRevision: tenant && tenant._rosterRevision };
+            schediFetchReshuffle(payload).then(function (data) {
+                if (!schediReshuffleState) return;
+                if (data && typeof data.rosterRevision === 'number' && typeof rememberRosterRevision === 'function') rememberRosterRevision(tenant, data);
+                schediReshuffleState.proposal = data && data.proposal;
+                schediReshuffleState.rosterRevision = data && data.rosterRevision;
+                schediReshuffleNote('');
+                schediPaintReshufflePreview(data);
+            });
+        }
+
+        window.schediCheckScheduleReshuffle = function () {
+            var found = findScheduleRequest((document.getElementById('scheduleRequestId') || {}).value);
+            if (!found) return;
+            var date = (document.getElementById('scheduleRequestDate') || {}).value || '';
+            var time = clockLabelFromTimeInput((document.getElementById('scheduleRequestTime') || {}).value || '');
+            if (!date) {
+                showToast('Pick a preferred day first.', 'error');
+                return;
+            }
+            if (!time) time = '10:00 AM';
+            schediOpenReshufflePreview({ mode: 'fit', bookingId: found.app.id, date: date, time: time });
+        };
+
+        window.schediCheckRescheduleReshuffle = function () {
+            var tenant = null;
+            try { tenant = getTenant(); } catch (errTenant) { tenant = null; }
+            var appId = (document.getElementById('rescheduleAppId') || {}).value;
+            var app = tenant && (tenant.appointments || []).find(function (row) { return row && row.id === appId; });
+            if (!app) return;
+            var date = (document.getElementById('rescheduleDateInput') || {}).value || '';
+            var time = (document.getElementById('rescheduleTimeInput') || {}).value || '';
+            if (!date || !time) {
+                showToast('Pick a date and time first.', 'error');
+                return;
+            }
+            schediOpenReshufflePreview({ mode: 'reschedule', bookingId: app.id, date: date, time: time });
+        };
+
+        window.schediOptimizeDayRoute = function (date) {
+            if (!date) return;
+            schediOpenReshufflePreview({ mode: 'optimize', date: date });
+        };
+
+        window.schediTogglePaidDepositReshuffle = function () {
+            if (!schediReshuffleState || !schediReshuffleState.payload) return;
+            schediOpenReshufflePreview(schediReshuffleState.payload);
+        };
+
+        window.schediApplyReshuffle = function () {
+            var tenant = null;
+            try { tenant = getTenant(); } catch (errTenant) { tenant = null; }
+            var state = schediReshuffleState;
+            if (!tenant || !state || !state.proposal) return;
+            var applyBtn = document.getElementById('routeReshuffleApply');
+            if (applyBtn) applyBtn.disabled = true;
+            var session = (typeof schediAuthSession === 'function') ? schediAuthSession() : '';
+            var proposal = state.proposal;
+            fetch('https://schedi.app/api/route/apply-reshuffle', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    session: session,
+                    tenantId: tenant.id,
+                    mode: proposal.mode,
+                    date: proposal.date,
+                    bookingId: proposal.primary && proposal.primary.bookingId,
+                    time: proposal.primary && proposal.primary.time,
+                    rosterRevision: state.rosterRevision,
+                    includePaidDeposits: !!(document.getElementById('routeReshuffleDeposits') || {}).checked,
+                    moves: (proposal.moves || []).map(function (move) {
+                        return { bookingId: move.bookingId, time: move.toTime };
+                    })
+                })
+            }).then(function (res) {
+                return res.json().then(function (data) { return { status: res.status, data: data || {} }; }, function () { return { status: res.status, data: {} }; });
+            }).then(function (out) {
+                if (applyBtn) applyBtn.disabled = false;
+                if (out.data && out.data.error === 'stale_roster') {
+                    showToast('The calendar changed. Check the route again.', 'error');
+                    try { refreshPrivateBookings(); } catch (errReload) {}
+                    return;
+                }
+                if (!out.data || out.data.ok !== true) {
+                    showToast('Could not apply this reshuffle.', 'error');
+                    return;
+                }
+                if (typeof rememberRosterRevision === 'function') rememberRosterRevision(tenant, out.data);
+                closeRouteReshuffleModal();
+                try { closeScheduleRequestModal(); } catch (errClose) {}
+                try { closeTenantRescheduleModal(); } catch (errClose2) {}
+                try { refreshPrivateBookings(); } catch (errReload2) {}
+                try { renderTenantRoster(tenant); } catch (errRoster) {}
+                try { renderSchediToday(tenant); } catch (errToday) {}
+                showToast('Reshuffle applied. Moved clients were emailed.', 'success');
+            }).catch(function () {
+                if (applyBtn) applyBtn.disabled = false;
+                showToast('Could not apply this reshuffle.', 'error');
+            });
+        };
+
+        window.schediCheckRescheduleFromAgenda = function (appId) {
+            openTenantRescheduleModal(appId);
+            try { schediCheckRescheduleReshuffle(); } catch (errCheck) {}
+        };
+
+        window.schediToggleReshufflePin = function (appId) {
+            var tenant = null;
+            try { tenant = getTenant(); } catch (errTenant) { tenant = null; }
+            if (!tenant) return;
+            var app = (tenant.appointments || []).find(function (row) { return row && String(row.id) === String(appId); });
+            if (!app) return;
+            app.lockedFromReshuffle = app.lockedFromReshuffle !== true;
+            saveState();
+            try { renderTenantRoster(tenant); } catch (errRoster) {}
+            try { renderSchediToday(tenant); } catch (errToday) {}
+            showToast(app.lockedFromReshuffle ? 'This time is pinned.' : 'This time can move in a reshuffle.', 'success');
+        };
+
+        function schediPaintDayRouteOptimize(tenant, apps, today) {
+            var host = document.getElementById('schediDayRouteOptimize');
+            if (!host) return;
+            if (!schediRouteSuggestionsOn(tenant) || String(tenant && tenant.bookingMode || '') !== 'owner') {
+                host.hidden = true;
+                host.innerHTML = '';
+                return;
+            }
+            var start = String(today || '');
+            if (!start) {
+                try { start = rosterTodayIso(tenant); } catch (errToday) { start = ''; }
+            }
+            var days = schediRouteDays(apps, start);
+            if (!days.length) {
+                host.hidden = true;
+                host.innerHTML = '';
+                return;
+            }
+            host.hidden = false;
+            host.innerHTML = days.map(function (day) {
+                return '<button type="button" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-emerald-300 font-bold text-xs" onclick="schediOptimizeDayRoute(\'' + esc(day.date) + '\')">Optimize day\'s route · ' + esc(schediRouteDayTitle(day.date, start)) + '</button>';
+            }).join('');
+        }
+
+        function schediOfferDayReshuffle(date) {
+            var tenant = null;
+            try { tenant = getTenant(); } catch (errTenant) { tenant = null; }
+            if (!date || !schediRouteSuggestionsOn(tenant)) return;
+            showToast('A gap opened. Check the day\'s route if you want to tighten driving.', 'info');
+        }
+
+        function schediSyncScheduleReshuffleOffer(data) {
+            var box = document.getElementById('scheduleReshuffleOffer');
+            if (!box) return;
+            var tenant = null;
+            try { tenant = getTenant(); } catch (errTenant) { tenant = null; }
+            if (!schediRouteSuggestionsOn(tenant)) {
+                box.classList.add('hidden');
+                return;
+            }
+            var suggestions = (data && data.suggestions) || [];
+            var best = suggestions[0];
+            var expensive = !suggestions.length || (best && best.addedDriveMins != null && best.addedDriveMins > 25);
+            box.classList.toggle('hidden', !expensive);
+        }
+
         function schediPaintRoutePlanning(tenant) {
             var card = document.getElementById('routePlanningCard');
             if (!card) return;
@@ -13917,6 +14211,12 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             if (radius) radius.value = settings.maxRadiusMiles == null || settings.maxRadiusMiles === '' ? '' : String(settings.maxRadiusMiles);
             var back = document.getElementById('routeReturnHome');
             if (back) back.checked = settings.returnHome === true;
+            var lock = document.getElementById('routeReshuffleLockHours');
+            if (lock) {
+                var lockChoice = String(settings.reshuffleLockHours == null ? 24 : settings.reshuffleLockHours);
+                if ([].some.call(lock.options, function (opt) { return opt.value === lockChoice; })) lock.value = lockChoice;
+                else lock.value = '24';
+            }
         }
 
         function schediReadRouteSettings() {
@@ -13925,14 +14225,17 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             var buffer = document.getElementById('routeTravelBuffer');
             var radius = document.getElementById('routeMaxRadius');
             var back = document.getElementById('routeReturnHome');
+            var lock = document.getElementById('routeReshuffleLockHours');
             var miles = radius ? String(radius.value || '').trim() : '';
             var parsed = miles ? Number(miles) : null;
+            var lockHours = lock ? Number(lock.value) : 24;
             return {
                 enabled: !!(enabled && enabled.checked),
                 homeAddress: home ? home.value.trim() : '',
                 travelBufferMin: buffer ? Number(buffer.value) : 10,
                 maxRadiusMiles: parsed && isFinite(parsed) ? parsed : null,
-                returnHome: !!(back && back.checked)
+                returnHome: !!(back && back.checked),
+                reshuffleLockHours: lockHours === 12 || lockHours === 48 ? lockHours : 24
             };
         }
 
@@ -15053,6 +15356,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 try { renderSchediToday(found.tenant); } catch (errToday) {}
                 try { renderTenantRoster(found.tenant); } catch (errRoster) {}
                 showToast(out.data.clientMailed ? 'Request declined. The client was emailed.' : 'Request declined. The email could not be sent.', 'info');
+                try { schediOfferDayReshuffle((found.app.preferredDays && found.app.preferredDays[0]) || ''); } catch (errOffer) {}
             }).catch(function () {
                 if (btn) btn.disabled = false;
                 showToast('Could not decline this request.', 'error');
@@ -15166,6 +15470,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             try { refreshAppointmentCounts(); } catch (errCnt) {}
             showToast(`Cancelled appointment #${appId}`, 'info');
             if (doomed) sendClientCancellationEmail(tenant, doomed);
+            try { schediOfferDayReshuffle(doomed && doomed.date); } catch (errOffer) {}
         }
 
         window.openRosterDeleteModal = function(appId) {

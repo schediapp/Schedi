@@ -450,6 +450,44 @@ export function scheduledClientEmail(tenant, booking) {
   return { subject: subject.slice(0, 200), text, html };
 }
 
+export function rescheduledClientEmail(tenant, booking, prev) {
+  const biz = businessName(tenant);
+  const when = formatFriendlyLocalDate(booking && booking.date) + ' at ' + (booking && booking.time || '');
+  const manage = manageUrl(tenant, booking);
+  const hasPrev = !!(prev && (prev.date || prev.time) && (prev.date !== (booking && booking.date) || prev.time !== (booking && booking.time)));
+  const prevWhen = hasPrev
+    ? ((prev.date ? formatFriendlyLocalDate(prev.date) : '') + ((prev.date && prev.time) ? ' at ' : '') + (prev.time || ''))
+    : '';
+  const subject = 'Booking rescheduled — ' + biz;
+  const text = [
+    'Booking rescheduled',
+    'Your appointment with ' + biz + ' has a new date and time.',
+    '',
+    'New date: ' + formatFriendlyLocalDate(booking && booking.date),
+    'New time: ' + (booking && booking.time || ''),
+    hasPrev ? ('Was: ' + prevWhen) : '',
+    'Service: ' + ((booking && booking.serviceName) || 'Appointment'),
+    booking && booking.id ? ('Booking ref: #' + booking.id) : '',
+    manage ? ('Manage / reschedule / cancel:\n' + manage) : '',
+    '',
+    '— ' + biz,
+  ].filter(Boolean).join('\n');
+  const html = shell({
+    headline: 'Booking rescheduled',
+    sub: 'Your appointment with ' + biz + ' has a new date and time.',
+    bodyHtml: dateCard(booking && booking.date, booking && booking.time)
+      + rowsHtml([
+        ['When', esc(when)],
+        hasPrev ? ['Was', esc(prevWhen)] : null,
+        ['Service', esc((booking && booking.serviceName) || 'Appointment')],
+        ['Reference', esc(booking && booking.id ? ('#' + booking.id) : '')],
+      ])
+      + buttonHtml(manage, 'Manage / reschedule / cancel', 'Cancel or reschedule without signing in.'),
+    footerLeft: 'Questions? Reply to this email.',
+  });
+  return { subject: subject.slice(0, 200), text, html };
+}
+
 export function declinedRequestEmail(tenant, booking) {
   const biz = businessName(tenant);
   const prefs = preferenceLine(booking);

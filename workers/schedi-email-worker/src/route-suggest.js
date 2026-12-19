@@ -22,7 +22,7 @@ import {
 import { mapboxGeocode, mapboxMatrix, mapboxToken } from './route-maps.js';
 import { normalizeAddress, roundCoord } from './route-settings.js';
 
-const WINDOW_RANGES = {
+export const WINDOW_RANGES = {
   morning: { startMins: 5 * 60, endMins: 12 * 60 },
   afternoon: { startMins: 12 * 60, endMins: 17 * 60 },
   evening: { startMins: 17 * 60, endMins: 22 * 60 },
@@ -106,7 +106,7 @@ function startWindows(hourRanges, windows) {
   return out;
 }
 
-function pointKey(point) {
+export function pointKey(point) {
   if (!point) return '';
   const lat = roundCoord(point.lat, 4);
   const lng = roundCoord(point.lng, 4);
@@ -114,11 +114,11 @@ function pointKey(point) {
   return lng + ',' + lat;
 }
 
-function samePoint(a, b) {
+export function samePoint(a, b) {
   return pointKey(a) !== '' && pointKey(a) === pointKey(b);
 }
 
-function driveLookup(driveMinutes, origin, destination) {
+export function driveLookup(driveMinutes, origin, destination) {
   if (!origin || !destination || !origin.hasCoords || !destination.hasCoords) return null;
   if (samePoint(origin, destination)) return 0;
   if (typeof driveMinutes !== 'function') return null;
@@ -289,7 +289,7 @@ export function rankRouteSuggestions(rows) {
   };
 }
 
-function zonedParts(timeZone, now) {
+export function zonedParts(timeZone, now) {
   const zone = String(timeZone || 'America/New_York');
   const fmt = new Intl.DateTimeFormat('en-US', {
     timeZone: zone,
@@ -312,7 +312,7 @@ function zonedParts(timeZone, now) {
   };
 }
 
-function isRouteStop(booking, date, ignoreId) {
+export function isRouteStop(booking, date, ignoreId) {
   if (!booking || String(booking.id || '') === String(ignoreId || '')) return false;
   if (String(booking.date || '') !== date) return false;
   if (booking.cancelled === true) return false;
@@ -321,7 +321,7 @@ function isRouteStop(booking, date, ignoreId) {
   return clockToMinutes(booking.time) !== null;
 }
 
-function bookingStops(appointments, date, ignoreId, coordsByAddress) {
+export function bookingStops(appointments, date, ignoreId, coordsByAddress) {
   const stops = [];
   for (const booking of appointments || []) {
     if (!isRouteStop(booking, date, ignoreId)) continue;
@@ -343,7 +343,7 @@ function bookingStops(appointments, date, ignoreId, coordsByAddress) {
   return stops;
 }
 
-async function sessionCanAccess(env, token, tenantId) {
+export async function sessionCanAccess(env, token, tenantId) {
   const session = await readSession(env, token);
   if (!session) return { ok: false, status: 401, error: 'session_required' };
   if (session.role === 'agency') return { ok: true, session };
@@ -368,7 +368,7 @@ function geoFailure(result) {
  * Nothing is written to Firestore. Independent lookups run together, capped
  * so a long day does not open dozens of Mapbox connections at once.
  */
-async function geocodeAddresses(env, addresses, usage, day, tenantId, deps) {
+export async function geocodeAddresses(env, addresses, usage, day, tenantId, deps) {
   const jobs = [];
   const seen = new Set();
   for (const address of addresses) {
@@ -420,7 +420,7 @@ async function geocodeAddresses(env, addresses, usage, day, tenantId, deps) {
   return { results, billed };
 }
 
-async function driveTable(env, tenantId, day, points, usage, deps) {
+export async function driveTable(env, tenantId, day, points, usage, deps) {
   const list = Array.isArray(points) ? points : [];
   if (list.length < 2) {
     return () => (list.length ? 0 : null);
@@ -549,7 +549,7 @@ export async function buildRouteSuggestions(env, tenant, target, deps) {
   };
 }
 
-function respond(json, body, status, origin, isAllowedOrigin) {
+export function respond(json, body, status, origin, isAllowedOrigin) {
   const res = json(body, status, origin);
   const headers = new Headers(res.headers);
   headers.set('Cache-Control', 'no-store');
