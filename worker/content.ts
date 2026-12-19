@@ -228,7 +228,7 @@ export const MARKETING_PAGES: MarketingPage[] = [
       {
         question: "Can I try a mobile route business?",
         answer:
-          "Yes. Choose Mobile / Route Business on this page, or open /demo?mode=mobile. That sample is Apex Mobile Detailing in Pawtucket and Providence. Nothing is booked, and the page does not call a map service.",
+          "Yes. Choose Mobile / Route Business on this page, or open /demo?mode=mobile. That sample is Apex Mobile Detailing in Pawtucket and Providence. You can place a requested stop, or reschedule a visit and review how the route for that day moves other clients. Nothing is booked, and the page does not call a map service.",
       },
     ],
     bodyHtml: demoBookingBody("standard"),

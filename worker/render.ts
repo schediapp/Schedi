@@ -671,13 +671,19 @@ tbody th{font-weight:600;color:var(--head)}
 .demo-day-title{margin:0;font-size:1rem}
 .demo-day-sub{margin:0 0 .35rem;color:var(--muted);font-size:.8rem;font-weight:700}
 .demo-stop{display:grid;grid-template-columns:5.4rem minmax(0,1fr);gap:.1rem .7rem;padding:.7rem 0;border-top:1px solid var(--line)}
-.demo-stop.is-new{background:var(--brand-soft);border:1px solid var(--brand);border-radius:14px;padding:.7rem;margin-top:.45rem}
+.demo-stop.is-new,.demo-stop.is-moved{background:var(--brand-soft);border:1px solid var(--brand);border-radius:14px;padding:.7rem;margin-top:.45rem}
 .demo-stop-time{margin:0;font-weight:800;color:var(--head)}
 .demo-stop-body{min-width:0}
 .demo-stop-name{margin:0;font-weight:800;color:var(--head)}
 .demo-stop-meta,.demo-stop-addr,.demo-pending-note{margin:0;color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}
+.demo-stop-flag{margin:.2rem 0 0;color:var(--brand2);font-size:.75rem;font-weight:800}
+.demo-stop-actions{margin-top:.4rem}
+.demo-pin{display:inline-block;margin-left:.35rem;padding:.08rem .4rem;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-size:.68rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;vertical-align:middle}
+.demo-reschedule{font:inherit;font-size:.78rem;font-weight:800;color:var(--head);background:transparent;border:1px solid var(--line);border-radius:10px;padding:.45rem .7rem;min-height:2.5rem;cursor:pointer}
+.demo-reschedule:hover,.demo-reschedule:focus-visible{border-color:var(--brand);background:var(--brand-soft);outline:none}
 .demo-request{border:1px solid #d97706;border-radius:16px;padding:.85rem .9rem;margin:0 0 .9rem;background:color-mix(in srgb,#d97706 10%,var(--card))}
-.demo-request .demo-kicker{margin-bottom:.35rem}
+.demo-request .demo-kicker,.demo-reshuffle-card .demo-kicker{margin-bottom:.35rem}
+.demo-reshuffle-card{border:1px solid var(--brand);border-radius:16px;padding:.85rem .9rem;margin:0 0 .9rem;background:var(--brand-soft)}
 .demo-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.75rem}
 .demo-route-kicker{margin:.75rem 0 .4rem;font-size:.72rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .demo-route-links{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 .35rem}
@@ -694,8 +700,22 @@ tbody th{font-weight:600;color:var(--head)}
 .demo-fit-summary{display:block;margin-top:.15rem;color:var(--muted);font-size:.8rem;font-weight:600}
 .demo-fit-note{margin:0 0 .75rem;color:var(--muted);font-size:.8rem}
 .demo-duration{margin:0 0 .75rem;font-weight:800;color:var(--brand2);font-size:.85rem}
+.demo-check-route{display:block;width:100%;margin:.15rem 0 .35rem;font:inherit;font-size:.82rem;font-weight:800;color:var(--brand2);background:transparent;border:1px solid var(--line);border-radius:12px;padding:.6rem .75rem;cursor:pointer}
+.demo-check-route:hover,.demo-check-route:focus-visible{border-color:var(--brand);background:var(--brand-soft);outline:none}
+.demo-review{width:100%;border-collapse:collapse;margin:0 0 .55rem;font-size:.82rem}
+.demo-review th,.demo-review td{padding:.4rem .35rem .4rem 0;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.demo-review th{color:var(--muted);font-size:.72rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+.demo-review td:last-child,.demo-review th:last-child{text-align:right}
+.demo-drive-save{margin:0 0 .75rem;font-weight:800;color:var(--head)}
+.demo-move,.demo-pin-note{margin:0 0 .55rem;padding:.55rem .65rem;border:1px solid var(--line);border-radius:12px}
+.demo-move-name{margin:0;font-weight:800;color:var(--head)}
+.demo-move-times{margin:.15rem 0 0;color:var(--muted);font-size:.82rem}
+.demo-move-times strong{color:var(--brand2)}
+.demo-move-window{margin:.2rem 0 0;color:var(--brand2);font-size:.78rem;font-weight:800}
 .demo-modal{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:.75rem;overflow:auto;background:color-mix(in srgb,var(--bg) 72%,transparent)}
+.demo-modal-review{z-index:45}
 .demo-modal-card{width:min(28rem,100%);margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:1.15rem;box-shadow:var(--shadow);min-width:0;display:flex;flex-direction:column;max-height:calc(100dvh - 1.5rem);overflow:hidden}
+.demo-modal-review .demo-modal-card{width:min(32rem,100%)}
 .demo-modal-scroll{overflow:auto;min-height:0;padding-right:.15rem}
 .demo-modal-actions{flex:none;margin-top:.75rem}
 .demo-modal-card h3{margin:0;font-size:1.15rem}
