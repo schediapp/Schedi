@@ -62,14 +62,18 @@ export function sanitizeRouteSettings(raw, stored) {
     const miles = Number(src.maxRadiusMiles);
     if (Number.isFinite(miles) && miles > 0 && miles <= 500) maxRadiusMiles = Math.round(miles * 10) / 10;
   }
-  const lock = Number(prev.reshuffleLockHours);
+  const incomingLock = Number(src.reshuffleLockHours);
+  const storedLock = Number(prev.reshuffleLockHours);
+  const lock = incomingLock === 12 || incomingLock === 24 || incomingLock === 48
+    ? incomingLock
+    : (storedLock === 12 || storedLock === 24 || storedLock === 48 ? storedLock : 24);
   return {
     enabled: src.enabled === true,
     homeAddress,
     travelBufferMin,
     maxRadiusMiles,
     returnHome: src.returnHome === true,
-    reshuffleLockHours: lock === 12 || lock === 24 || lock === 48 ? lock : 24,
+    reshuffleLockHours: lock,
     updatedAt: new Date().toISOString(),
   };
 }
@@ -113,7 +117,13 @@ function keepServerValue(value) {
  */
 export function preserveRouteServerFields(booking, prev) {
   if (!booking || typeof booking !== 'object') return booking;
+  const incomingPin = booking.lockedFromReshuffle;
   for (const key of ROUTE_SERVER_KEYS) delete booking[key];
+  if (incomingPin === true || incomingPin === false) {
+    booking.lockedFromReshuffle = incomingPin === true;
+  } else if (prev && (prev.lockedFromReshuffle === true || prev.lockedFromReshuffle === false)) {
+    booking.lockedFromReshuffle = prev.lockedFromReshuffle === true;
+  }
   if (!prev || typeof prev !== 'object') return booking;
   const addressSame = normalizeAddress(booking.serviceAddress) === normalizeAddress(prev.serviceAddress);
   if (addressSame) {
@@ -133,15 +143,12 @@ export function preserveRouteServerFields(booking, prev) {
       booking[key] = prev[key];
     }
   }
-  if (prev.lockedFromReshuffle === true || prev.lockedFromReshuffle === false) {
-    booking.lockedFromReshuffle = prev.lockedFromReshuffle === true;
-  }
   if (keepServerValue(prev.reshuffledAt)) booking.reshuffledAt = String(prev.reshuffledAt).slice(0, 40);
   return booking;
 }
 
 export function stripRouteServerFields(booking) {
   if (!booking || typeof booking !== 'object') return booking;
-  for (const key of ROUTE_SERVER_KEYS) delete booking[key];
+  for (const key of ROUTE_GEO_KEYS) delete booking[key];
   return booking;
 }

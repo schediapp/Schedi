@@ -34,6 +34,7 @@ import { catalogChargeDollars, ownerQuotedDollars } from './card-quote-link.js';
 import { invoiceAmountDue, invoiceFullyPaid } from './invoice.js';
 import { hydrateTenantBookings, persistTenantAppointments, handlePrivateBookingHttp, loadPrivateAppointments } from './private-bookings.js';
 import { handleRouteSuggest } from './route-suggest.js';
+import { handleRouteApplyReshuffle, handleRouteReshuffle } from './route-reshuffle.js';
 import { cleanupExpiredRouteCache } from './route-cache.js';
 import { handleClientsHttp, runClientsBackfillOnce } from './private-clients.js';
 import { adminAuthHeaders } from './firebase-admin.js';
@@ -3309,6 +3310,23 @@ export default {
         isAllowedOrigin,
         getTenantById,
         firebaseAnonymousToken,
+      });
+    }
+    if (path === '/api/route/reshuffle') {
+      return handleRouteReshuffle(request, env, origin, {
+        json,
+        isAllowedOrigin,
+        getTenantById,
+        firebaseAnonymousToken,
+      });
+    }
+    if (path === '/api/route/apply-reshuffle') {
+      return handleRouteApplyReshuffle(request, env, origin, {
+        json,
+        isAllowedOrigin,
+        getTenantById,
+        firebaseAnonymousToken,
+        sendResend,
       });
     }
     if (path === '/api/bookings' || path === '/api/manage') {
