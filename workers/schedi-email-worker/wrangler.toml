@@ -127,6 +127,12 @@ zone_name = "schedi.app"
 pattern = "schedi.app/api/resend-events*"
 zone_name = "schedi.app"
 
+# Public "Schedi Booking Tips" opt-in. schedi-web owns schedi.app/*, so this
+# more specific route is required. The trailing * keeps a query string on this worker.
+[[routes]]
+pattern = "schedi.app/api/tips*"
+zone_name = "schedi.app"
+
 # Hourly: each tenant sends when local hour matches tenant.reminderHour (default 8).
 # Handler skips tenants with remindersEnabled === false.
 # */12 refreshes private iCal busy blocks only. The scheduled handler returns
@@ -153,6 +159,8 @@ DEFAULT_TIMEZONE = "America/New_York"
 # admin@schedi.app and hello@schedi.app → Action: Send to a Worker → schedi-email-worker.
 ADMIN_FORWARD_RECIPIENTS = "admin@schedi.app,hello@schedi.app"
 ADMIN_FORWARD_TO = "axl199@gmail.com,schedi.app@gmail.com"
+# Resend audience "Schedi Booking Tips". Not a secret. POST /api/tips/subscribe reads this.
+RESEND_TIPS_AUDIENCE_ID = "6d0f2ae1-67e3-448c-acd8-b4d8ac198a33"
 
 [[kv_namespaces]]
 binding = "AUTH_KV"
@@ -197,6 +205,13 @@ name = "RL_CLIENTS"
 type = "ratelimit"
 namespace_id = "41006"
 simple = { limit = 60, period = 60 }
+
+# RL_TIPS: public booking-tips opt-in (/api/tips/subscribe) per IP.
+[[unsafe.bindings]]
+name = "RL_TIPS"
+type = "ratelimit"
+namespace_id = "41007"
+simple = { limit = 6, period = 60 }
 
 # Sign-in limits. The Workers ratelimit binding is per location and was returning
 # success for every /auth/tenant and /auth/agency attempt, so it is not used.

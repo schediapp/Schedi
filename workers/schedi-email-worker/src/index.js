@@ -52,6 +52,7 @@ import { handleBookingIcs, publicBusinessAddress, googleCalendarDatesParam } fro
 import { handleCalendarFeeds, handleCalendarBusy, handleOwnerFeed, syncAllCalendarFeeds } from './calendar-sync.js';
 import { handleBookingMailPost } from './booking-mail.js';
 import { rateLimitOk } from './rate-limit.js';
+import { handleTipsSubscribeHttp } from './tips-subscribe.js';
 import { handleOwnerBillingSchedule, ownerBillingScheduleAction, subscriptionScheduleFromStripe } from './owner-billing-schedule.js';
 import {
   shapePublicBookingFields,
@@ -3272,6 +3273,9 @@ export default {
     }
     if (path === '/api/resend-events') {
       return handleResendEventsHttp(request, env);
+    }
+    if (path === '/api/tips/subscribe') {
+      return handleTipsSubscribeHttp(request, env, origin, { json, isAllowedOrigin, corsHeaders });
     }
     if (path === '/api/booking-ics') {
       return handleBookingIcs(request, env, {
