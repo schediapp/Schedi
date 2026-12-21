@@ -607,7 +607,7 @@ describe.skipIf(!chrome)("sample booking demo in the browser", () => {
       await browser.close();
       await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
     }
-  });
+  }, 90000);
 
   it("schedules a route stop and applies a reshuffle on desktop and on a phone width", async () => {
     const server = createServer(async (req, res) => {
