@@ -1,6 +1,8 @@
 import { OWNER_SUBSCRIPTION_POLICY_TERMS } from "../src/lib/subscription-policy";
 import {
   APEX_ORIGIN,
+  MOBILE_DEMO_HREF,
+  MOBILE_PATH,
   PLAN_COMPARE_ROWS,
   VERTICALS,
   escapeHtml,
@@ -255,6 +257,7 @@ function siteHeader(signupHref = "/signup"): string {
     <nav id="site-nav" class="nav" aria-label="Primary">
       <a class="nav-link" href="/features">Features</a>
       <a class="nav-link" href="/pricing">Pricing</a>
+      <a class="nav-link" href="${MOBILE_PATH}">Mobile</a>
       <a class="nav-link" href="/compare">Compare</a>
       <a class="nav-link" href="/help">Help</a>
       <button type="button" class="theme-btn" title="Switch theme" aria-label="Switch theme"><svg class="ico i-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><svg class="ico i-moon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><span class="theme-btn-label">Light</span></button>
@@ -404,9 +407,24 @@ function homeSections(page: MarketingPage): string {
           <li>${icon("check")}Set up in minutes</li>
           <li>${icon("check")}Works on any phone</li>
         </ul>
-        <p class="hero-fee">No commission or per-booking fees. Just a flat monthly price. Stripe's standard card processing applies when you take card payments.</p>
+        <p class="hero-fee">No commission or per-booking fees — just a flat monthly price. $0 per-booking commission. Start free, upgrade anytime ($29 Starter / $49 Pro). Stripe's standard card processing applies when you take card payments.</p>
       </div>
       ${phoneMock()}
+    </div>
+  </section>
+  <section class="sec mobile-strip" aria-labelledby="mobile-callout-title">
+    <div class="wrap">
+      <div class="band">
+        <div>
+          <p class="kicker">On the road</p>
+          <h2 id="mobile-callout-title">Mobile &amp; on-the-road pros</h2>
+          <p>Drive to clients? Mobile detailers, house cleaners, mobile pet groomers, handymen, and notaries can take day-and-window requests on a Schedi page.</p>
+        </div>
+        <div class="ctas">
+          <a class="btn btn-primary" href="${MOBILE_PATH}">See mobile scheduling</a>
+          <a class="btn btn-ghost" href="${MOBILE_DEMO_HREF}">Try the mobile demo</a>
+        </div>
+      </div>
     </div>
   </section>
   <section class="sec">
@@ -564,6 +582,10 @@ h3{font-size:1.1rem;margin:1rem 0 .3rem;font-weight:700}
 .hero-sec.slim{padding:3.5rem 0 1.5rem}
 .hero-sec.slim .wrap.center .lede{margin-left:auto;margin-right:auto}
 .hero-fee{margin:1.15rem 0 0;max-width:36rem;color:var(--text);font-size:.98rem;line-height:1.5}
+.mobile-strip{padding:1.5rem 0 0}
+.mobile-strip .band{padding:1.35rem 1.4rem;gap:.85rem}
+.mobile-strip h2{margin:.25rem 0 .4rem;font-size:1.35rem}
+.mobile-strip p{margin:0;color:var(--muted);max-width:40rem}
 .hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:3rem;align-items:center}
 .eyebrow{display:inline-flex;align-items:center;gap:.45rem;margin:0 0 1.1rem;padding:.35rem .8rem;border-radius:999px;background:var(--brand-soft);color:var(--brand2);font-weight:700;font-size:.85rem;border:1px solid color-mix(in srgb,var(--brand) 35%,transparent)}
 .lede{font-size:clamp(1.05rem,1.6vw,1.2rem);color:var(--muted);max-width:36rem;margin:0 0 1.75rem}
