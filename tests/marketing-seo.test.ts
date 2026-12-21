@@ -387,6 +387,8 @@ describe("marketing theme toggle", () => {
     expect(js).toContain('"schedi.theme"');
     expect(js).toContain("wireNav");
     expect(js).toContain("Close menu");
+    expect(js).toContain('event.key==="Escape"');
+    expect(js).toContain("max-width:900px");
     expect(js).not.toMatch(/location|replace\(|href\s*=/);
   });
 });
@@ -403,12 +405,43 @@ describe("marketing header and demo intro", () => {
     expect(home).toContain('href="/mobile"');
     expect(home).toContain('href="/compare"');
     expect(home).toContain('href="/help"');
+    expect(home).toContain('href="/demo">Demo</a>');
     expect(home).toContain('class="btn btn-primary btn-sm nav-cta"');
     expect(home).toContain(">Get started free</span>");
+    expect(home).toContain(">Start free</a>");
     expect(home).toContain(".nav-toggle{display:none");
     expect(home).toContain(".nav-toggle{display:inline-flex}");
     expect(home).toContain(".site-header.is-open .nav{display:flex}");
+    expect(home).toContain(".nav a.nav-mobile-only{display:none}");
+    expect(home).toContain(".nav a.nav-mobile-only{display:flex}");
+    expect(home).toContain("@media (max-width:900px)");
+    expect(home).toContain("min-height:44px");
     expect(home).not.toContain(".nav-link{display:none}");
+  });
+
+  it("renders the mobile menu button and primary links on every marketing page", async () => {
+    const paths = ["/", "/pricing", "/demo", "/mobile", "/features", "/help", "/compare", "/for/barbers"];
+    for (const path of paths) {
+      const response = await handleRequest(new Request(`https://schedi.app${path}`), envWith(shellAssets()), ctx());
+      expect(response.status, path).toBe(200);
+      const html = await response.text();
+      expect(html, path).toContain('class="nav-toggle"');
+      expect(html, path).toContain('class="nav-backdrop"');
+      expect(html, path).toContain('aria-expanded="false"');
+      expect(html, path).toContain('aria-controls="site-nav"');
+      expect(html, path).toContain('aria-label="Open menu"');
+      expect(html, path).toContain('id="site-nav"');
+      expect(html, path).toContain('href="/features">Features</a>');
+      expect(html, path).toContain('href="/pricing">Pricing</a>');
+      expect(html, path).toContain('href="/mobile">Mobile</a>');
+      expect(html, path).toContain('href="/demo">Demo</a>');
+      expect(html, path).toContain('href="/help">Help</a>');
+      expect(html, path).toContain('href="/login"');
+      expect(html, path).toContain(">Log in</span>");
+      expect(html, path).toContain(">Start free</a>");
+      expect(html, path).toContain('class="btn btn-primary btn-sm nav-cta"');
+      expect(html, path).toContain('src="/marketing-theme.js"');
+    }
   });
 
   it("left-aligns the demo intro and still centers the pricing intro", () => {
