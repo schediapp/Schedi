@@ -291,6 +291,7 @@ function footer(signupHref = "/signup"): string {
         <a href="/help">Help</a>
         <a href="${signup}">Sign up</a>
         <a href="/demo">Sample booking page</a>
+        <a href="/mobile">Mobile services</a>
         <a href="${LOGIN_HREF}">Log in</a>
         <a href="/terms">Terms of Service</a>
         <a href="/privacy">Privacy Policy</a>
@@ -462,6 +463,26 @@ function demoSections(page: MarketingPage): string {
       <h1>${escapeHtml(page.h1)}</h1>
       <p class="lede" id="demo-lede">${escapeHtml(page.lede || "")}</p>
       ${page.bodyHtml}
+    </div>
+  </section>`;
+}
+
+function mobileSections(page: MarketingPage): string {
+  const signup = escapeHtml(page.signupHref || "/signup?ref=mobile");
+  return `<section class="hero-sec">
+    <div class="wrap">
+      <p class="eyebrow">${icon("calendar")}<span>For mobile service businesses</span></p>
+      <h1>${escapeHtml(page.h1)}</h1>
+      <p class="lede">${escapeHtml(page.lede || "")}</p>
+      <div class="ctas">
+        <a class="btn btn-primary btn-lg" href="/demo?mode=mobile">Try the live mobile demo</a>
+        <a class="btn btn-ghost btn-lg" href="${signup}">Start free</a>
+      </div>
+      <ul class="trust">
+        <li>${icon("check")}No account needed for the demo</li>
+        <li>${icon("check")}Daily Maps links on every plan</li>
+        <li>${icon("check")}Free, $29, or $49 a month</li>
+      </ul>
     </div>
   </section>`;
 }
@@ -740,6 +761,12 @@ tbody th{font-weight:600;color:var(--head)}
 .hero{width:min(100%,640px);height:auto;border-radius:16px;margin:0 0 1.25rem}
 figure{margin:0 0 1rem}
 figure img,figure video{max-width:100%;height:auto;border-radius:12px}
+.walkthrough{display:grid;grid-template-columns:1.25fr .75fr;gap:1.5rem;align-items:start}
+.walkthrough-video{width:100%;height:auto;border-radius:16px;background:#020617;border:1px solid var(--line);display:block}
+.walkthrough-copy h3{margin-top:0}
+.walkthrough-copy p{margin:0 0 1rem}
+.walkthrough-copy .ctas{margin-top:.25rem}
+@media (max-width:900px){.walkthrough{grid-template-columns:1fr}}
 .help-clip-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:1rem;align-items:start}
 .help-clip-grid figure{margin:0}
 .schedi-help-video-frame{position:relative;width:100%;aspect-ratio:9/16;background:#020617;border-radius:12px;overflow:hidden}
@@ -762,12 +789,12 @@ export function renderMarketingPage(
   bingToken?: string,
   options?: { robots?: string },
 ): string {
-  const canonical = canonicalUrl(page.path);
+  const canonical = page.canonicalUrl || canonicalUrl(page.path);
   const robots =
     options?.robots ?? (page.listing === "scaffold" ? "noindex, follow" : "index, follow");
   const title = escapeHtml(page.title);
   const description = escapeHtml(page.description);
-  const rich = page.layout === "home" || page.layout === "pricing" || page.layout === "demo";
+  const rich = page.layout === "home" || page.layout === "pricing" || page.layout === "demo" || page.layout === "mobile";
   const signupHref = page.signupHref || "/signup";
   const hero = page.hero && !rich
     ? `<img class="hero" src="${HERO_PATH}" alt="Phone showing a Schedi booking page" width="640" height="360" fetchpriority="high" decoding="async">`
@@ -795,6 +822,12 @@ export function renderMarketingPage(
   ${ctaBand()}`;
   } else if (page.layout === "demo") {
     mainHtml = `${demoSections(page)}
+  <div class="wrap"><article id="copy">
+    ${faqHtml(page)}
+  </article></div>`;
+  } else if (page.layout === "mobile") {
+    mainHtml = `${mobileSections(page)}
+  ${page.bodyHtml}
   <div class="wrap"><article id="copy">
     ${faqHtml(page)}
   </article></div>`;

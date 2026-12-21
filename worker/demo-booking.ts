@@ -14,6 +14,11 @@ export const DEMO_STANDARD_LEDE =
 export const DEMO_MOBILE_LEDE =
   "This is Apex Mobile Detailing, a sample mobile auto detailing business in Pawtucket and Providence, Rhode Island. Clients request a day and a window. You place the stop, or reschedule a visit and review how the route for that day moves other clients. Nothing is booked.";
 
+export const DEMO_MOBILE_TITLE = "Mobile route demo | Schedi";
+export const DEMO_MOBILE_DESCRIPTION =
+  "Interactive mobile route demo: day and time-window requests, drive-time suggestions, and route-aware rescheduling. No account needed.";
+export const DEMO_MOBILE_CANONICAL = "https://schedi.app/demo?mode=mobile";
+
 export const DEMO_SERVICES = [
   { id: "cut", name: "Classic cut", mins: 45, price: 35, blurb: "Scissor cut and a clean finish." },
   { id: "beard", name: "Beard trim", mins: 20, price: 18, blurb: "Shape and a clean lineup." },

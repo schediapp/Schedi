@@ -5,6 +5,11 @@ import { OWNER_SUBSCRIPTION_POLICY_TERMS } from "../src/lib/subscription-policy"
 import { AEO_FAQS, barberPage, cleaningPage, comparePage, featuresPage } from "./aeo-pages";
 import { DEMO_PATH, DEMO_SCRIPT_PATH, DEMO_SIGNUP_HREF, DEMO_STANDARD_LEDE, demoBookingBody } from "./demo-booking";
 
+export const MOBILE_PATH = "/mobile";
+export const MOBILE_SIGNUP_HREF = "/signup?ref=mobile";
+export const MOBILE_DEMO_HREF = "/demo?mode=mobile";
+export const MOBILE_VIDEO_SRC = "/assets/help-videos/route-aware-demo.mp4";
+
 export const APEX_ORIGIN = "https://schedi.app";
 
 export type Faq = { question: string; answer: string };
@@ -20,7 +25,9 @@ export type MarketingPage = {
   hero?: boolean;
   softwareJsonLd?: boolean;
   /** Rich marketing layout (hero, features, plan cards). Omit for plain article pages. */
-  layout?: "home" | "pricing" | "demo";
+  layout?: "home" | "pricing" | "demo" | "mobile";
+  /** Override canonical and og:url. Used when a query string is part of the public URL. */
+  canonicalUrl?: string;
   /** External script for an interactive page. Marketing CSP allows same-origin scripts only. */
   scriptSrc?: string;
   /** Signup links on this page. The sample booking page attributes them with ?ref=demo. */
@@ -232,6 +239,119 @@ export const MARKETING_PAGES: MarketingPage[] = [
       },
     ],
     bodyHtml: demoBookingBody("standard"),
+  },
+  {
+    path: MOBILE_PATH,
+    title: "Mobile service scheduling | Schedi",
+    description:
+      "Clients request a day, time window, and address. Pro adds drive time and route-aware reshuffles. Try the live demo.",
+    h1: "Scheduling for mobile service businesses",
+    lede: "For solo pros who drive to clients. Day and time-window requests, route-aware scheduling on Pro, and daily Maps links on every plan.",
+    layout: "mobile",
+    softwareJsonLd: true,
+    signupHref: MOBILE_SIGNUP_HREF,
+    faqs: [
+      {
+        question: "Can I try the mobile demo without an account?",
+        answer:
+          "Yes. Open the live mobile demo at /demo?mode=mobile. You can place a requested stop and review a route reshuffle. Nothing is booked, and you do not need an account.",
+      },
+      {
+        question: "Which plan includes route-aware scheduling?",
+        answer:
+          "Route-aware scheduling and reshuffles are on Pro at $49 a month. Route suggestions stay off until you turn them on. Daily route links that open the day's stops in Google Maps or Apple Maps are included on every plan.",
+      },
+      {
+        question: "What do clients request on a mobile booking page?",
+        answer:
+          "Clients request a day, a time window, and the address. You place the stop on the route instead of letting a client grab a random open slot.",
+      },
+      {
+        question: "What does Schedi cost for a mobile service business?",
+        answer:
+          "Free is $0 a month: one service, up to 5 bookings a week, and pay at the appointment. Starter is $29 a month: unlimited services and bookings, plus Cash App, Venmo, Zelle, and PayPal. Pro is $49 a month and adds route-aware scheduling and reshuffles, card checkout and deposits, repeating appointments, and Send invoice.",
+      },
+    ],
+    bodyHtml: [
+      `<section class="sec">
+    <div class="wrap">
+      <p class="kicker">Who it is for</p>
+      <h2 class="sec-title">Built for one owner who drives to the job</h2>
+      <p class="center muted">Mobile auto detailers, house cleaners, mobile pet groomers, handymen, mobile mechanics, and lawn or pool pros.</p>
+      <div class="grid3">
+        <div class="card feature"><h3>Day and window requests</h3><p>Clients request a day, a time window, and the address. They do not grab a random slot that sends you zigzagging across town.</p></div>
+        <div class="card feature"><h3>Route-aware scheduling (Pro)</h3><p>See drive time from neighboring stops before you place a new request. Route suggestions stay off until you turn them on.</p></div>
+        <div class="card feature"><h3>Daily route links</h3><p>Open the day's stops in Google Maps or Apple Maps in route order. Included on Free, Starter, and Pro.</p></div>
+      </div>
+    </div>
+  </section>`,
+      `<section class="sec alt">
+    <div class="wrap">
+      <p class="kicker">When the day changes</p>
+      <h2 class="sec-title">Route-aware rescheduling and reshuffles</h2>
+      <p>When someone reschedules or cancels, Pro can preview shifting 1–2 eligible same-day stops inside their saved windows. Pinned appointments stay locked. Compare Before vs. After drive time, then apply the change and email the moved clients in one click.</p>
+    </div>
+  </section>`,
+      `<section class="sec" id="walkthrough">
+    <div class="wrap">
+      <p class="kicker">60-second walkthrough</p>
+      <h2 class="sec-title">See the mobile route demo</h2>
+      <div class="walkthrough">
+        <video class="walkthrough-video" controls playsinline preload="metadata" width="1280" height="720">
+          <source src="${MOBILE_VIDEO_SRC}" type="video/mp4">
+        </video>
+        <div class="walkthrough-copy">
+          <h3>What this clip covers</h3>
+          <p>A client requests a day, a time window, and an address. On Pro, Schedi shows drive time from neighboring stops before you place the request. If a visit moves, you can preview a same-day reshuffle, compare Before vs. After drive time, and apply it while emailing the clients who moved.</p>
+          <p class="muted">The live sample needs no account. Nothing on that page is booked.</p>
+          <div class="ctas">
+            <a class="btn btn-primary" href="${MOBILE_DEMO_HREF}">Try the live mobile demo</a>
+            <a class="btn btn-ghost" href="${MOBILE_SIGNUP_HREF}">Start free</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>`,
+      `<section class="sec alt" id="plans">
+    <div class="wrap">
+      <p class="kicker">Pricing</p>
+      <h2 class="sec-title">Free, Starter, and Pro</h2>
+      <div class="plans">
+        <article class="plan" aria-label="Free plan">
+          <h3>Free</h3>
+          <p class="price"><span class="amt">$0</span><span class="per">/mo</span></p>
+          <p class="blurb">1 service, up to 5 bookings a week, pay at appointment.</p>
+          <a class="btn btn-ghost btn-block" href="${MOBILE_SIGNUP_HREF}">Start free</a>
+        </article>
+        <article class="plan" aria-label="Starter plan">
+          <h3>Starter</h3>
+          <p class="price"><span class="amt">$29</span><span class="per">/mo</span></p>
+          <p class="blurb">Unlimited services and bookings. Cash App, Venmo, Zelle, and PayPal.</p>
+          <a class="btn btn-ghost btn-block" href="${MOBILE_SIGNUP_HREF}">Start free</a>
+        </article>
+        <article class="plan popular" aria-label="Pro plan">
+          <p class="badge">Route-aware</p>
+          <h3>Pro</h3>
+          <p class="price"><span class="amt">$49</span><span class="per">/mo</span></p>
+          <p class="blurb">Route-aware scheduling and reshuffles, card checkout and deposits, repeating appointments, and Send invoice.</p>
+          <a class="btn btn-primary btn-block" href="${MOBILE_SIGNUP_HREF}">Start free</a>
+        </article>
+      </div>
+      <p class="muted center small">Paid plans are month-to-month. Nothing is charged until checkout finishes. See the full <a href="/pricing">pricing comparison</a>.</p>
+    </div>
+  </section>`,
+      `<section class="sec">
+    <div class="wrap">
+      <div class="band">
+        <div><h2>Try the route demo, then start free</h2><p>No account needed for the live mobile demo. Create a page when you are ready.</p></div>
+        <div class="ctas">
+          <a class="btn btn-primary btn-lg" href="${MOBILE_DEMO_HREF}">Try the live mobile demo</a>
+          <a class="btn btn-ghost btn-lg" href="${MOBILE_SIGNUP_HREF}">Start free</a>
+        </div>
+      </div>
+    </div>
+  </section>`,
+    ].join("\n"),
   },
   {
     path: "/pricing",
