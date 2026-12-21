@@ -26,7 +26,7 @@ describe("pricing has no per-booking fee", () => {
       "No commission or per-booking fees. Flat monthly price. Stripe's standard processing applies to card payments.",
     );
     expect(home).toContain(
-      "No commission or per-booking fees. Just a flat monthly price. Stripe's standard card processing applies when you take card payments.",
+      "No commission or per-booking fees — just a flat monthly price. $0 per-booking commission. Start free, upgrade anytime ($29 Starter / $49 Pro). Stripe's standard card processing applies when you take card payments.",
     );
     const homeFee = home.indexOf('class="hero-fee"');
     const homePlans = home.indexOf('id="plans"');
@@ -34,7 +34,7 @@ describe("pricing has no per-booking fee", () => {
     expect(homeFee).toBeLessThan(homePlans);
     const signup = ownerHtml.indexOf('id="signupSection"');
     const signupFee = ownerHtml.indexOf(
-      "No commission or per-booking fees. Just a flat monthly price. Stripe's standard card processing applies when you take card payments.",
+      "No commission or per-booking fees — just a flat monthly price. $0 per-booking commission. Start free, upgrade anytime ($29 Starter / $49 Pro). Stripe's standard card processing applies when you take card payments.",
       signup,
     );
     const signupSubmit = ownerHtml.indexOf('id="signupSubmitBtn"', signup);

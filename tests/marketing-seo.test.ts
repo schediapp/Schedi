@@ -400,6 +400,7 @@ describe("marketing header and demo intro", () => {
     expect(home).toContain('aria-label="Open menu"');
     expect(home).toContain('href="/features"');
     expect(home).toContain('href="/pricing"');
+    expect(home).toContain('href="/mobile"');
     expect(home).toContain('href="/compare"');
     expect(home).toContain('href="/help"');
     expect(home).toContain('class="btn btn-primary btn-sm nav-cta"');
