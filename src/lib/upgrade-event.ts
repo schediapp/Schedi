@@ -11,6 +11,7 @@ export const UPGRADE_VARIANTS = ["a", "b"] as const;
 /** Same gates as src/lib/upgrade-prompt.js. Prices are the live Stripe plans. */
 export const UPGRADE_META = {
   service: { targetPlan: "starter", price: 29, plans: ["free"] },
+  free_overview: { targetPlan: "starter", price: 29, plans: ["free"] },
   week_near: { targetPlan: "starter", price: 29, plans: ["free"] },
   week_cap: { targetPlan: "starter", price: 29, plans: ["free"] },
   week_block: { targetPlan: "starter", price: 29, plans: ["free"] },
