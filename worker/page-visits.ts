@@ -57,6 +57,7 @@ const NOT_A_BUSINESS = new Set([
   "report-charts.js",
   "demo",
   "demo-booking.js",
+  "tips-subscribe.js",
   "mobile",
 ]);
 

@@ -122,6 +122,7 @@ ${urls}
 export const THEME_SCRIPT_PATH = "/marketing-theme.js";
 export const MOTION_SCRIPT_PATH = "/schedi-motion.js";
 export const REPORT_CHARTS_PATH = "/report-charts.js";
+export const TIPS_SUBSCRIBE_SCRIPT_PATH = "/tips-subscribe.js";
 export function renderMarketingTheme(): string {
   return `(function(){
 var d=document.documentElement,K="schedi.theme";
@@ -505,6 +506,57 @@ function mobileSections(page: MarketingPage): string {
   </section>`;
 }
 
+function tipsOptInCard(): string {
+  return `<section class="sec tips-sec" aria-labelledby="tips-optin-title">
+    <div class="wrap">
+      <div class="card tips-card">
+        <h2 id="tips-optin-title">Not ready to sign up yet? Get one short booking tip a week</h2>
+        <form id="tips-form" class="tips-form" action="/api/tips/subscribe" method="post">
+          <label class="tips-email">Email
+            <input type="email" name="email" autocomplete="email" inputmode="email" required maxlength="254" placeholder="you@example.com">
+          </label>
+          <div class="tips-hp" aria-hidden="true">
+            <label>Website
+              <input type="text" name="website" tabindex="-1" autocomplete="off">
+            </label>
+          </div>
+          <button type="submit" class="btn btn-primary">Send me tips</button>
+        </form>
+        <p class="muted small">From hello@schedi.app. Unsubscribe anytime.</p>
+        <p class="tips-status" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>`;
+}
+
+export function renderTipsSubscribeScript(): string {
+  return `(function(){
+var form=document.getElementById("tips-form");
+if(!form)return;
+var status=form.parentNode&&form.parentNode.querySelector(".tips-status");
+var button=form.querySelector('button[type="submit"]');
+function show(text,kind){if(!status)return;status.textContent=text;status.className="tips-status"+(kind?" "+kind:"");}
+form.addEventListener("submit",function(event){
+event.preventDefault();
+var emailInput=form.querySelector('input[name="email"]');
+var trap=form.querySelector('input[name="website"]');
+var email=emailInput&&emailInput.value?String(emailInput.value).trim():"";
+if(button)button.disabled=true;
+show("Sending…","");
+fetch("/api/tips/subscribe",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({email:email,website:trap&&trap.value?String(trap.value):""})
+}).then(function(res){return res.json().then(function(body){return {ok:res.ok,body:body};}).catch(function(){return {ok:res.ok,body:null};});}).then(function(result){
+if(result.ok&&result.body&&result.body.ok){show("You're on the list. Watch for a short tip from hello@schedi.app.","ok");form.reset();return;}
+if(result.body&&result.body.error==="invalid_email"){show("Enter a valid email address.","err");return;}
+if(result.body&&result.body.error==="rate_limited"){show("Please wait a minute and try again.","err");return;}
+show("Could not save that email. Try again in a moment.","err");
+}).catch(function(){show("Could not save that email. Try again in a moment.","err");}).then(function(){if(button)button.disabled=false;});
+});
+})();`;
+}
+
 function ctaBand(includeSample = false): string {
   const sample = includeSample
     ? `<a class="btn btn-ghost btn-lg" href="/demo">See a sample booking page</a>`
@@ -800,9 +852,20 @@ figure img,figure video{max-width:100%;height:auto;border-radius:12px}
 .site-footer nav{display:flex;flex-direction:column;gap:.45rem}
 .site-footer nav p{margin:0 0 .25rem;font-weight:800;color:var(--head)}
 .site-footer a{color:var(--muted);text-decoration:none}.site-footer a:hover{color:var(--brand2)}
+.tips-sec{padding-top:0}
+.tips-card{max-width:40rem;margin:0 auto;padding:1.4rem 1.35rem 1.2rem}
+.tips-card h2{margin:0 0 .9rem;font-size:clamp(1.2rem,2.4vw,1.55rem)}
+.tips-form{display:flex;flex-wrap:wrap;gap:.7rem;align-items:flex-end;position:relative}
+.tips-email{display:flex;flex-direction:column;gap:.35rem;flex:1 1 16rem;font-size:.85rem;font-weight:700;color:var(--head)}
+.tips-email input{font:inherit;font-weight:500;padding:.75rem .85rem;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+.tips-email input:focus-visible{outline:3px solid var(--brand2);outline-offset:2px}
+.tips-hp{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+.tips-status{min-height:1.3rem;margin:.55rem 0 0;font-size:.9rem}
+.tips-status.ok{color:var(--brand2);font-weight:700}
+.tips-status.err{color:#f59e0b;font-weight:700}
 @media (max-width:900px){.hero-grid{grid-template-columns:1fr;gap:2.5rem}.grid3,.steps{grid-template-columns:1fr 1fr}.plans{grid-template-columns:1fr;max-width:460px;margin-left:auto;margin-right:auto}.plan.popular{order:-1}.blurb{min-height:0}.foot-top{grid-template-columns:1fr 1fr}.foot-top>div:first-child{grid-column:1/-1}}
 @media (max-width:800px){.swipe-hint{display:block}.compare-wrap{max-height:72vh;overflow:auto}.compare-wrap thead th{position:sticky;top:0;z-index:3;background:var(--card)}.compare-wrap thead th:first-child,.compare-wrap thead th.col-schedi{z-index:4;background:var(--card)}.compare-wrap thead th.col-schedi{background:color-mix(in srgb,var(--brand) 16%,var(--card))}}
-@media (max-width:640px){.wrap{width:calc(100% - 2rem)}.nav{display:none;position:absolute;z-index:30;top:100%;left:0;right:0;margin:0;flex-direction:column;align-items:stretch;gap:.15rem;padding:.65rem 1rem 1rem;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:var(--shadow)}.site-header.is-open .nav{display:flex}.nav-link{display:block;padding:.8rem .7rem}.nav .theme-btn,.nav .login{align-self:flex-start}.nav .theme-btn-label{display:inline}.nav-cta{margin-left:auto}.nav-toggle{display:inline-flex}.hero-sec{padding:2.5rem 0 2.5rem}.grid3,.steps{grid-template-columns:1fr}.ctas .btn{flex:1 1 100%}.sec{padding:3rem 0}.band{padding:1.5rem}.band .ctas{flex-direction:column;align-items:stretch}.band .ctas .btn{width:100%}.toast{left:.25rem;bottom:.5rem}th,td{padding:.55rem .5rem}table{font-size:.82rem}.plan-table thead th{letter-spacing:0}.plan-table th,.plan-table td{padding:.5rem .3rem}}
+@media (max-width:640px){.wrap{width:calc(100% - 2rem)}.nav{display:none;position:absolute;z-index:30;top:100%;left:0;right:0;margin:0;flex-direction:column;align-items:stretch;gap:.15rem;padding:.65rem 1rem 1rem;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:var(--shadow)}.site-header.is-open .nav{display:flex}.nav-link{display:block;padding:.8rem .7rem}.nav .theme-btn,.nav .login{align-self:flex-start}.nav .theme-btn-label{display:inline}.nav-cta{margin-left:auto}.nav-toggle{display:inline-flex}.hero-sec{padding:2.5rem 0 2.5rem}.grid3,.steps{grid-template-columns:1fr}.ctas .btn{flex:1 1 100%}.sec{padding:3rem 0}.band{padding:1.5rem}.band .ctas{flex-direction:column;align-items:stretch}.band .ctas .btn{width:100%}.tips-form .btn{width:100%}.toast{left:.25rem;bottom:.5rem}th,td{padding:.55rem .5rem}table{font-size:.82rem}.plan-table thead th{letter-spacing:0}.plan-table th,.plan-table td{padding:.5rem .3rem}}
 @media (max-width:400px){.theme-btn{padding:.375rem .5rem}.theme-btn-label{display:none}.hide-xs{display:none}.show-xs{display:inline}.brand img{height:28px}.btn-sm{padding:.48rem .7rem;font-size:.86rem}.login .ico{display:none}.bar{gap:.4rem}}
 `;
 
@@ -826,6 +889,10 @@ export function renderMarketingPage(
     : `<link rel="preload" href="/assets/logo-dark.svg" as="image" type="image/svg+xml">`;
   const boot = page.portalBoot ? `<script src="/marketing-boot.js" defer></script>` : "";
   const pageScript = page.scriptSrc ? `<script src="${escapeHtml(page.scriptSrc)}" defer></script>` : "";
+  const tipsScript =
+    page.layout === "pricing" || page.layout === "demo"
+      ? `<script src="${TIPS_SUBSCRIBE_SCRIPT_PATH}" defer></script>`
+      : "";
   let mainHtml: string;
   if (page.layout === "home") {
     mainHtml = `${homeSections(page)}
@@ -841,12 +908,14 @@ export function renderMarketingPage(
     ${page.bodyHtml}
     ${faqHtml(page)}
   </article></div>
-  ${ctaBand()}`;
+  ${ctaBand()}
+  ${tipsOptInCard()}`;
   } else if (page.layout === "demo") {
     mainHtml = `${demoSections(page)}
   <div class="wrap"><article id="copy">
     ${faqHtml(page)}
-  </article></div>`;
+  </article></div>
+  ${tipsOptInCard()}`;
   } else if (page.layout === "mobile") {
     mainHtml = `${mobileSections(page)}
   ${page.bodyHtml}
@@ -908,6 +977,7 @@ ${siteHeader(signupHref)}
 ${footer(signupHref)}
 ${boot}
 ${pageScript}
+${tipsScript}
 <script src="${MOTION_SCRIPT_PATH}" defer></script>
 </body>
 </html>
