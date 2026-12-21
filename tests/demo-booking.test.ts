@@ -574,7 +574,7 @@ describe.skipIf(!chrome)("sample booking demo in the browser", () => {
       const page = await browser.newPage();
       await page.setViewport({ width: 1280, height: 900 });
       await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "networkidle0", timeout: 20000 });
-      await page.click('a[href="/demo"]');
+      await page.click('a.btn[href="/demo"]');
       await page.waitForSelector("#demo-panel button[data-service='cut']", { timeout: 5000 });
       expect(page.url()).toContain("/demo");
       expect(await page.$eval("h1", (el) => el.textContent)).toBe("Try a sample booking page");

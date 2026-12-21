@@ -144,8 +144,14 @@ else if(document.activeElement&&nav.contains(document.activeElement))button.focu
 }
 button.addEventListener("click",function(){setOpen(!header.classList.contains("is-open"));});
 nav.addEventListener("click",function(event){var node=event.target;if(node&&node.closest&&node.closest("a"))setOpen(false);});
-document.addEventListener("keydown",function(event){if(event.key==="Escape")setOpen(false);});
+document.addEventListener("keydown",function(event){if(event.key==="Escape"&&header.classList.contains("is-open"))setOpen(false);});
 document.addEventListener("click",function(event){if(!header.classList.contains("is-open")||header.contains(event.target))return;setOpen(false);});
+var backdrop=header.querySelector(".nav-backdrop");
+if(backdrop)backdrop.addEventListener("click",function(){setOpen(false);});
+var compact=window.matchMedia&&window.matchMedia("(max-width:900px)");
+function closeIfDesktop(){if(!compact||compact.matches)return;setOpen(false);}
+window.addEventListener("resize",closeIfDesktop);
+if(compact&&compact.addEventListener)compact.addEventListener("change",closeIfDesktop);
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",wire);else wire();
 })();
@@ -258,14 +264,17 @@ function siteHeader(signupHref = "/signup"): string {
       <a class="nav-link" href="/features">Features</a>
       <a class="nav-link" href="/pricing">Pricing</a>
       <a class="nav-link" href="${MOBILE_PATH}">Mobile</a>
+      <a class="nav-link nav-mobile-only" href="/demo">Demo</a>
       <a class="nav-link" href="/compare">Compare</a>
       <a class="nav-link" href="/help">Help</a>
       <button type="button" class="theme-btn" title="Switch theme" aria-label="Switch theme"><svg class="ico i-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><svg class="ico i-moon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><span class="theme-btn-label">Light</span></button>
       <a class="btn btn-ghost btn-sm login" href="${LOGIN_HREF}">${icon("login")}<span>Log in</span></a>
+      <a class="btn btn-primary nav-mobile-only nav-menu-cta" href="${signup}">Start free</a>
     </nav>
     <a class="btn btn-primary btn-sm nav-cta" href="${signup}"><span class="hide-xs">Get started free</span><span class="show-xs">Sign up</span></a>
     <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu"><svg class="nav-toggle-open" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="nav-toggle-close" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
+  <button type="button" class="nav-backdrop" tabindex="-1" aria-label="Close menu"></button>
 </header>`;
 }
 
@@ -555,10 +564,12 @@ h3{font-size:1.1rem;margin:1rem 0 .3rem;font-weight:700}
 .muted{color:var(--muted)}.small{font-size:.875rem}.center{text-align:center}
 .ico{width:1.15em;height:1.15em;flex:none}
 .site-header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line)}
-.bar{display:flex;justify-content:space-between;align-items:center;gap:.75rem;min-height:64px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:.75rem;min-height:64px;position:relative;z-index:31}
+.nav-backdrop{display:none;position:fixed;inset:0;z-index:25;border:0;padding:0;background:transparent;cursor:pointer}
 .brand{display:flex;align-items:center;flex:none}.brand img{height:32px;width:auto;display:block}
 .nav{display:flex;align-items:center;gap:.4rem;margin-left:auto}
 .nav-cta{flex:none}
+.nav a.nav-mobile-only{display:none}
 .nav-toggle{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--head);cursor:pointer;flex:none}
 .nav-toggle:hover{background:var(--brand-soft);border-color:var(--brand)}
 .nav-toggle:focus-visible{outline:3px solid var(--brand2);outline-offset:2px}
@@ -800,10 +811,10 @@ figure img,figure video{max-width:100%;height:auto;border-radius:12px}
 .site-footer nav{display:flex;flex-direction:column;gap:.45rem}
 .site-footer nav p{margin:0 0 .25rem;font-weight:800;color:var(--head)}
 .site-footer a{color:var(--muted);text-decoration:none}.site-footer a:hover{color:var(--brand2)}
-@media (max-width:900px){.hero-grid{grid-template-columns:1fr;gap:2.5rem}.grid3,.steps{grid-template-columns:1fr 1fr}.plans{grid-template-columns:1fr;max-width:460px;margin-left:auto;margin-right:auto}.plan.popular{order:-1}.blurb{min-height:0}.foot-top{grid-template-columns:1fr 1fr}.foot-top>div:first-child{grid-column:1/-1}}
+@media (max-width:900px){.hero-grid{grid-template-columns:1fr;gap:2.5rem}.grid3,.steps{grid-template-columns:1fr 1fr}.plans{grid-template-columns:1fr;max-width:460px;margin-left:auto;margin-right:auto}.plan.popular{order:-1}.blurb{min-height:0}.foot-top{grid-template-columns:1fr 1fr}.foot-top>div:first-child{grid-column:1/-1}.bar{gap:.5rem}.nav{display:none;position:absolute;z-index:30;top:100%;left:0;right:0;margin:0;flex-direction:column;align-items:stretch;gap:.15rem;padding:.65rem 1rem 1rem;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:var(--shadow)}.site-header.is-open .nav{display:flex}.site-header.is-open .nav-backdrop{display:block}.nav-link{display:flex;align-items:center;min-height:44px;padding:.8rem .7rem}.nav .theme-btn,.nav .login{align-self:stretch;justify-content:flex-start;min-height:44px;width:100%}.nav .theme-btn-label{display:inline}.nav-cta{margin-left:auto;min-height:44px}.nav-toggle{display:inline-flex}.nav a.nav-mobile-only{display:flex}.nav-menu-cta{justify-content:center;min-height:44px;margin-top:.35rem}}
 @media (max-width:800px){.swipe-hint{display:block}.compare-wrap{max-height:72vh;overflow:auto}.compare-wrap thead th{position:sticky;top:0;z-index:3;background:var(--card)}.compare-wrap thead th:first-child,.compare-wrap thead th.col-schedi{z-index:4;background:var(--card)}.compare-wrap thead th.col-schedi{background:color-mix(in srgb,var(--brand) 16%,var(--card))}}
-@media (max-width:640px){.wrap{width:calc(100% - 2rem)}.nav{display:none;position:absolute;z-index:30;top:100%;left:0;right:0;margin:0;flex-direction:column;align-items:stretch;gap:.15rem;padding:.65rem 1rem 1rem;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:var(--shadow)}.site-header.is-open .nav{display:flex}.nav-link{display:block;padding:.8rem .7rem}.nav .theme-btn,.nav .login{align-self:flex-start}.nav .theme-btn-label{display:inline}.nav-cta{margin-left:auto}.nav-toggle{display:inline-flex}.hero-sec{padding:2.5rem 0 2.5rem}.grid3,.steps{grid-template-columns:1fr}.ctas .btn{flex:1 1 100%}.sec{padding:3rem 0}.band{padding:1.5rem}.band .ctas{flex-direction:column;align-items:stretch}.band .ctas .btn{width:100%}.toast{left:.25rem;bottom:.5rem}th,td{padding:.55rem .5rem}table{font-size:.82rem}.plan-table thead th{letter-spacing:0}.plan-table th,.plan-table td{padding:.5rem .3rem}}
-@media (max-width:400px){.theme-btn{padding:.375rem .5rem}.theme-btn-label{display:none}.hide-xs{display:none}.show-xs{display:inline}.brand img{height:28px}.btn-sm{padding:.48rem .7rem;font-size:.86rem}.login .ico{display:none}.bar{gap:.4rem}}
+@media (max-width:640px){.wrap{width:calc(100% - 2rem)}.hero-sec{padding:2.5rem 0 2.5rem}.grid3,.steps{grid-template-columns:1fr}.ctas .btn{flex:1 1 100%}.sec{padding:3rem 0}.band{padding:1.5rem}.band .ctas{flex-direction:column;align-items:stretch}.band .ctas .btn{width:100%}.toast{left:.25rem;bottom:.5rem}th,td{padding:.55rem .5rem}table{font-size:.82rem}.plan-table thead th{letter-spacing:0}.plan-table th,.plan-table td{padding:.5rem .3rem}}
+@media (max-width:400px){.theme-btn{padding:.375rem .5rem}.theme-btn-label{display:none}.nav .theme-btn-label{display:inline}.hide-xs{display:none}.show-xs{display:inline}.brand img{height:28px}.btn-sm{padding:.48rem .7rem;font-size:.86rem}.login .ico{display:none}.bar{gap:.4rem}}
 `;
 
 export function renderMarketingPage(
