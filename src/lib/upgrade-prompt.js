@@ -7,6 +7,7 @@
   var FREE_WEEK_CAP = 5;
   var META = {
     service: { targetPlan: "starter", price: 29, plans: ["free"], presentation: "modal" },
+    free_overview: { targetPlan: "starter", price: 29, plans: ["free"], presentation: "banner" },
     week_near: { targetPlan: "starter", price: 29, plans: ["free"], presentation: "banner" },
     week_cap: { targetPlan: "starter", price: 29, plans: ["free"], presentation: "banner" },
     week_block: { targetPlan: "starter", price: 29, plans: ["free"], presentation: "modal" },
@@ -22,12 +23,16 @@
     route: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" }
   };
   var COPY = {
-    active: "a",
+    active: "b",
     variants: {
       a: {
         service: {
           title: "Free includes one service",
           body: "A second service is not saved on Free. Starter is $29 a month and lets you add more services. Nothing is charged until checkout finishes."
+        },
+        free_overview: {
+          title: "Starter removes Free limits",
+          body: "Free includes one service, 5 bookings a week, and pay at the appointment. Starter is $29 a month. Nothing is charged until checkout finishes."
         },
         week_near: {
           title: "4 of 5 bookings this week",
@@ -84,60 +89,64 @@
       },
       b: {
         service: {
-          title: "One service on the Free plan",
-          body: "Starter ($29 a month) is the plan that adds another service. Checkout is on Stripe, and you are not charged until it finishes."
+          title: "Let clients book every service",
+          body: "Unlimited services so clients can book every service you offer. Starter is $29/mo with $0 per-booking commission. Cancel anytime. Nothing is charged until checkout finishes."
+        },
+        free_overview: {
+          title: "Grow on a flat monthly plan",
+          body: "Starter is $29/mo and Pro is $49/mo, with $0 booking fees. Let clients pay with Cash App, Venmo, Zelle, or PayPal. Pro adds deposits and route planning. Cancel anytime. Nothing is charged until checkout finishes."
         },
         week_near: {
-          title: "One booking left this week",
-          body: "You have used 4 of the 5 bookings Free includes each week. Starter ($29 a month) has no weekly cap."
+          title: "Keep bookings coming in",
+          body: "Keep bookings coming in with no weekly cap. Starter is $29/mo with $0 commission. Cancel anytime."
         },
         week_cap: {
-          title: "Weekly booking cap reached",
-          body: "Free stops at 5 bookings a week, and this week is at 5. Starter ($29 a month) lifts the cap."
+          title: "Keep taking bookings this week",
+          body: "Keep bookings coming in with no weekly cap. Starter is $29/mo with $0 commission. Cancel anytime."
         },
         week_block: {
-          title: "Weekly cap stopped this booking",
-          body: "Free allows 5 bookings a week. This booking was not saved. Starter ($29 a month) does not have that cap."
+          title: "That booking needs no weekly cap",
+          body: "Keep bookings coming in with no weekly cap. This booking was not saved. Starter is $29/mo with $0 commission. Cancel anytime."
         },
         payment_cashapp: {
-          title: "Cash App needs Starter",
-          body: "On Free, clients pay at the appointment. Starter is $29 a month and includes Cash App, Venmo, Zelle, and PayPal."
+          title: "Let clients pay you with Cash App",
+          body: "Let clients pay you directly via Cash App, Venmo, Zelle, or PayPal with $0 commission from Schedi. Starter is $29/mo. Nothing is charged until checkout finishes."
         },
         payment_venmo: {
-          title: "Venmo needs Starter",
-          body: "On Free, clients pay at the appointment. Starter is $29 a month and includes Cash App, Venmo, Zelle, and PayPal."
+          title: "Let clients pay you with Venmo",
+          body: "Let clients pay you directly via Cash App, Venmo, Zelle, or PayPal with $0 commission from Schedi. Starter is $29/mo. Nothing is charged until checkout finishes."
         },
         payment_zelle: {
-          title: "Zelle needs Starter",
-          body: "On Free, clients pay at the appointment. Starter is $29 a month and includes Cash App, Venmo, Zelle, and PayPal."
+          title: "Let clients pay you with Zelle",
+          body: "Let clients pay you directly via Cash App, Venmo, Zelle, or PayPal with $0 commission from Schedi. Starter is $29/mo. Nothing is charged until checkout finishes."
         },
         payment_paypal: {
-          title: "PayPal needs Starter",
-          body: "On Free, clients pay at the appointment. Starter is $29 a month and includes Cash App, Venmo, Zelle, and PayPal."
+          title: "Let clients pay you with PayPal",
+          body: "Let clients pay you directly via Cash App, Venmo, Zelle, or PayPal with $0 commission from Schedi. Starter is $29/mo. Nothing is charged until checkout finishes."
         },
         payment_card: {
-          title: "Cards unlock on Pro",
-          body: "Pro ($49 a month) adds card checkout. Other ways to pay stay available."
+          title: "Take card payments at checkout",
+          body: "Take card payments right at checkout with $0 Schedi commission. Pro is $49/mo. Cancel anytime. Nothing is charged until checkout finishes."
         },
         deposit: {
-          title: "Deposits unlock on Pro",
-          body: "The card deposit is a Pro feature ($49 a month). It stays off until you turn it on."
+          title: "Cut no-shows with card deposits",
+          body: "Cut no-shows with optional card deposits at booking. Pro is $49/mo. The deposit stays off until you turn it on."
         },
         recurring: {
-          title: "Series bookings unlock on Pro",
-          body: "Weekly, biweekly, and monthly appointments are on Pro ($49 a month)."
+          title: "Lock in repeat clients",
+          body: "Lock in repeat clients with weekly, biweekly, or monthly series. Pro is $49/mo."
         },
         invoice: {
-          title: "Invoices unlock on Pro",
-          body: "Sending an invoice with a payment link is on Pro ($49 a month). Nothing was sent."
+          title: "Get paid faster with invoices",
+          body: "Get paid faster by emailing a payment-link invoice in one click. Pro is $49/mo. Nothing was sent."
         },
         waitlist: {
-          title: "The waitlist unlocks on Pro",
-          body: "The cancellation list is on Pro ($49 a month). Free and Starter booking pages do not show it."
+          title: "Fill last-minute cancellations",
+          body: "Fill last-minute cancellations automatically with the waitlist. Pro is $49/mo."
         },
         route: {
-          title: "Route suggestions unlock on Pro",
-          body: "Pro ($49 a month) suggests appointment times that add less driving. The suggestions stay off until you turn them on."
+          title: "Spend less time driving",
+          body: "Spend less time driving — Pro ($49/mo) suggests lower-drive-time slots and reshuffles stops when a client reschedules. Stays off until you turn it on. Google/Apple Maps links stay free on all plans."
         }
       }
     }
@@ -195,7 +204,9 @@
     if (!isFinite(n)) return "";
     if (n >= FREE_WEEK_CAP) return "week_cap";
     if (n === FREE_WEEK_CAP - 1) return "week_near";
-    return "";
+    if (facts && (facts.demo === true || facts.hqManaged === true)) return "";
+    if (n < 0) return "";
+    return "free_overview";
   }
 
   function eventRecord(kind, model, tenantId) {
