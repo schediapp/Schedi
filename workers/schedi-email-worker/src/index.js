@@ -1378,7 +1378,7 @@ async function verifyStripeWebhook(rawBody, sigHeader, secret) {
 }
 
 
-const SIGNUP_RESERVED_SLUGS = new Set(['signup', 'agency', 'admin', 'hq', 'hq-9h7p52', 'billing', 'api', 'auth', 'terms', 'privacy', 'help', 'index', 'www', 'schedi', 'demo']);
+const SIGNUP_RESERVED_SLUGS = new Set(['signup', 'agency', 'admin', 'hq', 'hq-9h7p52', 'billing', 'api', 'auth', 'terms', 'privacy', 'help', 'index', 'www', 'schedi', 'demo', 'mobile']);
 
 function slugifyBusinessName(name) {
   let s = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');

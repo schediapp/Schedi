@@ -50,7 +50,16 @@ import {
 } from "./render";
 import { routeBusinessLogo, type LogoBucket } from "./logo-route";
 import { injectWebAnalytics, WEB_ANALYTICS_CONNECT_ORIGIN, WEB_ANALYTICS_SCRIPT_ORIGIN } from "./web-analytics";
-import { DEMO_MOBILE_LEDE, DEMO_SCRIPT_PATH, demoBookingBody, demoModeFromUrl, renderDemoBookingScript } from "./demo-booking";
+import {
+  DEMO_MOBILE_CANONICAL,
+  DEMO_MOBILE_DESCRIPTION,
+  DEMO_MOBILE_LEDE,
+  DEMO_MOBILE_TITLE,
+  DEMO_SCRIPT_PATH,
+  demoBookingBody,
+  demoModeFromUrl,
+  renderDemoBookingScript,
+} from "./demo-booking";
 import { motionSource } from "./generated/schedi-motion";
 import { reportChartsSource } from "./generated/report-charts";
 
@@ -122,6 +131,7 @@ const RESERVED = new Set([
   "report-charts.js",
   "demo",
   "demo-booking.js",
+  "mobile",
 ]);
 
 const STATIC_TYPES: Record<string, string> = {
@@ -747,7 +757,14 @@ export async function handleRequest(request: Request, env: SchediEnv, ctx: Sched
     const productionHost = isProductionHost(url.hostname);
     const view =
       page.path === "/demo" && demoModeFromUrl(url) === "mobile"
-        ? { ...page, lede: DEMO_MOBILE_LEDE, bodyHtml: demoBookingBody("mobile") }
+        ? {
+            ...page,
+            title: DEMO_MOBILE_TITLE,
+            description: DEMO_MOBILE_DESCRIPTION,
+            lede: DEMO_MOBILE_LEDE,
+            bodyHtml: demoBookingBody("mobile"),
+            canonicalUrl: DEMO_MOBILE_CANONICAL,
+          }
         : page;
     const response = marketingResponse(
       renderMarketingPage(

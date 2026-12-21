@@ -5,12 +5,15 @@ import { handleRequest, type SchediEnv } from "../worker/handler";
 import { MARKETING_PAGES } from "../worker/content";
 import { renderMarketingPage } from "../worker/render";
 import {
+  DEMO_MOBILE_CANONICAL,
+  DEMO_MOBILE_DESCRIPTION,
   DEMO_MOBILE_HOME,
   DEMO_MOBILE_LEDE,
   DEMO_MOBILE_MONDAY,
   DEMO_MOBILE_REQUEST,
   DEMO_MOBILE_RESHUFFLE,
   DEMO_MOBILE_SUGGESTIONS,
+  DEMO_MOBILE_TITLE,
   DEMO_MOBILE_TODAY,
   DEMO_SCRIPT_PATH,
   DEMO_SIGNUP_HREF,
@@ -354,6 +357,34 @@ describe("sample booking demo", () => {
     const pricing = await handleRequest(new Request("https://schedi.app/pricing?mode=mobile"), env(), ctx());
     expect(pricing.status).toBe(301);
     expect(pricing.headers.get("location")).toBe("https://schedi.app/pricing");
+  });
+
+  it("uses mobile-route metadata on /demo?mode=mobile and keeps barbershop metadata on /demo", async () => {
+    const mobile = await handleRequest(new Request("https://schedi.app/demo?mode=mobile"), env(), ctx());
+    expect(mobile.status).toBe(200);
+    const mobileHtml = await mobile.text();
+    expect(mobileHtml).toContain(`<title>${DEMO_MOBILE_TITLE}</title>`);
+    expect(mobileHtml).toContain(`<meta name="description" content="${DEMO_MOBILE_DESCRIPTION}">`);
+    expect(mobileHtml).toContain(`<meta property="og:title" content="${DEMO_MOBILE_TITLE}">`);
+    expect(mobileHtml).toContain(`<meta property="og:description" content="${DEMO_MOBILE_DESCRIPTION}">`);
+    expect(mobileHtml).toContain(`<meta name="twitter:title" content="${DEMO_MOBILE_TITLE}">`);
+    expect(mobileHtml).toContain(`<meta name="twitter:description" content="${DEMO_MOBILE_DESCRIPTION}">`);
+    expect(mobileHtml).toContain(`<meta property="og:url" content="${DEMO_MOBILE_CANONICAL}">`);
+    expect(mobileHtml).toContain(`<link rel="canonical" href="${DEMO_MOBILE_CANONICAL}">`);
+    const mobileHead = mobileHtml.slice(0, mobileHtml.indexOf("</head>"));
+    expect(mobileHead.toLowerCase()).not.toContain("barbershop");
+
+    const standard = await handleRequest(new Request("https://schedi.app/demo"), env(), ctx());
+    expect(standard.status).toBe(200);
+    const standardHtml = await standard.text();
+    const demoPage = MARKETING_PAGES.find((page) => page.path === "/demo")!;
+    expect(standardHtml).toContain(`<title>${demoPage.title}</title>`);
+    expect(standardHtml).toContain(`<meta name="description" content="${demoPage.description}">`);
+    expect(standardHtml).toContain(`<meta property="og:title" content="${demoPage.title}">`);
+    expect(standardHtml).toContain(`<meta property="og:description" content="${demoPage.description}">`);
+    expect(standardHtml).toContain(`<meta name="twitter:description" content="${demoPage.description}">`);
+    expect(standardHtml).toContain("barbershop");
+    expect(standardHtml).toContain('<link rel="canonical" href="https://schedi.app/demo">');
   });
 
   it("places the pending stop on Monday and rebuilds the day route", () => {

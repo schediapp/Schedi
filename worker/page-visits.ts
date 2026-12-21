@@ -57,6 +57,7 @@ const NOT_A_BUSINESS = new Set([
   "report-charts.js",
   "demo",
   "demo-booking.js",
+  "mobile",
 ]);
 
 // Tokens that show up in scrapers, previews, and headless checks. A normal

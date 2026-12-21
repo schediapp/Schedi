@@ -1,5 +1,13 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { MARKETING_PAGES, escapeHtml, publicPaths } from "../worker/content";
+import {
+  MARKETING_PAGES,
+  MOBILE_DEMO_HREF,
+  MOBILE_PATH,
+  MOBILE_SIGNUP_HREF,
+  MOBILE_VIDEO_SRC,
+  escapeHtml,
+  publicPaths,
+} from "../worker/content";
 import { handleRequest, tenantFromFirestore, type SchediEnv } from "../worker/handler";
 import { copyWordCount, renderMarketingPage, renderSitemap } from "../worker/render";
 
@@ -82,7 +90,13 @@ describe("public marketing routes", () => {
         if (!image.includes('class="hero"')) expect(image).toContain('loading="lazy"');
       }
       for (const video of html.match(/<video\b[^>]*>/g) ?? []) {
-        expect(video).toContain('preload="none"');
+        if (page.path === "/mobile") {
+          expect(video).toContain('preload="metadata"');
+          expect(video).toContain("controls");
+          expect(video).toContain("playsinline");
+        } else {
+          expect(video).toContain('preload="none"');
+        }
       }
       if (page.path.startsWith("/for/")) {
         const words = copyWordCount(html);
@@ -418,5 +432,46 @@ describe("social preview image", () => {
       expect(html).toContain('<meta property="og:image:width" content="1200">');
       expect(html).not.toContain('og:image" content="https://schedi.app/assets/marketing/hero.svg');
     }
+  });
+});
+
+describe("mobile service landing page", () => {
+  it("serves /mobile with the walkthrough video, demo and signup CTAs, pricing, and social tags", async () => {
+    const response = await handleRequest(new Request("https://schedi.app/mobile"), envWith(shellAssets()), ctx());
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    const page = MARKETING_PAGES.find((item) => item.path === MOBILE_PATH)!;
+    expect(html).toContain(`<title>${escapeHtml(page.title)}</title>`);
+    expect(html).toContain(`<meta name="description" content="${escapeHtml(page.description)}">`);
+    expect(html).toContain(`<meta property="og:title" content="${escapeHtml(page.title)}">`);
+    expect(html).toContain(`<meta property="og:description" content="${escapeHtml(page.description)}">`);
+    expect(html).toContain('<meta property="og:url" content="https://schedi.app/mobile">');
+    expect(html).toContain(`<meta name="twitter:title" content="${escapeHtml(page.title)}">`);
+    expect(html).toContain(`<meta name="twitter:description" content="${escapeHtml(page.description)}">`);
+    expect(html).toContain('"@type":"FAQPage"');
+    expect(html).toContain('"@type":"SoftwareApplication"');
+    expect(html).toContain(`<video class="walkthrough-video" controls playsinline preload="metadata"`);
+    expect(html).toContain(`<source src="${MOBILE_VIDEO_SRC}" type="video/mp4">`);
+    expect(html).toContain(`href="${MOBILE_DEMO_HREF}"`);
+    expect(html).toContain("Try the live mobile demo");
+    expect(html).toContain(`href="${MOBILE_SIGNUP_HREF}"`);
+    expect(html).toContain("Start free");
+    expect(html).toContain("$0");
+    expect(html).toContain("$29");
+    expect(html).toContain("$49");
+    expect(html).toContain("1 service, up to 5 bookings a week, pay at appointment.");
+    expect(html).toContain("Unlimited services and bookings. Cash App, Venmo, Zelle, and PayPal.");
+    expect(html).toContain("Route-aware scheduling and reshuffles, card checkout and deposits, repeating appointments, and Send invoice.");
+    expect(html).not.toContain("$99");
+    expect(html).not.toMatch(/multi-staff/i);
+    expect(html).toContain('href="/mobile">Mobile services</a>');
+  });
+
+  it("lists /mobile in the sitemap", async () => {
+    const xml = renderSitemap();
+    expect(xml).toContain("<loc>https://schedi.app/mobile</loc>");
+    const response = await handleRequest(new Request("https://schedi.app/sitemap.xml"), envWith(shellAssets()), ctx());
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("<loc>https://schedi.app/mobile</loc>");
   });
 });
