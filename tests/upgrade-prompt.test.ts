@@ -196,6 +196,7 @@ describe("upgrade prompt copy", () => {
     expect(ownerHtml).toContain("schediUpgradeOffer('recurring')");
     expect(ownerHtml).toContain("schediUpgradeOffer('invoice')");
     expect(ownerHtml).toContain("schediUpgradeOffer('waitlist')");
+    expect(ownerHtml).toContain("schediUpgradeOffer('owner_reminders')");
     expect(ownerHtml).toContain("schediUpgradeSyncBanner(tenant)");
     expect(ownerHtml).toContain("sendBeacon('/upgrade-event'");
     expect(ownerHtml).toContain("platformState.currentMode !== 'tenant'");
@@ -221,6 +222,7 @@ describe("upgrade prompt copy", () => {
       invoice: ["payment-link invoice", "$49", "Nothing was sent"],
       waitlist: ["last-minute cancellations", "waitlist", "$49"],
       route: ["Spend less time driving", "reshuffles", "$49", "stays off until you turn it on", "Google/Apple Maps"],
+      owner_reminders: ["appointment", "Starter", "$29", "$0", "Cancel anytime"],
     };
     for (const location of Object.keys(engine.META)) {
       const facts = engine.META[location].plans.includes("free") ? FREE : STARTER;

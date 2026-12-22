@@ -24,7 +24,7 @@ function isStaticFile(pathname: string): boolean {
   const stripped = stripTrailing(pathname).toLowerCase();
   if (stripped === "/robots.txt" || stripped === "/sitemap.xml" || stripped === "/llms.txt") return false;
   if (pathname === "/favicon.ico" || pathname === "/manifest.json" || pathname === "/manifest.webmanifest") return true;
-  if (pathname === "/firebase-messaging-sw.js") return true;
+  if (pathname === "/firebase-messaging-sw.js" || pathname === "/sw.js") return true;
   if (pathname.startsWith("/assets/")) return true;
   const last = pathname.split("/").pop() || "";
   return /\.[a-z0-9]{1,12}$/i.test(last);

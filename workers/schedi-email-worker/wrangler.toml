@@ -26,6 +26,9 @@ compatibility_date = "2026-09-28"
 #   SQUARE_APPLICATION_SECRET
 #   SQUARE_WEBHOOK_SIGNATURE_KEY
 #   SQUARE_TOKEN_KEY            32-byte AES-256 key, base64 (openssl rand -base64 32)
+#   VAPID_PUBLIC_KEY            Web Push application server public key (base64url, uncompressed P-256)
+#   VAPID_PRIVATE_KEY           Web Push application server private key (base64url, 32-byte scalar)
+#   VAPID_SUBJECT               mailto: or https: contact for VAPID, e.g. mailto:hello@schedi.app
 # Optional vars, not secrets:
 #   SQUARE_ENVIRONMENT          sandbox (default when unset) or production
 #   SQUARE_REDIRECT_URL         default https://schedi.app/api/square/callback
@@ -87,6 +90,12 @@ zone_name = "schedi.app"
 pattern = "schedi.app/api/push-test*"
 zone_name = "schedi.app"
 
+# Owner upcoming-appointment Web Push. Attach on deploy via Cloudflare API if
+# wrangler does not create the zone route: schedi.app/api/owner-push*
+[[routes]]
+pattern = "schedi.app/api/owner-push*"
+zone_name = "schedi.app"
+
 # Even Hub glasses: owner token, pending requests, accept/deny. Not a portal session.
 [[routes]]
 pattern = "schedi.app/api/glasses*"
@@ -137,13 +146,16 @@ zone_name = "schedi.app"
 # Handler skips tenants with remindersEnabled === false.
 # */12 refreshes private iCal busy blocks only. The scheduled handler returns
 # before reminders when event.cron is that expression.
+# */5 sends owner upcoming-appointment reminders (email + Web Push) so 0/15/30/60/120
+# minute lead times fire within about 5 minutes of the target. That handler returns
+# before the hourly jobs.
 # Feed URLs and the owner subscribe token live in AUTH_KV:
 #   calFeeds:<tenantId>  calBusy:<tenantId>  calOwnerToken:<token>  calFeedIndex
 # calBusy also stores refreshAttemptedAt so a public booking triggers at most
 # one live feed fetch per tenant per 2 minutes. Public blocks are coarsened to
 # 15-minute ranges before they are published. No new secret. Do not log feed URLs.
 [triggers]
-crons = ["0 * * * *", "*/12 * * * *"]
+crons = ["0 * * * *", "*/12 * * * *", "*/5 * * * *"]
 
 [vars]
 # Public Firebase web config (same values already embedded in SiteForge.html).

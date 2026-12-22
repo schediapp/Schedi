@@ -322,5 +322,16 @@ for the business's current subscription, so the portal shows "Active until" eith
 
 - `POST /api/push-token` `{action:'register'|'unregister', session, tenantId, token, platform?:'web'|'android'}`. Owner of that business (or agency) only. Keeps up to 20 tokens per business; web tokens are also listed in `webTokens`.
 - `POST /api/push-test` `{session, tenantId, token}`. Sends a test alert to that one token if it is registered for the business. One per business per minute (KV `pushtest:{business}`). Route `schedi.app/api/push-test` is in `wrangler.toml`.
+
+## Owner upcoming-appointment reminders
+
+Starter and Pro owners (including complimentary Pro) can turn on email and Web Push reminders before each accepted booking. Off by default (`ownerRemindersEnabled`). Logic lives in `src/owner-reminders.js` and `src/web-push.js`. Dedup is `ownerApptReminders/{tenantId}__{bookingId}__{leadMinutes}`. Push subscriptions are `ownerPushSubscriptions/{tenantId}__{hash}`.
+
+Secrets (never commit): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:hello@schedi.app`). Cron `*/5 * * * *` is in `wrangler.toml`. Attach zone route `schedi.app/api/owner-push*` on deploy if it is not already on the worker.
+
+- `GET /api/owner-push/public-key` → `{ publicKey }` or `{ configured: false }`
+- `POST /api/owner-push/subscribe` `{session, tenantId, subscription}`
+- `POST /api/owner-push/unsubscribe` `{session, tenantId, endpoint}`
+- `POST /api/owner-push/test` `{session, tenantId}`
 - New and cancelled bookings call `sendOwnerPush`. App tokens get the Android payload; web tokens get a `webpush` notification (title, body, `https://schedi.app/assets/homescreen-icon.png`, link `https://schedi.app/login`). UNREGISTERED / NOT_FOUND tokens are pruned.
 - Always run wrangler here with `--config ./wrangler.toml`: without it, wrangler can pick up the repo-root `wrangler.jsonc` (`schedi-web`).

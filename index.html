@@ -11,6 +11,9 @@
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/assets/homescreen-icon.png" type="image/png">
     <meta name="apple-mobile-web-app-title" content="Schedi">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta property="og:image" content="https://schedi.app/assets/og/schedi-og.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -7064,6 +7067,59 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
                             </label>
                         </div>
 
+                        <div id="ownerRemindersCard" class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-3">
+                            <label class="sd-pay-switch-row">
+                                <span class="sd-pay-switch-copy">
+                                    <i class="fa-solid fa-clock text-brand-400" aria-hidden="true"></i>
+                                    <span>
+                                        <span class="sd-pay-switch-title font-bold text-white" id="ownerRemindersLabel">Upcoming appointment reminders</span>
+                                        <span class="sd-pay-switch-note text-slate-400">Get a heads-up before each booked appointment. Off until you turn it on. Starter and Pro.</span>
+                                    </span>
+                                </span>
+                                <input type="checkbox" id="ownerRemindersEnabledCheck" class="sd-pay-switch" role="switch" aria-checked="false" aria-labelledby="ownerRemindersLabel" onchange="schediOwnerRemindersToggle()">
+                            </label>
+                            <div id="ownerRemindersUpgrade" hidden class="space-y-2">
+                                <p class="text-[11px] text-slate-300">Upcoming appointment reminders are on Starter and Pro. Free stays off, so you will not get unexpected emails or prompts.</p>
+                                <button type="button" class="px-3 py-2 rounded-xl bg-brand-500 text-slate-950 font-bold text-xs" onclick="if (window.schediUpgradeOffer) schediUpgradeOffer('owner_reminders'); else showToast('Upcoming appointment reminders are on Starter and Pro.', 'info');">See Starter</button>
+                            </div>
+                            <div id="ownerRemindersFields" hidden class="space-y-3">
+                                <fieldset>
+                                    <legend class="block text-[11px] text-slate-400 mb-1">Remind me</legend>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-200">
+                                        <label class="flex items-center gap-2"><input type="checkbox" class="ownerReminderLead" value="0"> At appointment time</label>
+                                        <label class="flex items-center gap-2"><input type="checkbox" class="ownerReminderLead" value="15"> 15 minutes before</label>
+                                        <label class="flex items-center gap-2"><input type="checkbox" class="ownerReminderLead" value="30" checked> 30 minutes before</label>
+                                        <label class="flex items-center gap-2"><input type="checkbox" class="ownerReminderLead" value="60"> 1 hour before</label>
+                                        <label class="flex items-center gap-2"><input type="checkbox" class="ownerReminderLead" value="120"> 2 hours before</label>
+                                    </div>
+                                </fieldset>
+                                <label class="sd-pay-switch-row">
+                                    <span class="sd-pay-switch-copy">
+                                        <span>
+                                            <span class="sd-pay-switch-title font-bold text-white" id="ownerReminderEmailLabel">Email reminders</span>
+                                            <span class="sd-pay-switch-note text-slate-400">Sends to your business email.</span>
+                                        </span>
+                                    </span>
+                                    <input type="checkbox" id="ownerReminderEmailCheck" class="sd-pay-switch" role="switch" aria-checked="true" aria-labelledby="ownerReminderEmailLabel" checked>
+                                </label>
+                                <label class="sd-pay-switch-row">
+                                    <span class="sd-pay-switch-copy">
+                                        <span>
+                                            <span class="sd-pay-switch-title font-bold text-white" id="ownerReminderPushLabel">Phone / browser push notifications</span>
+                                            <span class="sd-pay-switch-note text-slate-400">Pop-up on this device before each appointment.</span>
+                                        </span>
+                                    </span>
+                                    <input type="checkbox" id="ownerReminderPushCheck" class="sd-pay-switch" role="switch" aria-checked="false" aria-labelledby="ownerReminderPushLabel" onchange="schediOwnerReminderPushToggle()">
+                                </label>
+                                <p id="ownerReminderIosHint" hidden class="text-[11px] text-amber-200/90">On iPhone, add Schedi to your Home Screen first to enable push notifications.</p>
+                                <div class="flex flex-wrap gap-2">
+                                    <button type="button" id="ownerReminderEnablePushBtn" onclick="schediOwnerPushEnable()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold border border-slate-700 text-xs">Enable push on this device</button>
+                                    <button type="button" id="ownerReminderTestPushBtn" onclick="schediOwnerPushTest()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold border border-slate-700 text-xs">Send test notification</button>
+                                    <button type="button" id="ownerReminderDisablePushBtn" onclick="schediOwnerPushDisable()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold border border-slate-700 text-xs">Turn off this device</button>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="flex flex-wrap gap-2">
                             <button type="submit" class="px-6 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-slate-950 font-bold shadow-md glow-emerald transition-all">
                                 Save Email Settings
@@ -8429,7 +8485,8 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
     recurring: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" },
     invoice: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" },
     waitlist: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" },
-    route: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" }
+    route: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" },
+    owner_reminders: { targetPlan: "starter", price: 29, plans: ["free"], presentation: "modal" }
   };
   var COPY = {
     active: "b",
@@ -8494,6 +8551,10 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
         route: {
           title: "Drive-time suggestions are on Pro",
           body: "Pro is $49 a month. Route suggestions stay off until you turn them on. You can still open the day's route in Google Maps or Apple Maps."
+        },
+        owner_reminders: {
+          title: "Upcoming appointment reminders are on Starter",
+          body: "Starter is $29 a month and can email or notify you before each booked appointment. Nothing is charged until checkout finishes."
         }
       },
       b: {
@@ -8556,6 +8617,10 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
         route: {
           title: "Spend less time driving",
           body: "Spend less time driving — Pro ($49/mo) suggests lower-drive-time slots and reshuffles stops when a client reschedules. Stays off until you turn it on. Google/Apple Maps links stay free on all plans."
+        },
+        owner_reminders: {
+          title: "Walk into every appointment ready",
+          body: "Get email and phone reminders before each booked appointment. Starter is $29/mo with $0 commission. Cancel anytime. Nothing is charged until checkout finishes."
         }
       }
     }
@@ -27470,6 +27535,7 @@ function schediQrCardPixels(text, color) {
             if (smsCheck) smsCheck.checked = ensureTenantSmsEnabled(tenant);
             var smsRow = document.getElementById('tenantSmsRow');
             if (smsRow) smsRow.classList.toggle('hidden', !SCHEDI_SMS_ENABLED);
+            try { if (typeof renderOwnerReminderSettings === 'function') renderOwnerReminderSettings(tenant); } catch (errOwnerRem) {}
             var hourSel = document.getElementById('tenantReminderHourSelect');
             if (hourSel) {
                 var hv = String(rem.reminderHour);
@@ -27768,6 +27834,7 @@ function schediQrCardPixels(text, color) {
             }
             var smsEl = document.getElementById('tenantSmsEnabledCheck');
             tenant.smsEnabled = smsEl ? !!smsEl.checked : false;
+            try { if (typeof applyOwnerReminderSettingsFromForm === 'function') applyOwnerReminderSettingsFromForm(tenant); } catch (errOwnerRemSave) {}
             ensureTenantReminderSettings(tenant);
             ensureTenantSmsEnabled(tenant);
             saveState();
@@ -38013,6 +38080,225 @@ window.onComplimentaryProToggle=function(){};
 window.handleSaveAgencyGateways=function(e){if(e&&e.preventDefault)e.preventDefault();};
 window.handleSaveEmailSender=function(e){if(e&&e.preventDefault)e.preventDefault();};
 window.testEmailSenderWebhook=function(){};
+</script>
+<script>
+(function () {
+    var LEADS = [0, 15, 30, 60, 120];
+    var SW_URL = '/sw.js';
+    var STORE = 'schedi.ownerPush';
+    function api() { return String(window.SCHEDI_PUSH_API_BASE || 'https://schedi.app').replace(/\/+$/, ''); }
+    function toast(msg, kind) { try { if (typeof showToast === 'function') showToast(msg, kind || 'info'); } catch (e) {} }
+    function tenantNow() { try { return typeof getTenant === 'function' ? getTenant() : null; } catch (e) { return null; } }
+    function planOf(tenant) {
+        try { if (typeof normalizePlan === 'function') return normalizePlan(tenant); } catch (e) {}
+        return String((tenant && tenant.plan) || 'free').toLowerCase();
+    }
+    function planOk(tenant) {
+        var p = planOf(tenant);
+        return p === 'starter' || p === 'pro';
+    }
+    function sessionPair() {
+        try {
+            var session = (typeof schediAuthSession === 'function' ? schediAuthSession() : '') || localStorage.getItem('schedi.authSession') || '';
+            var meta = JSON.parse(localStorage.getItem('schedi.authMeta') || 'null') || {};
+            var tenant = tenantNow();
+            var tenantId = (tenant && tenant.id) || meta.tenantId || '';
+            if (!session || !tenantId) return null;
+            return { session: session, tenantId: String(tenantId) };
+        } catch (e) { return null; }
+    }
+    function isIOS() {
+        var ua = navigator.userAgent || '';
+        return /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+    function standalone() {
+        return navigator.standalone === true || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    }
+    function urlBase64ToUint8Array(base64String) {
+        var padding = '='.repeat((4 - base64String.length % 4) % 4);
+        var base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        var raw = atob(base64);
+        var out = new Uint8Array(raw.length);
+        for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+        return out;
+    }
+    function savedSub() { try { return JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { return null; } }
+    function setSaved(v) { try { if (v) localStorage.setItem(STORE, JSON.stringify(v)); else localStorage.removeItem(STORE); } catch (e) {} }
+    function post(path, body) {
+        return fetch(api() + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d = d || {}; d.status = r.status; return d; }); });
+    }
+    function selectedLeads() {
+        var boxes = document.querySelectorAll('.ownerReminderLead');
+        var out = [];
+        for (var i = 0; i < boxes.length; i++) {
+            if (boxes[i].checked) {
+                var n = parseInt(boxes[i].value, 10);
+                if (LEADS.indexOf(n) !== -1 && out.indexOf(n) === -1) out.push(n);
+            }
+        }
+        return out.length ? out : [30];
+    }
+    function paintLeads(list) {
+        var want = Array.isArray(list) && list.length ? list.map(function (n) { return parseInt(n, 10); }) : [30];
+        var boxes = document.querySelectorAll('.ownerReminderLead');
+        for (var i = 0; i < boxes.length; i++) {
+            boxes[i].checked = want.indexOf(parseInt(boxes[i].value, 10)) !== -1;
+        }
+    }
+    window.ensureOwnerReminderSettings = function (tenant) {
+        if (!tenant || typeof tenant !== 'object') return tenant;
+        if (tenant.ownerRemindersEnabled !== true) tenant.ownerRemindersEnabled = false;
+        if (!Array.isArray(tenant.ownerReminderLeadMinutes) || !tenant.ownerReminderLeadMinutes.length) {
+            tenant.ownerReminderLeadMinutes = [30];
+        }
+        if (tenant.ownerReminderEmail !== false) tenant.ownerReminderEmail = tenant.ownerRemindersEnabled ? tenant.ownerReminderEmail !== false : true;
+        if (tenant.ownerReminderPush !== true) tenant.ownerReminderPush = false;
+        return tenant;
+    };
+    window.renderOwnerReminderSettings = function (tenant) {
+        tenant = tenant || tenantNow();
+        if (!tenant) return;
+        window.ensureOwnerReminderSettings(tenant);
+        var allowed = planOk(tenant);
+        var master = document.getElementById('ownerRemindersEnabledCheck');
+        var upgrade = document.getElementById('ownerRemindersUpgrade');
+        var fields = document.getElementById('ownerRemindersFields');
+        var email = document.getElementById('ownerReminderEmailCheck');
+        var push = document.getElementById('ownerReminderPushCheck');
+        var ios = document.getElementById('ownerReminderIosHint');
+        if (master) {
+            master.checked = allowed && tenant.ownerRemindersEnabled === true;
+            master.disabled = !allowed;
+        }
+        if (upgrade) upgrade.hidden = allowed;
+        if (fields) fields.hidden = !(allowed && tenant.ownerRemindersEnabled === true);
+        paintLeads(tenant.ownerReminderLeadMinutes);
+        if (email) email.checked = tenant.ownerReminderEmail !== false;
+        if (push) push.checked = tenant.ownerReminderPush === true;
+        if (ios) ios.hidden = !(isIOS() && !standalone());
+        try { if (typeof syncPaySwitchAriaAll === 'function') syncPaySwitchAriaAll(); } catch (e) {}
+    };
+    window.applyOwnerReminderSettingsFromForm = function (tenant) {
+        if (!tenant) return;
+        window.ensureOwnerReminderSettings(tenant);
+        if (!planOk(tenant)) {
+            tenant.ownerRemindersEnabled = false;
+            tenant.ownerReminderPush = false;
+            return;
+        }
+        var master = document.getElementById('ownerRemindersEnabledCheck');
+        var email = document.getElementById('ownerReminderEmailCheck');
+        var push = document.getElementById('ownerReminderPushCheck');
+        tenant.ownerRemindersEnabled = !!(master && master.checked);
+        tenant.ownerReminderLeadMinutes = selectedLeads();
+        tenant.ownerReminderEmail = email ? !!email.checked : true;
+        tenant.ownerReminderPush = !!(push && push.checked);
+        if (tenant.ownerRemindersEnabled && tenant.ownerReminderEmail !== false && email && !email.checked && push && !push.checked) {
+            tenant.ownerReminderEmail = true;
+            if (email) email.checked = true;
+        }
+    };
+    window.schediOwnerRemindersToggle = function () {
+        var tenant = tenantNow();
+        var master = document.getElementById('ownerRemindersEnabledCheck');
+        if (!tenant || !master) return;
+        if (!planOk(tenant)) {
+            master.checked = false;
+            try { if (window.schediUpgradeOffer) schediUpgradeOffer('owner_reminders'); } catch (e) {}
+            window.renderOwnerReminderSettings(tenant);
+            return;
+        }
+        if (master.checked) {
+            tenant.ownerRemindersEnabled = true;
+            if (!Array.isArray(tenant.ownerReminderLeadMinutes) || !tenant.ownerReminderLeadMinutes.length) tenant.ownerReminderLeadMinutes = [30];
+            if (tenant.ownerReminderEmail !== false) tenant.ownerReminderEmail = true;
+            var email = document.getElementById('ownerReminderEmailCheck');
+            if (email) email.checked = true;
+        }
+        window.renderOwnerReminderSettings(Object.assign({}, tenant, { ownerRemindersEnabled: !!master.checked, ownerReminderLeadMinutes: tenant.ownerReminderLeadMinutes || [30], ownerReminderEmail: true }));
+        var fields = document.getElementById('ownerRemindersFields');
+        if (fields) fields.hidden = !master.checked;
+    };
+    window.schediOwnerReminderPushToggle = function () {
+        var push = document.getElementById('ownerReminderPushCheck');
+        if (push && push.checked) window.schediOwnerPushEnable();
+    };
+    function swReg() {
+        return navigator.serviceWorker.register(SW_URL, { scope: '/' }).then(function (reg) {
+            if (reg.active) return reg;
+            return navigator.serviceWorker.ready;
+        });
+    }
+    window.schediOwnerPushEnable = async function () {
+        if (window.__SCHEDI_DEMO) { toast('Demo mode does not enable push.', 'info'); return; }
+        var tenant = tenantNow();
+        if (!planOk(tenant)) {
+            try { if (window.schediUpgradeOffer) schediUpgradeOffer('owner_reminders'); } catch (e) {}
+            return;
+        }
+        if (isIOS() && !standalone()) {
+            var ios = document.getElementById('ownerReminderIosHint');
+            if (ios) ios.hidden = false;
+            toast('On iPhone, add Schedi to your Home Screen first to enable push notifications.', 'info');
+            return;
+        }
+        if (!window.isSecureContext || !('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+            toast('This browser cannot show push notifications.', 'error');
+            return;
+        }
+        var pair = sessionPair();
+        if (!pair) { toast('Please sign in again, then enable push.', 'error'); return; }
+        try {
+            var perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+            if (perm !== 'granted') { toast(perm === 'denied' ? 'Notifications are blocked in this browser.' : 'Push is still off.', perm === 'denied' ? 'error' : 'info'); return; }
+            var keyRes = await fetch(api() + '/api/owner-push/public-key');
+            var keyData = await keyRes.json().catch(function () { return {}; });
+            if (!keyData || !keyData.publicKey) { toast('Push is not configured on the server yet.', 'error'); return; }
+            var reg = await swReg();
+            var sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(keyData.publicKey) });
+            var json = sub.toJSON();
+            var saved = await post('/api/owner-push/subscribe', { session: pair.session, tenantId: pair.tenantId, subscription: json });
+            if (!saved.ok) {
+                toast(saved.error === 'plan_required' ? 'Upcoming appointment reminders are on Starter and Pro.' : 'Could not save this device for push.', 'error');
+                return;
+            }
+            setSaved({ tenantId: pair.tenantId, endpoint: json.endpoint });
+            var push = document.getElementById('ownerReminderPushCheck');
+            if (push) push.checked = true;
+            toast('Push is on for this device.', 'success');
+        } catch (err) {
+            toast('Could not enable push on this device. Please try again.', 'error');
+        }
+    };
+    window.schediOwnerPushDisable = async function () {
+        var pair = sessionPair();
+        var prev = savedSub();
+        try {
+            var reg = await navigator.serviceWorker.getRegistration('/');
+            var sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
+            if (sub) {
+                if (pair) await post('/api/owner-push/unsubscribe', { session: pair.session, tenantId: pair.tenantId, endpoint: sub.endpoint }).catch(function () {});
+                await sub.unsubscribe().catch(function () {});
+            } else if (pair && prev && prev.endpoint) {
+                await post('/api/owner-push/unsubscribe', { session: pair.session, tenantId: pair.tenantId, endpoint: prev.endpoint }).catch(function () {});
+            }
+        } catch (e) {}
+        setSaved(null);
+        toast('Push is off for this device.', 'info');
+    };
+    window.schediOwnerPushTest = async function () {
+        var pair = sessionPair();
+        if (!pair) { toast('Please sign in again, then send a test.', 'error'); return; }
+        var result = await post('/api/owner-push/test', { session: pair.session, tenantId: pair.tenantId }).catch(function () { return {}; });
+        if (result && result.ok) toast('Test notification sent. It should pop up in a few seconds.', 'success');
+        else if (result && result.error === 'not_registered') toast('Enable push on this device first.', 'info');
+        else toast('Could not send a test notification right now.', 'error');
+    };
+    if ('serviceWorker' in navigator) {
+        try { navigator.serviceWorker.register(SW_URL, { scope: '/' }).catch(function () {}); } catch (e) {}
+    }
+})();
 </script>
 <script src="/schedi-motion.js" defer></script>
 </body>

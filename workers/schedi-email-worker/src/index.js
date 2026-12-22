@@ -43,6 +43,7 @@ import { adminAuthHeaders } from './firebase-admin.js';
 import { handleProfileRequest } from './profile-store.js';
 import { handleLogoUpload } from './logo-upload.js';
 import { handlePushTokenHttp, handlePushTestHttp } from './owner-push.js';
+import { handleOwnerPushHttp, runOwnerAppointmentReminders } from './owner-reminders.js';
 import { handleGlassesHttp } from './glasses-api.js';
 import { applyCancellationFee, cancellationFeeSentence } from './cancellation-fee.js';
 import { chooseCheckoutPurpose, depositFeatureOn, quoteDepositAmount } from './deposit-scope.js';
@@ -3335,6 +3336,12 @@ export default {
     if (path === '/api/push-test') {
       return handlePushTestHttp(request, env, origin, { isAllowedOrigin, rateLimitOk });
     }
+    if (path === '/api/owner-push/public-key' || path === '/api/owner-push/subscribe' || path === '/api/owner-push/unsubscribe' || path === '/api/owner-push/test') {
+      return handleOwnerPushHttp(request, env, origin, path, {
+        isAllowedOrigin,
+        getTenant: async (env2, tenantId) => getTenantById(env2, await firebaseAnonymousToken(env2), tenantId),
+      });
+    }
     if (path === '/api/glasses' || path.startsWith('/api/glasses/')) {
       return handleGlassesHttp(request, env, path, {
         readSession,
@@ -3480,6 +3487,17 @@ export default {
         })
           .then((r) => console.log('calendar sync', JSON.stringify({ synced: r && r.synced, errors: r && r.errors })))
           .catch((err) => console.error('calendar sync failed', err && err.message ? err.message : err))
+      );
+      return;
+    }
+    if (event && event.cron === '*/5 * * * *') {
+      ctx.waitUntil(
+        runOwnerAppointmentReminders(env, {
+          listAllTenants: async (env2) => listAllTenants(env2, await firebaseAnonymousToken(env2)),
+          sendResend,
+        })
+          .then((r) => console.log('owner appointment reminders', JSON.stringify({ sent: r.sent, skipped: r.skipped, errors: r.errors })))
+          .catch((err) => console.error('owner appointment reminders failed', err && err.message ? err.message : err))
       );
       return;
     }

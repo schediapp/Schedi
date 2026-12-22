@@ -33,5 +33,14 @@ service cloud.firestore {
     match /artifacts/{appId}/private/data/tenants/{tenantId} {
       allow read, write: if false;
     }
+
+    // Owner Web Push subscriptions and upcoming-appointment reminder stamps.
+    // Client reads and writes are denied. The worker uses the Admin SDK.
+    match /artifacts/{appId}/private/data/ownerPushSubscriptions/{docId} {
+      allow read, write: if false;
+    }
+    match /artifacts/{appId}/private/data/ownerApptReminders/{docId} {
+      allow read, write: if false;
+    }
   }
 }

@@ -20,7 +20,8 @@
     recurring: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" },
     invoice: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" },
     waitlist: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" },
-    route: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" }
+    route: { targetPlan: "pro", price: 49, plans: ["free", "starter"], presentation: "modal" },
+    owner_reminders: { targetPlan: "starter", price: 29, plans: ["free"], presentation: "modal" }
   };
   var COPY = {
     active: "b",
@@ -85,6 +86,10 @@
         route: {
           title: "Drive-time suggestions are on Pro",
           body: "Pro is $49 a month. Route suggestions stay off until you turn them on. You can still open the day's route in Google Maps or Apple Maps."
+        },
+        owner_reminders: {
+          title: "Upcoming appointment reminders are on Starter",
+          body: "Starter is $29 a month and can email or notify you before each booked appointment. Nothing is charged until checkout finishes."
         }
       },
       b: {
@@ -147,6 +152,10 @@
         route: {
           title: "Spend less time driving",
           body: "Spend less time driving — Pro ($49/mo) suggests lower-drive-time slots and reshuffles stops when a client reschedules. Stays off until you turn it on. Google/Apple Maps links stay free on all plans."
+        },
+        owner_reminders: {
+          title: "Walk into every appointment ready",
+          body: "Get email and phone reminders before each booked appointment. Starter is $29/mo with $0 commission. Cancel anytime. Nothing is charged until checkout finishes."
         }
       }
     }

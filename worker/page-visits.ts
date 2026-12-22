@@ -44,6 +44,7 @@ const NOT_A_BUSINESS = new Set([
   "manifest.json",
   "manifest.webmanifest",
   "firebase-messaging-sw.js",
+  "sw.js",
   "hq-9h7p52",
   "portal",
   "portal-preview",
