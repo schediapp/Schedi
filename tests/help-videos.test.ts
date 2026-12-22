@@ -8,51 +8,43 @@ const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
 type HelpVideo = {
   slug: string;
-  youtube: string;
+  file: string;
+  poster?: string;
   title: string;
   desc: string;
   aud: string;
   kind?: string;
 };
 
-const YOUTUBE_IDS: Record<string, string> = {
-  "owner-01-create-your-page": "5jqFWw_Njww",
-  "owner-02-add-services": "4ZhfsYdFYI0",
-  "owner-03-set-hours": "OPrv5NHjlBQ",
-  "owner-04-payment-options": "3-VG-4Lj0Sk",
-  "owner-05-share-booking-link": "AqnT6IzHBDA",
-  "owner-06-accept-booking-request": "-0b0YbF_IQM",
-  "owner-07-appointments-report": "kIGsRajcGIE",
-  "owner-08-add-manual-appointment": "pcpRcfC_fzk",
-  "owner-09-mark-paid": "mnR8HKGWjMU",
-  "owner-10-reschedule": "iGYcWapWtgk",
-  "owner-11-cancel-appointment": "XaDSbt_ZmCc",
-  "owner-12-special-hours": "a2mXKq1Wiyc",
-  "owner-13-date-blocks": "JK8KGxU2LKo",
-  "owner-14-email-confirmations": "Lv4AgUbAJ5k",
-  "owner-15-recurring-visits-pro": "Cc4Xj0neIS0",
-  "owner-16-clients": "HSQCYOsfFew",
-  "owner-17-import-clients-csv": "xz-4TRvbn8g",
-  "owner-18-compare-plans": "sGYxrCM-89g",
-  "owner-19-roster-week-month": "BW8vpUKWi3w",
-  "owner-20-booking-alerts-iphone": "8C3iOPUqtLI",
-  "owner-21-booking-qr-code": "BCD73CkqOF4",
-  "owner-22-booking-alerts-android": "CpBaxKk6dLs",
-  "client-booking-demo": "F-mLaXTWN_E",
-};
+const HELP_SLUGS = [
+  "add-to-home-screen",
+  "owner-01-create-your-page",
+  "owner-02-add-services",
+  "owner-03-set-hours",
+  "owner-04-payment-options",
+  "owner-05-share-booking-link",
+  "owner-06-accept-booking-request",
+  "owner-07-appointments-report",
+  "owner-08-add-manual-appointment",
+  "owner-09-mark-paid",
+  "owner-10-reschedule",
+  "owner-11-cancel-appointment",
+  "owner-12-special-hours",
+  "owner-13-date-blocks",
+  "owner-14-email-confirmations",
+  "owner-15-recurring-visits-pro",
+  "owner-16-clients",
+  "owner-17-import-clients-csv",
+  "owner-18-compare-plans",
+  "owner-19-roster-week-month",
+  "owner-20-booking-alerts-iphone",
+  "owner-21-booking-qr-code",
+  "owner-22-booking-alerts-android",
+  "client-booking-demo",
+] as const;
 
-const BANNED_YOUTUBE_IDS = [
-  "qXyxXLFW2ho",
-  "qBoXgPSFf8I",
-  "k93khK1uVvI",
-  "6_fBtVgna5g",
-  "QO_k5jLoGtU",
-  "-nPj7ANebAs",
-  "CXDzWnTyaQc",
-];
-
-function embedUrl(id: string): string {
-  return `https://www.youtube-nocookie.com/embed/${id}`;
+function videoSrc(slug: string): string {
+  return `/assets/help-videos/${slug}.mp4`;
 }
 
 function portalCatalog() {
@@ -77,31 +69,43 @@ describe("Help page videos", () => {
   const videos = portal.videos || [];
   const bySlug = new Map(videos.map((video) => [video.slug, video]));
 
-  it("embeds all 23 YouTube videos and no local mp4s", () => {
-    expect(videos.length).toBe(23);
-    expect(Object.keys(YOUTUBE_IDS)).toHaveLength(23);
+  it("lists all 24 local help clips, including Add to Home Screen", () => {
+    expect(videos.length).toBe(24);
+    expect(HELP_SLUGS).toHaveLength(24);
     const catalog = html.slice(html.indexOf("var SCHEDI_HELP_VIDEOS"), html.indexOf("var SCHEDI_HELP_VIDEO_GROUPS"));
     for (const video of videos) {
-      expect(video.youtube, video.slug).toBe(YOUTUBE_IDS[video.slug]);
-      expect(video.youtube, video.slug).toMatch(/^[A-Za-z0-9_-]{6,}$/);
-      expect(BANNED_YOUTUBE_IDS, video.slug).not.toContain(video.youtube);
+      expect(video.file, video.slug).toBe(videoSrc(video.slug));
+      expect(video.file, video.slug).toMatch(/^\/assets\/help-videos\/[a-z0-9-]+\.mp4$/);
+      if (video.slug === "add-to-home-screen") {
+        expect(video.poster).toBeUndefined();
+      } else {
+        expect(video.poster, video.slug).toBe(`/assets/help-videos/${video.slug}.jpg`);
+      }
     }
-    expect(new Set(videos.map((video) => video.slug))).toEqual(new Set(Object.keys(YOUTUBE_IDS)));
-    expect(catalog).not.toMatch(/\.mp4/);
-    expect(catalog).not.toMatch(/poster/);
+    expect(new Set(videos.map((video) => video.slug))).toEqual(new Set(HELP_SLUGS));
+    expect(catalog).not.toMatch(/youtube/i);
     expect(catalog).not.toMatch(/\?v=/);
-    for (const id of BANNED_YOUTUBE_IDS) expect(catalog, id).not.toContain(id);
+    expect(bySlug.get("add-to-home-screen")).toMatchObject({
+      title: "Add Schedi to your Home Screen",
+      desc: "Install Schedi on your iPhone or Android home screen in seconds so your calendar and booking alerts are one tap away.",
+      file: "/assets/help-videos/add-to-home-screen.mp4",
+      aud: "owner",
+    });
+    const setup = portal.groups?.find((group) => group[0] === "Get set up");
+    expect(setup?.[1][0]).toBe("add-to-home-screen");
 
     const hq = readFileSync(new URL("../site/hq.html", import.meta.url), "utf8");
     const hqCatalog = hq.slice(hq.indexOf("var SCHEDI_HELP_VIDEOS"), hq.indexOf("var SCHEDI_HELP_VIDEO_GROUPS"));
-    const hqIds = [...hqCatalog.matchAll(/"youtube": "([^"]+)"/g)].map((match) => match[1]);
-    expect(hqIds).toHaveLength(20);
-    for (const id of hqIds) {
-      expect(Object.values(YOUTUBE_IDS), id).toContain(id);
-      expect(BANNED_YOUTUBE_IDS, id).not.toContain(id);
+    const hqFiles = [...hqCatalog.matchAll(/"file": "([^"]+)"/g)].map((match) => match[1]);
+    expect(hqFiles).toHaveLength(21);
+    expect(hqFiles[0]).toBe("/assets/help-videos/add-to-home-screen.mp4");
+    for (const file of hqFiles) {
+      expect(file).toMatch(/^\/assets\/help-videos\/[a-z0-9-]+\.mp4$/);
     }
-    expect(hqCatalog).not.toMatch(/\.mp4/);
-    expect(hq).toContain("https://www.youtube-nocookie.com/embed/");
+    expect(hqCatalog).not.toMatch(/youtube/i);
+    expect(hq).toContain("<video");
+    expect(hq).toContain('preload="metadata"');
+    expect(hq).not.toContain("youtube-nocookie.com");
   });
 
   it("renames the reports and time-off clips and adds the booking QR code", () => {
@@ -112,7 +116,7 @@ describe("Help page videos", () => {
     expect(bySlug.get("owner-21-booking-qr-code")).toMatchObject({
       title: "Booking QR code",
       desc: "How to show, generate, download or print, and save your booking QR code.",
-      youtube: "BCD73CkqOF4",
+      file: "/assets/help-videos/owner-21-booking-qr-code.mp4",
       aud: "owner",
     });
     const setup = portal.groups?.find((group) => group[0] === "Get set up");
@@ -121,7 +125,7 @@ describe("Help page videos", () => {
     expect(android).toMatchObject({
       title: "Booking alerts on Android (Chrome)",
       desc: "Turn on a pop-up in Chrome on Android when a booking comes in.",
-      youtube: "CpBaxKk6dLs",
+      file: "/assets/help-videos/owner-22-booking-alerts-android.mp4",
       aud: "owner",
     });
     expect(android?.kind).toBeUndefined();
@@ -133,49 +137,57 @@ describe("Help page videos", () => {
     for (const video of videos) expect(listed.has(video.slug), video.slug).toBe(true);
   });
 
-  it("sizes the portal player as a portrait 9:16 YouTube embed", () => {
+  it("sizes the portal player as a portrait 9:16 MP4", () => {
     const player = portal.player || "";
     expect(player).toContain('class="schedi-help-video-frame');
-    expect(player).toContain(`src="${embedUrl("F-mLaXTWN_E")}"`);
-    expect(player).toContain('title="How clients book"');
-    expect(player).toContain('loading="lazy"');
-    expect(player).toContain('allow="accelerometer; encrypted-media; picture-in-picture"');
-    expect(player).toContain("allowfullscreen");
-    expect(player).not.toContain("<video");
-    expect(player).not.toContain(".mp4");
+    expect(player).toContain("<video");
+    expect(player).toContain('controls');
+    expect(player).toContain("playsinline");
+    expect(player).toContain('preload="metadata"');
+    expect(player).toContain('src="/assets/help-videos/add-to-home-screen.mp4#t=0.1"');
+    expect(player).toContain('title="Add Schedi to your Home Screen"');
+    expect(player).not.toContain("<iframe");
+    expect(player).not.toContain("youtube-nocookie.com");
     expect(html).toContain("aspect-ratio: 9 / 16");
   });
 
-  it("embeds every public help clip from YouTube and keeps portrait markup", () => {
+  it("plays every public help clip from local MP4s and keeps portrait markup", () => {
     const page = MARKETING_PAGES.find((item) => item.path === "/help");
     const rendered = renderMarketingPage(page!);
-    const sources = rendered.match(/https:\/\/www\.youtube-nocookie\.com\/embed\/[^"']+/g) || [];
-    expect(sources).toHaveLength(23);
-    expect(new Set(sources)).toEqual(new Set(Object.values(YOUTUBE_IDS).map(embedUrl)));
-    expect(rendered).not.toMatch(/\.mp4/);
-    expect(rendered).not.toContain("<video");
-    expect(rendered).not.toContain("/assets/help-videos/");
-    for (const id of BANNED_YOUTUBE_IDS) expect(rendered, id).not.toContain(id);
+    const sources = rendered.match(/\/assets\/help-videos\/[a-z0-9-]+\.mp4(?:#t=0\.1)?/g) || [];
+    const uniqueFiles = new Set(sources.map((src) => src.replace(/#t=0\.1$/, "")));
+    expect(uniqueFiles).toEqual(new Set(HELP_SLUGS.map(videoSrc)));
+    expect(rendered.match(/<video\b/g) || []).toHaveLength(24);
+    expect(rendered).toContain("<video");
+    expect(rendered).toContain('controls');
+    expect(rendered).toContain("playsinline");
+    expect(rendered).toContain('preload="metadata"');
+    expect(rendered).not.toContain("youtube-nocookie.com");
+    expect(rendered).not.toContain("<iframe");
+    expect(rendered).toContain('id="add-to-home-screen"');
+    expect(rendered.indexOf('id="add-to-home-screen"')).toBeLessThan(rendered.indexOf('id="owner-01-create-your-page"'));
+    expect(rendered).toContain(">Add Schedi to your Home Screen<");
+    expect(rendered).toContain("Install Schedi on your iPhone or Android home screen in seconds so your calendar and booking alerts are one tap away.");
+    expect(rendered).toContain('src="/assets/help-videos/add-to-home-screen.mp4#t=0.1"');
+    expect(rendered).toContain('src="/assets/help-videos/owner-01-create-your-page.mp4"');
+    expect(rendered).toContain('poster="/assets/help-videos/owner-01-create-your-page.jpg"');
     expect(rendered).toContain(">Reports<");
     expect(rendered).toContain(">Time off and vacation<");
     expect(rendered).not.toContain("Appointments report");
     expect(rendered).not.toContain("Vacation and date blocks");
-    expect(rendered).toContain(`src="${embedUrl("8C3iOPUqtLI")}"`);
+    expect(rendered).toContain('src="/assets/help-videos/owner-20-booking-alerts-iphone.mp4"');
     expect(rendered).toContain('title="Booking alerts on iPhone"');
-    expect(rendered).toContain(`src="${embedUrl("CpBaxKk6dLs")}"`);
+    expect(rendered).toContain('src="/assets/help-videos/owner-22-booking-alerts-android.mp4"');
     expect(rendered).toContain("<strong>Booking alerts on Android (Chrome)</strong>. Turn on a pop-up in Chrome on Android when a booking comes in.");
     expect(rendered.indexOf("owner-22-booking-alerts-android")).toBeGreaterThan(rendered.indexOf("owner-20-booking-alerts-iphone"));
     expect(rendered.indexOf("owner-22-booking-alerts-android")).toBeLessThan(rendered.indexOf("owner-21-booking-qr-code"));
-    expect(rendered).toContain(`src="${embedUrl("BCD73CkqOF4")}"`);
+    expect(rendered).toContain('src="/assets/help-videos/owner-21-booking-qr-code.mp4"');
     expect(rendered).toContain("How to show, generate, download or print, and save your booking QR code.");
     expect(rendered).toContain("<strong>Booking alerts on iPhone</strong>. Turn on a pop-up on your iPhone when a booking comes in.");
     expect(rendered).toContain("<strong>Add a walk-in or phone booking</strong>. Log a walk-in or phone booking with the Walk-in toggle, saved-client suggest, open time slot, and payment status.");
     expect(rendered).toContain("<strong>Booking QR code</strong>. How to show, generate, download or print, and save your booking QR code.");
     expect(rendered).not.toMatch(/<\/strong> \./);
     expect(rendered).not.toMatch(/\(\d+:\d+\)/);
-    expect(rendered).toContain('loading="lazy"');
-    expect(rendered).toContain('allow="accelerometer; encrypted-media; picture-in-picture"');
-    expect(rendered).toContain("allowfullscreen");
     expect(rendered).toContain("aspect-ratio:9/16");
   });
 

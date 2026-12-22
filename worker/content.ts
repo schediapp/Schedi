@@ -144,30 +144,31 @@ const shareLink =
 const reminders =
   "Same-day reminder emails go to the client the morning of the appointment. They are on by default, and you pick the hour in the business's time zone. This is email, not a text message.";
 
-const HELP_VIDEOS: { slug: string; title: string; desc: string; youtube: string }[] = [
-  { slug: "owner-01-create-your-page", title: "Create your booking page", desc: "Sign up and get your booking page ready in a few minutes.", youtube: "5jqFWw_Njww" },
-  { slug: "owner-02-add-services", title: "Add your services", desc: "Add each service with its length and an optional price.", youtube: "4ZhfsYdFYI0" },
-  { slug: "owner-03-set-hours", title: "Set your hours", desc: "Pick the days you work and your open and close times.", youtube: "OPrv5NHjlBQ" },
-  { slug: "owner-04-payment-options", title: "Payment options", desc: "Turn on Cash App, Zelle, Venmo, or PayPal, or keep pay at appointment.", youtube: "3-VG-4Lj0Sk" },
-  { slug: "owner-05-share-booking-link", title: "Share your booking link", desc: "Copy or Share your link from the top of your portal. Open Public Page and Add to home screen are in More & settings.", youtube: "AqnT6IzHBDA" },
-  { slug: "owner-06-accept-booking-request", title: "Accept a booking request", desc: "On phones, each booking is a card. Tap Accept and it shows as Accepted.", youtube: "-0b0YbF_IQM" },
-  { slug: "owner-07-appointments-report", title: "Reports", desc: "See the last 7, 30, or 90 days or a custom range; export CSV or print.", youtube: "kIGsRajcGIE" },
-  { slug: "owner-08-add-manual-appointment", title: "Add a walk-in or phone booking", desc: "Log a walk-in or phone booking with the Walk-in toggle, saved-client suggest, open time slot, and payment status.", youtube: "pcpRcfC_fzk" },
-  { slug: "owner-09-mark-paid", title: "Mark an appointment paid", desc: "Tap Mark paid, pick how the client paid, and the booking turns green.", youtube: "mnR8HKGWjMU" },
-  { slug: "owner-10-reschedule", title: "Reschedule an appointment", desc: "Pick a new date and an open time slot, then tap Update Reservation.", youtube: "iGYcWapWtgk" },
-  { slug: "owner-11-cancel-appointment", title: "Cancel an appointment", desc: "Tap Cancel and confirm; the booking stays on your roster as Cancelled.", youtube: "XaDSbt_ZmCc" },
-  { slug: "owner-12-special-hours", title: "Special hours", desc: "Close or change your hours for one date without touching your weekly hours.", youtube: "a2mXKq1Wiyc" },
-  { slug: "owner-13-date-blocks", title: "Time off and vacation", desc: "Block a range of dates so clients cannot book them.", youtube: "JK8KGxU2LKo" },
-  { slug: "owner-14-email-confirmations", title: "Email confirmations and reminders", desc: "Set your Reply-To email, an extra note, and same-day reminder emails.", youtube: "Lv4AgUbAJ5k" },
-  { slug: "owner-15-recurring-visits-pro", title: "Recurring appointments", desc: "Let clients book weekly, every two weeks, or monthly. It stays off until you turn it on.", youtube: "Cc4Xj0neIS0" },
-  { slug: "owner-16-clients", title: "Clients list", desc: "Search, add, or remove clients. Clients added from a booking are labeled so you can tell.", youtube: "HSQCYOsfFew" },
-  { slug: "owner-17-import-clients-csv", title: "Import clients from CSV", desc: "Upload a CSV, match columns, preview, and import. Schedi never emails imports.", youtube: "xz-4TRvbn8g" },
-  { slug: "owner-18-compare-plans", title: "Compare plans", desc: "Open the plan chart from your Schedi subscription card to see what each plan includes.", youtube: "sGYxrCM-89g" },
-  { slug: "owner-19-roster-week-month", title: "Week and month roster", desc: "Switch to Week or Month, move with Previous, Next, or Today, tap a booking for details, and tap a busy day.", youtube: "BW8vpUKWi3w" },
-  { slug: "owner-20-booking-alerts-iphone", title: "Booking alerts on iPhone", desc: "Turn on a pop-up on your iPhone when a booking comes in.", youtube: "8C3iOPUqtLI" },
-  { slug: "owner-22-booking-alerts-android", title: "Booking alerts on Android (Chrome)", desc: "Turn on a pop-up in Chrome on Android when a booking comes in.", youtube: "CpBaxKk6dLs" },
-  { slug: "owner-21-booking-qr-code", title: "Booking QR code", desc: "How to show, generate, download or print, and save your booking QR code.", youtube: "BCD73CkqOF4" },
-  { slug: "client-booking-demo", title: "How clients book", desc: "Clients pick a service, a day and time, enter their info, and choose how to pay.", youtube: "F-mLaXTWN_E" },
+const HELP_VIDEOS: { slug: string; title: string; desc: string; file: string; poster?: string }[] = [
+  { slug: "add-to-home-screen", title: "Add Schedi to your Home Screen", desc: "Install Schedi on your iPhone or Android home screen in seconds so your calendar and booking alerts are one tap away.", file: "add-to-home-screen.mp4" },
+  { slug: "owner-01-create-your-page", title: "Create your booking page", desc: "Sign up and get your booking page ready in a few minutes.", file: "owner-01-create-your-page.mp4", poster: "owner-01-create-your-page.jpg" },
+  { slug: "owner-02-add-services", title: "Add your services", desc: "Add each service with its length and an optional price.", file: "owner-02-add-services.mp4", poster: "owner-02-add-services.jpg" },
+  { slug: "owner-03-set-hours", title: "Set your hours", desc: "Pick the days you work and your open and close times.", file: "owner-03-set-hours.mp4", poster: "owner-03-set-hours.jpg" },
+  { slug: "owner-04-payment-options", title: "Payment options", desc: "Turn on Cash App, Zelle, Venmo, or PayPal, or keep pay at appointment.", file: "owner-04-payment-options.mp4", poster: "owner-04-payment-options.jpg" },
+  { slug: "owner-05-share-booking-link", title: "Share your booking link", desc: "Copy or Share your link from the top of your portal. Open Public Page and Add to home screen are in More & settings.", file: "owner-05-share-booking-link.mp4", poster: "owner-05-share-booking-link.jpg" },
+  { slug: "owner-06-accept-booking-request", title: "Accept a booking request", desc: "On phones, each booking is a card. Tap Accept and it shows as Accepted.", file: "owner-06-accept-booking-request.mp4", poster: "owner-06-accept-booking-request.jpg" },
+  { slug: "owner-07-appointments-report", title: "Reports", desc: "See the last 7, 30, or 90 days or a custom range; export CSV or print.", file: "owner-07-appointments-report.mp4", poster: "owner-07-appointments-report.jpg" },
+  { slug: "owner-08-add-manual-appointment", title: "Add a walk-in or phone booking", desc: "Log a walk-in or phone booking with the Walk-in toggle, saved-client suggest, open time slot, and payment status.", file: "owner-08-add-manual-appointment.mp4", poster: "owner-08-add-manual-appointment.jpg" },
+  { slug: "owner-09-mark-paid", title: "Mark an appointment paid", desc: "Tap Mark paid, pick how the client paid, and the booking turns green.", file: "owner-09-mark-paid.mp4", poster: "owner-09-mark-paid.jpg" },
+  { slug: "owner-10-reschedule", title: "Reschedule an appointment", desc: "Pick a new date and an open time slot, then tap Update Reservation.", file: "owner-10-reschedule.mp4", poster: "owner-10-reschedule.jpg" },
+  { slug: "owner-11-cancel-appointment", title: "Cancel an appointment", desc: "Tap Cancel and confirm; the booking stays on your roster as Cancelled.", file: "owner-11-cancel-appointment.mp4", poster: "owner-11-cancel-appointment.jpg" },
+  { slug: "owner-12-special-hours", title: "Special hours", desc: "Close or change your hours for one date without touching your weekly hours.", file: "owner-12-special-hours.mp4", poster: "owner-12-special-hours.jpg" },
+  { slug: "owner-13-date-blocks", title: "Time off and vacation", desc: "Block a range of dates so clients cannot book them.", file: "owner-13-date-blocks.mp4", poster: "owner-13-date-blocks.jpg" },
+  { slug: "owner-14-email-confirmations", title: "Email confirmations and reminders", desc: "Set your Reply-To email, an extra note, and same-day reminder emails.", file: "owner-14-email-confirmations.mp4", poster: "owner-14-email-confirmations.jpg" },
+  { slug: "owner-15-recurring-visits-pro", title: "Recurring appointments", desc: "Let clients book weekly, every two weeks, or monthly. It stays off until you turn it on.", file: "owner-15-recurring-visits-pro.mp4", poster: "owner-15-recurring-visits-pro.jpg" },
+  { slug: "owner-16-clients", title: "Clients list", desc: "Search, add, or remove clients. Clients added from a booking are labeled so you can tell.", file: "owner-16-clients.mp4", poster: "owner-16-clients.jpg" },
+  { slug: "owner-17-import-clients-csv", title: "Import clients from CSV", desc: "Upload a CSV, match columns, preview, and import. Schedi never emails imports.", file: "owner-17-import-clients-csv.mp4", poster: "owner-17-import-clients-csv.jpg" },
+  { slug: "owner-18-compare-plans", title: "Compare plans", desc: "Open the plan chart from your Schedi subscription card to see what each plan includes.", file: "owner-18-compare-plans.mp4", poster: "owner-18-compare-plans.jpg" },
+  { slug: "owner-19-roster-week-month", title: "Week and month roster", desc: "Switch to Week or Month, move with Previous, Next, or Today, tap a booking for details, and tap a busy day.", file: "owner-19-roster-week-month.mp4", poster: "owner-19-roster-week-month.jpg" },
+  { slug: "owner-20-booking-alerts-iphone", title: "Booking alerts on iPhone", desc: "Turn on a pop-up on your iPhone when a booking comes in.", file: "owner-20-booking-alerts-iphone.mp4", poster: "owner-20-booking-alerts-iphone.jpg" },
+  { slug: "owner-22-booking-alerts-android", title: "Booking alerts on Android (Chrome)", desc: "Turn on a pop-up in Chrome on Android when a booking comes in.", file: "owner-22-booking-alerts-android.mp4", poster: "owner-22-booking-alerts-android.jpg" },
+  { slug: "owner-21-booking-qr-code", title: "Booking QR code", desc: "How to show, generate, download or print, and save your booking QR code.", file: "owner-21-booking-qr-code.mp4", poster: "owner-21-booking-qr-code.jpg" },
+  { slug: "client-booking-demo", title: "How clients book", desc: "Clients pick a service, a day and time, enter their info, and choose how to pay.", file: "client-booking-demo.mp4", poster: "client-booking-demo.jpg" },
 ];
 
 export const MARKETING_PAGES: MarketingPage[] = [
@@ -593,9 +594,10 @@ export function helpVideoFigcaption(title: string, dur: string, desc: string): s
   return `<strong>${safeTitle}</strong>${separator}${safeDesc}`;
 }
 
-function helpVideoEmbed(video: { title: string; youtube: string }): string {
-  const src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.youtube)}`;
-  return `<div class="schedi-help-video-frame"><iframe src="${escapeHtml(src)}" title="${escapeHtml(video.title)}" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>`;
+function helpVideoEmbed(video: { title: string; file: string; poster?: string }): string {
+  const src = `/assets/help-videos/${video.file}${video.poster ? "" : "#t=0.1"}`;
+  const poster = video.poster ? ` poster="/assets/help-videos/${escapeHtml(video.poster)}"` : "";
+  return `<div class="schedi-help-video-frame"><video controls playsinline preload="metadata"${poster} src="${escapeHtml(src)}" title="${escapeHtml(video.title)}"></video></div>`;
 }
 
 function helpVideosHtml(): string {

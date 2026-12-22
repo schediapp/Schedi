@@ -90,7 +90,7 @@ describe("public marketing routes", () => {
         if (!image.includes('class="hero"')) expect(image).toContain('loading="lazy"');
       }
       for (const video of html.match(/<video\b[^>]*>/g) ?? []) {
-        if (page.path === "/mobile") {
+        if (page.path === "/mobile" || page.path === "/help") {
           expect(video).toContain('preload="metadata"');
           expect(video).toContain("controls");
           expect(video).toContain("playsinline");
