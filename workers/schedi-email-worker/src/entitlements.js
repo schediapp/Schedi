@@ -133,6 +133,18 @@ export function applyOwnerEntitlementLock(incomingPub, storedPub, storedPriv) {
         ignored.push('services');
       }
     }
+
+    // Upcoming-appointment reminders are Starter and Pro only.
+    if (plan === 'free') {
+      if (pub.ownerRemindersEnabled === true && (storedPub || {}).ownerRemindersEnabled !== true) {
+        pub.ownerRemindersEnabled = false;
+        ignored.push('ownerRemindersEnabled');
+      }
+      if (pub.ownerReminderPush === true && (storedPub || {}).ownerReminderPush !== true) {
+        pub.ownerReminderPush = false;
+        ignored.push('ownerReminderPush');
+      }
+    }
   }
   if (SCHEDI_SQUARE_PUBLIC_ENABLED !== true && isObj(pub.paymentGateways) && pub.paymentGateways.square === true) {
     pub.paymentGateways = Object.assign({}, pub.paymentGateways, { square: false });

@@ -25,6 +25,7 @@ export const UPGRADE_META = {
   invoice: { targetPlan: "pro", price: 49, plans: ["free", "starter"] },
   waitlist: { targetPlan: "pro", price: 49, plans: ["free", "starter"] },
   route: { targetPlan: "pro", price: 49, plans: ["free", "starter"] },
+  owner_reminders: { targetPlan: "starter", price: 29, plans: ["free"] },
 } as const;
 
 export type UpgradeLocation = keyof typeof UPGRADE_META;
