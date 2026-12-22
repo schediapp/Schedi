@@ -19,6 +19,8 @@
  * Email dedup: booking.reminderSentAt OR bookingReminders sentAt/emailId
  * SMS reminder dedup: booking.smsReminderSentAt OR bookingReminders.smsReminderSentAt
  * SMS confirm dedup: bookingReminders.smsConfirmSentAt (same doc)
+ * Owner-notify stamps on bookingReminders (ownerNotify*) are not reminder markers.
+ * Reminders send only for accepted/confirmed/booked bookings, plus legacy empty status.
  */
 
 import { handleAuthRequest, saveOwnerSecret, authReady, readSession, readLogoWriteSession, passwordMatches } from './owner-auth.js';
@@ -52,6 +54,11 @@ import { handleBookingIcs, publicBusinessAddress, googleCalendarDatesParam } fro
 import { handleCalendarFeeds, handleCalendarBusy, handleOwnerFeed, syncAllCalendarFeeds } from './calendar-sync.js';
 import { handleBookingMailPost } from './booking-mail.js';
 import { rateLimitOk } from './rate-limit.js';
+import {
+  emailReminderAlreadySent,
+  smsReminderAlreadySent,
+  isReminderEligibleBooking,
+} from './reminders.js';
 import { handleTipsSubscribeHttp } from './tips-subscribe.js';
 import { handleOwnerBillingSchedule, ownerBillingScheduleAction, subscriptionScheduleFromStripe } from './owner-billing-schedule.js';
 import {
@@ -584,22 +591,6 @@ async function getReminderDoc(env, idToken, tenantId, bookingId) {
   return { exists: true, fields, error: false };
 }
 
-/** Email reminder already sent. Legacy docs (no smsReminderSentAt) still count. */
-function emailReminderAlreadySent(booking, rec) {
-  if (booking && booking.reminderSentAt) return true;
-  if (!rec || rec.error || !rec.exists) return false;
-  const f = rec.fields || {};
-  if (f.sentAt || f.emailId) return true;
-  if (!f.smsReminderSentAt && !f.smsConfirmSentAt) return true;
-  return false;
-}
-
-function smsReminderAlreadySent(booking, rec) {
-  if (booking && booking.smsReminderSentAt) return true;
-  if (rec && rec.exists && rec.fields && rec.fields.smsReminderSentAt) return true;
-  return false;
-}
-
 async function mergeReminderDoc(env, idToken, tenantId, booking, patch) {
   const url = reminderDocUrl(env, tenantId, booking.id);
   const admin = await adminAuthHeaders(env);
@@ -802,13 +793,6 @@ function tenantReminderHour(tenant) {
   return h;
 }
 
-function isCancelledBooking(booking) {
-  const status = String((booking && (booking.status || booking.state)) || '').toLowerCase();
-  if (status === 'cancelled' || status === 'canceled' || status === 'deleted') return true;
-  if (booking && booking.cancelled === true) return true;
-  return false;
-}
-
 function buildReminderEmail(tenant, booking) {
   const biz = (tenant && tenant.name) || 'your appointment';
   const service = (booking && booking.serviceName) || 'Appointment';
@@ -889,7 +873,7 @@ async function runSameDayReminders(env, opts) {
     const smsOn = tenantSmsEnabled(tenant);
     for (const booking of appts) {
       if (!booking || !booking.id) continue;
-      if (isCancelledBooking(booking)) {
+      if (!isReminderEligibleBooking(booking)) {
         skipped++;
         continue;
       }
