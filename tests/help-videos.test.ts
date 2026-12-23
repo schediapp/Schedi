@@ -43,8 +43,16 @@ const HELP_SLUGS = [
   "client-booking-demo",
 ] as const;
 
+function helpVideoBust(slug: string): string {
+  return slug.startsWith("owner-") ? "?v=16" : "";
+}
+
 function videoSrc(slug: string): string {
-  return `/assets/help-videos/${slug}.mp4`;
+  return `/assets/help-videos/${slug}.mp4${helpVideoBust(slug)}`;
+}
+
+function posterSrc(slug: string): string {
+  return `/assets/help-videos/${slug}.jpg${helpVideoBust(slug)}`;
 }
 
 function portalCatalog() {
@@ -75,16 +83,21 @@ describe("Help page videos", () => {
     const catalog = html.slice(html.indexOf("var SCHEDI_HELP_VIDEOS"), html.indexOf("var SCHEDI_HELP_VIDEO_GROUPS"));
     for (const video of videos) {
       expect(video.file, video.slug).toBe(videoSrc(video.slug));
-      expect(video.file, video.slug).toMatch(/^\/assets\/help-videos\/[a-z0-9-]+\.mp4$/);
+      expect(video.file, video.slug).toMatch(/^\/assets\/help-videos\/[a-z0-9-]+\.mp4(?:\?v=\d+)?$/);
       if (video.slug === "add-to-home-screen") {
         expect(video.poster).toBeUndefined();
       } else {
-        expect(video.poster, video.slug).toBe(`/assets/help-videos/${video.slug}.jpg`);
+        expect(video.poster, video.slug).toBe(posterSrc(video.slug));
       }
     }
     expect(new Set(videos.map((video) => video.slug))).toEqual(new Set(HELP_SLUGS));
     expect(catalog).not.toMatch(/youtube/i);
-    expect(catalog).not.toMatch(/\?v=/);
+    expect(catalog).toMatch(/\?v=16/);
+    expect(catalog).not.toMatch(/\?v=(?!16)\d+/);
+    expect(bySlug.get("client-booking-demo")?.file).toBe("/assets/help-videos/client-booking-demo.mp4");
+    expect(bySlug.get("client-booking-demo")?.poster).toBe("/assets/help-videos/client-booking-demo.jpg");
+    expect(html).toContain("/^\\/assets\\/help-videos\\/[a-z0-9-]+\\.mp4(?:\\?v=\\d+)?$/");
+    expect(html).toContain("/^\\/assets\\/help-videos\\/[a-z0-9-]+\\.jpg(?:\\?v=\\d+)?$/");
     expect(bySlug.get("add-to-home-screen")).toMatchObject({
       title: "Add Schedi to your Home Screen",
       desc: "Install Schedi on your iPhone or Android home screen in seconds so your calendar and booking alerts are one tap away.",
@@ -100,9 +113,15 @@ describe("Help page videos", () => {
     expect(hqFiles).toHaveLength(21);
     expect(hqFiles[0]).toBe("/assets/help-videos/add-to-home-screen.mp4");
     for (const file of hqFiles) {
-      expect(file).toMatch(/^\/assets\/help-videos\/[a-z0-9-]+\.mp4$/);
+      expect(file).toMatch(/^\/assets\/help-videos\/[a-z0-9-]+\.mp4(?:\?v=\d+)?$/);
+      if (file.includes("/owner-")) expect(file).toMatch(/\?v=16$/);
+      else expect(file).not.toMatch(/\?v=/);
     }
+    expect(hqCatalog).toMatch(/owner-01-create-your-page\.jpg\?v=16/);
+    expect(hqCatalog).toContain("/assets/help-videos/client-booking-demo.jpg");
     expect(hqCatalog).not.toMatch(/youtube/i);
+    expect(hq).toContain("/^\\/assets\\/help-videos\\/[a-z0-9-]+\\.mp4(?:\\?v=\\d+)?$/");
+    expect(hq).toContain("/^\\/assets\\/help-videos\\/[a-z0-9-]+\\.jpg(?:\\?v=\\d+)?$/");
     expect(hq).toContain("<video");
     expect(hq).toContain('preload="metadata"');
     expect(hq).not.toContain("youtube-nocookie.com");
@@ -116,7 +135,7 @@ describe("Help page videos", () => {
     expect(bySlug.get("owner-21-booking-qr-code")).toMatchObject({
       title: "Booking QR code",
       desc: "How to show, generate, download or print, and save your booking QR code.",
-      file: "/assets/help-videos/owner-21-booking-qr-code.mp4",
+      file: "/assets/help-videos/owner-21-booking-qr-code.mp4?v=16",
       aud: "owner",
     });
     const setup = portal.groups?.find((group) => group[0] === "Get set up");
@@ -125,7 +144,7 @@ describe("Help page videos", () => {
     expect(android).toMatchObject({
       title: "Booking alerts on Android (Chrome)",
       desc: "Turn on a pop-up in Chrome on Android when a booking comes in.",
-      file: "/assets/help-videos/owner-22-booking-alerts-android.mp4",
+      file: "/assets/help-videos/owner-22-booking-alerts-android.mp4?v=16",
       aud: "owner",
     });
     expect(android?.kind).toBeUndefined();
@@ -154,7 +173,7 @@ describe("Help page videos", () => {
   it("plays every public help clip from local MP4s and keeps portrait markup", () => {
     const page = MARKETING_PAGES.find((item) => item.path === "/help");
     const rendered = renderMarketingPage(page!);
-    const sources = rendered.match(/\/assets\/help-videos\/[a-z0-9-]+\.mp4(?:#t=0\.1)?/g) || [];
+    const sources = rendered.match(/\/assets\/help-videos\/[a-z0-9-]+\.mp4(?:\?v=\d+)?(?:#t=0\.1)?/g) || [];
     const uniqueFiles = new Set(sources.map((src) => src.replace(/#t=0\.1$/, "")));
     expect(uniqueFiles).toEqual(new Set(HELP_SLUGS.map(videoSrc)));
     expect(rendered.match(/<video\b/g) || []).toHaveLength(24);
@@ -169,19 +188,23 @@ describe("Help page videos", () => {
     expect(rendered).toContain(">Add Schedi to your Home Screen<");
     expect(rendered).toContain("Install Schedi on your iPhone or Android home screen in seconds so your calendar and booking alerts are one tap away.");
     expect(rendered).toContain('src="/assets/help-videos/add-to-home-screen.mp4#t=0.1"');
-    expect(rendered).toContain('src="/assets/help-videos/owner-01-create-your-page.mp4"');
-    expect(rendered).toContain('poster="/assets/help-videos/owner-01-create-your-page.jpg"');
+    expect(rendered).toContain('src="/assets/help-videos/owner-01-create-your-page.mp4?v=16"');
+    expect(rendered).toContain('poster="/assets/help-videos/owner-01-create-your-page.jpg?v=16"');
+    expect(rendered).toContain('src="/assets/help-videos/client-booking-demo.mp4"');
+    expect(rendered).toContain('poster="/assets/help-videos/client-booking-demo.jpg"');
+    expect(rendered).not.toContain("client-booking-demo.mp4?v=");
+    expect(rendered).not.toContain("add-to-home-screen.mp4?v=");
     expect(rendered).toContain(">Reports<");
     expect(rendered).toContain(">Time off and vacation<");
     expect(rendered).not.toContain("Appointments report");
     expect(rendered).not.toContain("Vacation and date blocks");
-    expect(rendered).toContain('src="/assets/help-videos/owner-20-booking-alerts-iphone.mp4"');
+    expect(rendered).toContain('src="/assets/help-videos/owner-20-booking-alerts-iphone.mp4?v=16"');
     expect(rendered).toContain('title="Booking alerts on iPhone"');
-    expect(rendered).toContain('src="/assets/help-videos/owner-22-booking-alerts-android.mp4"');
+    expect(rendered).toContain('src="/assets/help-videos/owner-22-booking-alerts-android.mp4?v=16"');
     expect(rendered).toContain("<strong>Booking alerts on Android (Chrome)</strong>. Turn on a pop-up in Chrome on Android when a booking comes in.");
     expect(rendered.indexOf("owner-22-booking-alerts-android")).toBeGreaterThan(rendered.indexOf("owner-20-booking-alerts-iphone"));
     expect(rendered.indexOf("owner-22-booking-alerts-android")).toBeLessThan(rendered.indexOf("owner-21-booking-qr-code"));
-    expect(rendered).toContain('src="/assets/help-videos/owner-21-booking-qr-code.mp4"');
+    expect(rendered).toContain('src="/assets/help-videos/owner-21-booking-qr-code.mp4?v=16"');
     expect(rendered).toContain("How to show, generate, download or print, and save your booking QR code.");
     expect(rendered).toContain("<strong>Booking alerts on iPhone</strong>. Turn on a pop-up on your iPhone when a booking comes in.");
     expect(rendered).toContain("<strong>Add a walk-in or phone booking</strong>. Log a walk-in or phone booking with the Walk-in toggle, saved-client suggest, open time slot, and payment status.");
@@ -201,5 +224,16 @@ describe("Help page videos", () => {
     expect(helpVideoFigcaption("Booking QR code", "0:25", "Save your code.")).toBe(
       "<strong>Booking QR code</strong> (0:25). Save your code.",
     );
+  });
+
+  it("records the re-shot owner poster durations in the help-video manifest", () => {
+    const manifest = JSON.parse(readFileSync(new URL("../site/assets/help-videos/manifest.json", import.meta.url), "utf8")) as {
+      slug: string;
+      duration: number;
+    }[];
+    const byManifestSlug = new Map(manifest.map((entry) => [entry.slug, entry]));
+    expect(byManifestSlug.get("owner-01-create-your-page")?.duration).toBe(22.6);
+    expect(byManifestSlug.get("owner-15-recurring-visits-pro")?.duration).toBe(23.7);
+    expect(manifest.filter((entry) => entry.slug.startsWith("owner-"))).toHaveLength(22);
   });
 });

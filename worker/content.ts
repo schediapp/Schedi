@@ -171,6 +171,13 @@ const HELP_VIDEOS: { slug: string; title: string; desc: string; file: string; po
   { slug: "client-booking-demo", title: "How clients book", desc: "Clients pick a service, a day and time, enter their info, and choose how to pay.", file: "client-booking-demo.mp4", poster: "client-booking-demo.jpg" },
 ];
 
+const OWNER_HELP_VIDEO_CACHE_BUST = "16";
+
+function helpVideoAssetUrl(name: string): string {
+  const bust = name.startsWith("owner-") ? `?v=${OWNER_HELP_VIDEO_CACHE_BUST}` : "";
+  return `/assets/help-videos/${name}${bust}`;
+}
+
 export const MARKETING_PAGES: MarketingPage[] = [
   {
     path: "/",
@@ -595,8 +602,9 @@ export function helpVideoFigcaption(title: string, dur: string, desc: string): s
 }
 
 function helpVideoEmbed(video: { title: string; file: string; poster?: string }): string {
-  const src = `/assets/help-videos/${video.file}${video.poster ? "" : "#t=0.1"}`;
-  const poster = video.poster ? ` poster="/assets/help-videos/${escapeHtml(video.poster)}"` : "";
+  const fileUrl = helpVideoAssetUrl(video.file);
+  const src = `${fileUrl}${video.poster ? "" : "#t=0.1"}`;
+  const poster = video.poster ? ` poster="${escapeHtml(helpVideoAssetUrl(video.poster))}"` : "";
   return `<div class="schedi-help-video-frame"><video controls playsinline preload="metadata"${poster} src="${escapeHtml(src)}" title="${escapeHtml(video.title)}"></video></div>`;
 }
 

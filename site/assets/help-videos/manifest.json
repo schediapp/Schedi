@@ -1,0 +1,209 @@
+[
+  {
+    "slug": "client-booking-demo",
+    "file": "client-booking-demo.mp4",
+    "poster": "client-booking-demo.jpg",
+    "title": "How clients book",
+    "description": "Clients pick a service, a day and time, enter their info, choose how to pay, and send the request.",
+    "duration": 30.4,
+    "audience": "client"
+  },
+  {
+    "slug": "owner-01-create-your-page",
+    "file": "owner-01-create-your-page.mp4",
+    "poster": "owner-01-create-your-page.jpg",
+    "title": "Create your booking page",
+    "description": "Sign up, get your free page, and compare Free, Starter, and Pro.",
+    "duration": 22.6,
+    "audience": "owner"
+  },
+  {
+    "slug": "owner-02-add-services",
+    "file": "owner-02-add-services.mp4",
+    "poster": "owner-02-add-services.jpg",
+    "title": "Add your services",
+    "description": "Open More, then Services. Tap Add service, set the length, an optional price, and an icon.",
+    "duration": 25.2,
+    "audience": "owner"
+  },
+  {
+    "slug": "owner-03-set-hours",
+    "file": "owner-03-set-hours.mp4",
+    "poster": "owner-03-set-hours.jpg",
+    "title": "Set your hours",
+    "description": "Open a day, type your times, use Copy to for other days, set a break after appointments, and save.",
+    "duration": 26.1,
+    "audience": "owner"
+  },
+  {
+    "slug": "owner-04-payment-options",
+    "file": "owner-04-payment-options.mp4",
+    "poster": "owner-04-payment-options.jpg",
+    "title": "Payment options",
+    "description": "Turn on Cash App, Zelle, Venmo, or PayPal, keep Pay at Appointment, and on Pro pick which methods take a deposit.",
+    "duration": 27.3,
+    "audience": "owner"
+  },
+  {
+    "slug": "owner-05-share-booking-link",
+    "file": "owner-05-share-booking-link.mp4",
+    "poster": "owner-05-share-booking-link.jpg",
+    "title": "Share your booking link",
+    "description": "Tap Copy booking link on your Agenda, check your page in Business profile, or show your QR code.",
+    "duration": 20.0,
+    "audience": "owner"
+  },
+  {
+    "slug": "owner-06-accept-booking-request",
+    "file": "owner-06-accept-booking-request.mp4",
+    "poster": "owner-06-accept-booking-request.jpg",
+    "title": "Accept a booking request",
+    "description": "A request pops up with Booking alerts on. Tap Accept, or Decline and confirm (Starter and Pro).",
+    "duration": 20.0,
+    "audience": "owner"
+  },
+  {
+    "slug": "owner-07-appointments-report",
+    "file": "owner-07-appointments-report.mp4",
+    "poster": "owner-07-appointments-report.jpg",
+    "title": "Reports",
+    "description": "See the last 7, 30, or 90 days or a custom range; export CSV or print.",
+    "duration": 22.3,
+    "audience": "owner"
+  },
+  {
+    "slug": "owner-08-add-manual-appointment",
+    "file": "owner-08-add-manual-appointment.mp4",
+    "poster": "owner-08-add-manual-appointment.jpg",
+    "title": "Add a walk-in or phone booking",
+    "description": "Tap +, pick Walk-in or Appointment, choose a saved client, the service, and how they paid.",
+    "duration": 22.0,
+    "audience": "owner"
+  },
+  {
+    "slug": "owner-09-mark-paid",
+    "file": "owner-09-mark-paid.mp4",
+    "poster": "owner-09-mark-paid.jpg",
+    "title": "Mark an appointment paid",
+    "description": "Open Calendar, tap Mark paid, pick how the client paid, and the booking shows Paid.",
+    "duration": 20.0,
+    "audience": "owner"
+  },
+  {
+    "slug": "owner-10-reschedule",
+    "file": "owner-10-reschedule.mp4",
+    "poster": "owner-10-reschedule.jpg",
+    "title": "Reschedule an appointment",
+    "description": "Tap the booking menu, then Reschedule. Pick a new date and an open time, then Update Reservation.",
+    "duration": 20.0,
+    "audience": "owner"
+  },
+  {
+    "slug": "owner-11-cancel-appointment",
+    "file": "owner-11-cancel-appointment.mp4",
+    "poster": "owner-11-cancel-appointment.jpg",
+    "title": "Cancel an appointment",
+    "description": "Tap the booking menu, then Cancel, and confirm. It stays on your calendar as Cancelled.",
+    "duration": 20.0,
+    "audience": "owner"
+  },
+  {
+    "slug": "owner-12-special-hours",
+    "file": "owner-12-special-hours.mp4",
+    "poster": "owner-12-special-hours.jpg",
+    "title": "Special hours",
+    "description": "Tap a date on the Special hours and time off calendar to set custom hours for that day.",
+    "duration": 21.8,
+    "audience": "owner"
+  },
+  {
+    "slug": "owner-13-date-blocks",
+    "file": "owner-13-date-blocks.mp4",
+    "poster": "owner-13-date-blocks.jpg",
+    "title": "Time off and vacation",
+    "description": "Drag across days on the Special hours and time off calendar to close them.",
+    "duration": 22.1,
+    "audience": "owner"
+  },
+  {
+    "slug": "owner-14-email-confirmations",
+    "file": "owner-14-email-confirmations.mp4",
+    "poster": "owner-14-email-confirmations.jpg",
+    "title": "Email confirmations and reminders",
+    "description": "Set your Reply-to email, an extra note, and same-day reminders, then preview the email.",
+    "duration": 21.4,
+    "audience": "owner"
+  },
+  {
+    "slug": "owner-15-recurring-visits-pro",
+    "file": "owner-15-recurring-visits-pro.mp4",
+    "poster": "owner-15-recurring-visits-pro.jpg",
+    "title": "Recurring appointments (Pro)",
+    "description": "On Pro, allow recurring appointments, or add a Recurring series yourself. Off until you turn it on.",
+    "duration": 23.7,
+    "audience": "owner"
+  },
+  {
+    "slug": "owner-16-clients",
+    "file": "owner-16-clients.mp4",
+    "poster": "owner-16-clients.jpg",
+    "title": "Clients list",
+    "description": "Sort, filter by payment method or walk-ins, edit notes, see visit history, and export clients CSV.",
+    "duration": 23.0,
+    "audience": "owner"
+  },
+  {
+    "slug": "owner-17-import-clients-csv",
+    "file": "owner-17-import-clients-csv.mp4",
+    "poster": "owner-17-import-clients-csv.jpg",
+    "title": "Import clients from CSV",
+    "description": "Upload a CSV, match columns, preview, and import. Schedi never emails imports.",
+    "duration": 20.0,
+    "audience": "owner"
+  },
+  {
+    "slug": "owner-18-compare-plans",
+    "file": "owner-18-compare-plans.mp4",
+    "poster": "owner-18-compare-plans.jpg",
+    "title": "Compare Plans",
+    "description": "Open More, then Subscription, and tap Compare Plans to see Free, Starter, and Pro.",
+    "duration": 20.0,
+    "audience": "owner"
+  },
+  {
+    "slug": "owner-19-roster-week-month",
+    "file": "owner-19-roster-week-month.mp4",
+    "poster": "owner-19-roster-week-month.jpg",
+    "title": "Week and month calendar",
+    "description": "Open Calendar, switch to Week or Month, move with Previous, Next, or Today, and tap a booking or a busy day.",
+    "duration": 22.3,
+    "audience": "owner"
+  },
+  {
+    "slug": "owner-20-booking-alerts-iphone",
+    "file": "owner-20-booking-alerts-iphone.mp4",
+    "poster": "owner-20-booking-alerts-iphone.jpg",
+    "title": "Booking alerts on iPhone",
+    "description": "Add Schedi to your Home Screen, tap the bell, turn on Booking alerts, and tap Allow.",
+    "duration": 29.6,
+    "audience": "owner"
+  },
+  {
+    "slug": "owner-21-booking-qr-code",
+    "file": "owner-21-booking-qr-code.mp4",
+    "poster": "owner-21-booking-qr-code.jpg",
+    "title": "Booking QR code",
+    "description": "Tap Show QR code, generate one from your booking link, then download, print, or save it.",
+    "duration": 20.0,
+    "audience": "owner"
+  },
+  {
+    "slug": "owner-22-booking-alerts-android",
+    "file": "owner-22-booking-alerts-android.mp4",
+    "poster": "owner-22-booking-alerts-android.jpg",
+    "title": "Booking alerts on Android",
+    "description": "Open Schedi in Chrome, sign in, tap the bell, turn on Booking alerts, and tap Allow.",
+    "duration": 29.4,
+    "audience": "owner"
+  }
+]
