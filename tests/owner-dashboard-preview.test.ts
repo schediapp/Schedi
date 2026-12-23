@@ -6611,9 +6611,8 @@ describe.skipIf(!chrome)("classic owner roster icons", () => {
       const demo = await open(`http://127.0.0.1:${port}/portal-preview`);
       expect(demo?.headers()["content-security-policy"]).toBe(policy);
       await page.waitForFunction(() => {
-        const row = document.querySelector("#tenantRosterTableBody .sd-pay svg, #schediTodaySchedule .sd-pay svg");
-        const box = row?.getBoundingClientRect();
-        return document.body.classList.contains("schedi-newdash") && !!box && box.width > 0;
+        const rows = [...document.querySelectorAll("#tenantRosterTableBody .sd-pay svg, #schediTodaySchedule .sd-pay svg")];
+        return document.body.classList.contains("schedi-newdash") && rows.some((row) => row.getBoundingClientRect().width > 0);
       }, { timeout: 20000 });
       const preview = await page.evaluate(() => {
         const nodes = [...document.querySelectorAll("#rosterPayFilter svg, #tenantRosterTableBody svg, #schediTodaySchedule .sd-pay svg, #schediTodaySchedule .sd-svc-mark svg")] as SVGElement[];
