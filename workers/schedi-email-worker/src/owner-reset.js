@@ -96,8 +96,16 @@ async function resolveOwnerRecords(env, identifier, deps) {
     const first = raw.split(/[/?#]/)[0];
     const id = safeTenantId(first) || safeTenantId(first.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''));
     if (!id) return [];
-    const rec = await readJson(env.AUTH_KV, 'tenant:' + id);
-    if (rec && rec.hash && rec.email && rec.email.indexOf('@') > 0) out.push({ tenantId: id, email: rec.email });
+    let tenantId = id;
+    let rec = await readJson(env.AUTH_KV, 'tenant:' + tenantId);
+    if ((!rec || !rec.hash) && deps && typeof deps.resolveTenantId === 'function') {
+      const resolved = await deps.resolveTenantId(id).catch(() => '');
+      if (resolved) {
+        tenantId = resolved;
+        rec = await readJson(env.AUTH_KV, 'tenant:' + tenantId);
+      }
+    }
+    if (rec && rec.hash && rec.email && rec.email.indexOf('@') > 0) out.push({ tenantId: tenantId, email: rec.email });
   }
   return out;
 }
@@ -166,14 +174,15 @@ function para(html) {
 
 export function buildResetEmail(info) {
   const business = info.businessName || info.tenantId;
+  const publicSlug = info.slug || info.tenantId;
   const url = info.resetUrl;
   const subject = 'Reset your Schedi password';
   const text = 'Reset your Schedi password\n\n'
-    + 'Someone asked to reset the Business Portal password for ' + business + ' (schedi.app/' + info.tenantId + ').\n\n'
+    + 'Someone asked to reset the Business Portal password for ' + business + ' (schedi.app/' + publicSlug + ').\n\n'
     + 'Set a new password here (works once, for 60 minutes):\n' + url + '\n\n'
     + 'If you did not ask for this, ignore this email. Your password stays the same.\n\n'
     + '— Schedi\n' + RESET_REPLY_TO;
-  const body = para('Someone asked to reset the Business Portal password for <strong style="color:#ffffff;">' + esc(business) + '</strong> <span style="color:#94a3b8;">(schedi.app/' + esc(info.tenantId) + ')</span>.')
+  const body = para('Someone asked to reset the Business Portal password for <strong style="color:#ffffff;">' + esc(business) + '</strong> <span style="color:#94a3b8;">(schedi.app/' + esc(publicSlug) + ')</span>.')
     + '<tr><td align="center" style="padding:22px 28px 6px;">'
     + '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>'
     + '<td align="center" bgcolor="#059669" style="background-color:#059669;border-radius:14px;">'
@@ -188,15 +197,16 @@ export function buildResetEmail(info) {
 
 export function buildChangedEmail(info) {
   const business = info.businessName || info.tenantId;
+  const publicSlug = info.slug || info.tenantId;
   const when = info.whenLabel;
   const how = info.how === 'reset' ? 'with a reset link' : 'from the Business Portal';
   const subject = 'Your Schedi password was changed';
   const text = 'Your Schedi password was changed\n\n'
-    + 'The Business Portal password for ' + business + ' (schedi.app/' + info.tenantId + ') was changed ' + how + ' on ' + when + '.\n'
+    + 'The Business Portal password for ' + business + ' (schedi.app/' + publicSlug + ') was changed ' + how + ' on ' + when + '.\n'
     + 'Other signed-in sessions were signed out.\n\n'
     + 'If this was not you, reset your password now at https://schedi.app/login (Forgot Password?) and reply to this email.\n\n'
     + '— Schedi\n' + RESET_REPLY_TO;
-  const body = para('The Business Portal password for <strong style="color:#ffffff;">' + esc(business) + '</strong> <span style="color:#94a3b8;">(schedi.app/' + esc(info.tenantId) + ')</span> was changed ' + esc(how) + ' on <strong style="color:#ffffff;">' + esc(when) + '</strong>.')
+  const body = para('The Business Portal password for <strong style="color:#ffffff;">' + esc(business) + '</strong> <span style="color:#94a3b8;">(schedi.app/' + esc(publicSlug) + ')</span> was changed ' + esc(how) + ' on <strong style="color:#ffffff;">' + esc(when) + '</strong>.')
     + para('<span style="font-size:13px;color:#94a3b8;">Other signed-in sessions were signed out.</span>')
     + para('<div style="padding:12px 14px;border-radius:10px;background-color:#111c33;border:1px solid #334155;font-size:13px;color:#cbd5e1;">If this was not you, reset your password now from the <a href="https://schedi.app/login" style="color:#34d399;font-weight:700;">Business Portal</a> (Forgot Password?) and reply to this email.</div>');
   const html = emailShell({ headline: 'Password changed', sub: 'Business Portal · ' + business, bodyHtml: body });
@@ -239,9 +249,13 @@ async function sendMail(env, deps, to, msg) {
 async function tenantInfo(env, deps, tenantId) {
   try {
     const t = deps.getTenantBasics ? await deps.getTenantBasics(env, tenantId) : null;
-    return { name: (t && t.name) || tenantId, timezone: (t && (t.timezone || t.timeZone)) || 'America/New_York' };
+    return {
+      name: (t && t.name) || tenantId,
+      timezone: (t && (t.timezone || t.timeZone)) || 'America/New_York',
+      slug: (t && (t.slug || t.id)) || tenantId,
+    };
   } catch (e) {
-    return { name: tenantId, timezone: 'America/New_York' };
+    return { name: tenantId, timezone: 'America/New_York', slug: tenantId };
   }
 }
 
@@ -257,6 +271,7 @@ async function issueReset(env, deps, origin, rec) {
   const info = await tenantInfo(env, deps, rec.tenantId);
   const msg = buildResetEmail({
     tenantId: rec.tenantId,
+    slug: info.slug || rec.tenantId,
     businessName: info.name,
     resetUrl: resetBaseUrl(origin, deps) + '/reset?t=' + token,
   });
@@ -313,7 +328,7 @@ export async function handleOwnerResetRequest(request, env, origin, path, json, 
     const found = await lookupResetToken(env, body.token);
     if (!found) return json({ ok: true, valid: false }, 200, origin);
     const info = await tenantInfo(env, deps, found.rec.tenantId);
-    return json({ ok: true, valid: true, business: info.name, slug: found.rec.tenantId }, 200, origin);
+    return json({ ok: true, valid: true, business: info.name, slug: info.slug || found.rec.tenantId }, 200, origin);
   }
 
   if (path === '/auth/reset') {
@@ -332,7 +347,7 @@ export async function handleOwnerResetRequest(request, env, origin, path, json, 
     const after = (async () => {
       try { await revokeOwnerSessions(env, found.rec.tenantId, ''); } catch (e) {}
       const info = await tenantInfo(env, deps, found.rec.tenantId);
-      await sendMail(env, deps, found.rec.email, buildChangedEmail({ tenantId: found.rec.tenantId, businessName: info.name, how: 'reset', whenLabel: whenLabel(info.timezone) })).catch(() => null);
+      await sendMail(env, deps, found.rec.email, buildChangedEmail({ tenantId: found.rec.tenantId, slug: info.slug || found.rec.tenantId, businessName: info.name, how: 'reset', whenLabel: whenLabel(info.timezone) })).catch(() => null);
     })();
     if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(after); else await after;
     return json({ ok: true }, 200, origin);
@@ -362,7 +377,7 @@ export async function handleOwnerResetRequest(request, env, origin, path, json, 
     const after = (async () => {
       try { await revokeOwnerSessions(env, session.tenantId, freshSession); } catch (e) {}
       const info = await tenantInfo(env, deps, session.tenantId);
-      await sendMail(env, deps, owner.email, buildChangedEmail({ tenantId: session.tenantId, businessName: info.name, how: 'change', whenLabel: whenLabel(info.timezone) })).catch(() => null);
+      await sendMail(env, deps, owner.email, buildChangedEmail({ tenantId: session.tenantId, slug: info.slug || session.tenantId, businessName: info.name, how: 'change', whenLabel: whenLabel(info.timezone) })).catch(() => null);
     })();
     if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(after); else await after;
     return json({ ok: true, session: freshSession }, 200, origin);

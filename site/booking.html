@@ -4416,7 +4416,7 @@ function paintBizHeader() {
             // and share sheets opened a Google search of the business name. Always use the
             // stored tenant slug on schedi.app. Share url only — a title/text of the
             // business name is what iOS turns into a Google search.
-            var slug = String((tenantData && tenantData.slug) || '').trim();
+            var slug = String((tenantData && (tenantData.slug || tenantData.id)) || '').trim();
             while (slug.charAt(0) === '/') slug = slug.slice(1);
             while (slug.length && slug.charAt(slug.length - 1) === '/') slug = slug.slice(0, -1);
             var bookingUrl = 'https://schedi.app/' + slug + '/';

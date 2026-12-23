@@ -2793,7 +2793,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 <div>
                     <label class="block font-semibold text-slate-300 mb-1">URL Slug *</label>
                     <input type="text" id="editTenantSlug" required placeholder="vance-dental" class="w-full px-3 py-2 rounded-xl glass-input font-mono">
-                    <p class="text-[10px] text-slate-500 mt-1">Changing the slug updates the public booking URL. The old <span class="font-mono">/old-slug/</span> path will stop working (no redirect).</p>
+                    <p class="text-[10px] text-slate-500 mt-1">Changing the slug updates the public booking URL. The old <span class="font-mono">/old-slug/</span> path redirects to the new one. The internal business id stays the same.</p>
                 </div>
                 
                 <div class="grid grid-cols-2 gap-3">
@@ -4271,7 +4271,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                     if (!schediAuthSession()) {
                         loadedTenants.forEach(function (t) {
                             if (!t) return;
-                            var slugMatch = managedKeep && ((t.slug && String(t.slug).toLowerCase() === managedKeep.slug) || (t.id && String(t.id).toLowerCase() === managedKeep.slug));
+                            var slugMatch = managedKeep && tenantClaimsPublicSlug(t, managedKeep.slug);
                             t.publicSlots = (t.publicSlots && t.publicSlots.length) ? t.publicSlots : (t.appointments || []).map(publicSlotFromAppointment).filter(Boolean);
                             t.appointments = [];
                             t._privateBookingsLoaded = false;
@@ -6468,25 +6468,6 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             }
         }
 
-        async function schediRenameOwnerSecret(fromId, toId) {
-            if (!fromId || !toId || fromId === toId) return { ok: true };
-            var session = schediAuthSession();
-            if (!session) return { ok: false, error: 'Sign in again before changing the business URL.' };
-            try {
-                var res = await fetch('https://schedi.app/auth/rename', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ session: session, fromId: fromId, toId: toId })
-                });
-                var data = {};
-                try { data = await res.json(); } catch (err) { data = {}; }
-                if (!res.ok || !data.ok) return { ok: false, error: 'Could not move the owner login to the new URL.' };
-                return { ok: true };
-            } catch (err) {
-                return { ok: false, error: 'Could not reach the login service.' };
-            }
-        }
-
         function showSignupPage() {
             platformState.currentMode = 'signup';
             var ag = hqSectionEl();
@@ -6593,12 +6574,75 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             }
         };
 
+        function tenantPreviousSlugs(tenant) {
+            var raw = tenant && tenant.previousSlugs;
+            if (!Array.isArray(raw)) return [];
+            var out = [];
+            for (var i = 0; i < raw.length; i++) {
+                var item = String(raw[i] || '').trim().toLowerCase();
+                if (item && out.indexOf(item) === -1) out.push(item);
+            }
+            return out;
+        }
+
+        function tenantClaimsPublicSlug(tenant, slug) {
+            if (!tenant || !slug) return false;
+            var s = String(slug).toLowerCase();
+            if (tenant.slug && String(tenant.slug).toLowerCase() === s) return true;
+            if (tenant.id && String(tenant.id).toLowerCase() === s) return true;
+            return tenantPreviousSlugs(tenant).indexOf(s) !== -1;
+        }
+
         function findTenantBySlug(slug) {
             if (!slug) return null;
             var s = String(slug).toLowerCase();
-            return platformState.tenants.find(function (t) {
-                return (t.slug && t.slug.toLowerCase() === s) || (t.id && t.id.toLowerCase() === s);
-            }) || null;
+            var tenants = platformState.tenants || [];
+            var byId = tenants.find(function (t) { return t && t.id && String(t.id).toLowerCase() === s; });
+            if (byId) return byId;
+            var bySlug = tenants.find(function (t) { return t && t.slug && String(t.slug).toLowerCase() === s; });
+            if (bySlug) return bySlug;
+            return tenants.find(function (t) { return tenantPreviousSlugs(t).indexOf(s) !== -1; }) || null;
+        }
+
+        function redirectPreviousPublicSlug(tenant, pathSlug) {
+            if (!tenant || !pathSlug) return false;
+            var current = String(tenant.slug || tenant.id || '').trim().toLowerCase();
+            var want = String(pathSlug).toLowerCase();
+            if (!current || current === want) return false;
+            if (tenant.id && String(tenant.id).toLowerCase() === want) return false;
+            if (tenantPreviousSlugs(tenant).indexOf(want) === -1) return false;
+            try {
+                var parts = (window.location.pathname || '/').split('/');
+                for (var i = 0; i < parts.length; i++) {
+                    if (parts[i]) { parts[i] = current; break; }
+                }
+                window.location.replace(parts.join('/') + (window.location.search || '') + (window.location.hash || ''));
+                return true;
+            } catch (err) {
+                return false;
+            }
+        }
+
+        function applyBusinessSlugChange(tenant, newSlug) {
+            if (!tenant) return tenant;
+            var next = String(newSlug || '').trim().toLowerCase();
+            var oldSlug = String(tenant.slug || tenant.id || '').trim().toLowerCase();
+            var previous = tenantPreviousSlugs(tenant);
+            if (oldSlug && oldSlug !== next && previous.indexOf(oldSlug) === -1) previous.push(oldSlug);
+            previous = previous.filter(function (item) {
+                return item && item !== next;
+            });
+            if (previous.length > 12) previous = previous.slice(previous.length - 12);
+            tenant.slug = next;
+            tenant.previousSlugs = previous;
+            return tenant;
+        }
+
+        function slugSaveErrorMessage(code) {
+            if (code === 'slug_taken') return 'That URL slug is already in use by another business.';
+            if (code === 'reserved_slug') return 'That URL slug is reserved. Choose another.';
+            if (code === 'invalid_slug') return 'Slug must be 2-41 characters: lowercase letters, numbers and hyphens only.';
+            return code ? String(code) : '';
         }
 
 
@@ -7092,12 +7136,15 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             } catch (payBannerErr) {}
             var manageRoute = getManageRouteFromPath();
             if (manageRoute) {
+                var manageTenant = findTenantBySlug(manageRoute.slug);
+                if (manageTenant && redirectPreviousPublicSlug(manageTenant, manageRoute.slug)) return true;
                 enterPublicManageMode(manageRoute, opts);
                 return true;
             }
             var slug = getPublicSlugFromPath();
             if (!slug) return false;
             var tenant = findTenantBySlug(slug);
+            if (tenant && redirectPreviousPublicSlug(tenant, slug)) return true;
             if (!tenant) {
                 if (!opts.allowNotFound) {
                     // Wait for Firestore before declaring missing
@@ -8602,7 +8649,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                 showToast('That URL slug is reserved. Choose another.', 'error');
                 return;
             }
-            if (platformState.tenants.some(t => t.slug === slug || t.id === slug)) {
+            if (platformState.tenants.some(function (t) { return tenantClaimsPublicSlug(t, slug); })) {
                 showToast(`The slug "${slug}" is already in use by another business.`, 'error');
                 return;
             }
@@ -8784,7 +8831,6 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             if (!schediRequirePhiAck(editIndustry, 'edit')) return;
 
             const oldSlug = tenant.slug || tenant.id;
-            const oldId = tenant.id;
             const newSlug = document.getElementById('editTenantSlug').value.trim().toLowerCase();
 
             if (!/^[a-z0-9][a-z0-9-]{1,40}$/.test(newSlug)) {
@@ -8797,9 +8843,7 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             }
             const slugTaken = platformState.tenants.some(function (t) {
                 if (t.id === tenantId) return false;
-                var sid = (t.slug || '').toLowerCase();
-                var tid = (t.id || '').toLowerCase();
-                return sid === newSlug || tid === newSlug;
+                return tenantClaimsPublicSlug(t, newSlug);
             });
             if (slugTaken) {
                 showToast(`The slug "${newSlug}" is already in use by another business.`, 'error');
@@ -8871,28 +8915,8 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             else delete tenant.phiAckAccepted;
 
             const slugChanged = newSlug !== String(oldSlug).toLowerCase();
-            const idWillChange = slugChanged && (tenant.id === oldSlug || String(tenant.id).toLowerCase() === String(oldSlug).toLowerCase());
-            if (idWillChange) {
-                const renamed = await schediRenameOwnerSecret(tenant.id, newSlug);
-                if (!renamed.ok) {
-                    showToast(renamed.error || 'Could not move the owner login to the new URL.', 'error');
-                    return;
-                }
-            }
-            if (slugChanged) {
-                tenant.slug = newSlug;
-                // Common provision case: id === slug. Migrate id so Firestore/local keys stay aligned.
-                if (tenant.id === oldSlug || String(tenant.id).toLowerCase() === String(oldSlug).toLowerCase()) {
-                    tenant.id = newSlug;
-                    if (platformState.activeTenantId === oldId) {
-                        platformState.activeTenantId = newSlug;
-                    }
-                    if (platformState.publicSlug && String(platformState.publicSlug).toLowerCase() === String(oldSlug).toLowerCase()) {
-                        platformState.publicSlug = newSlug;
-                    }
-                    document.getElementById('editTenantId').value = newSlug;
-                }
-            }
+            if (slugChanged) applyBusinessSlugChange(tenant, newSlug);
+            else tenant.slug = newSlug;
 
             // Close right away; the cloud save finishes in the background and reports only if it fails.
             var savedTenantId = tenant.id;
@@ -8901,21 +8925,10 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
             (async function () {
                 var res = null;
                 try { res = await saveState({ profileOnly: !slugChanged, tenantIds: [savedTenantId], quietSyncErrors: true }); } catch (errSave) { res = null; }
-                if (!res) {
-                    showToast('Could not save "' + savedName + '" to the cloud. Check your connection and save again.', 'error');
-                }
-                // If the document id migrated, remove the orphaned old document via the worker.
-                if (slugChanged && oldId !== savedTenantId) {
-                    try {
-                        var removedOld = await deleteTenantProfiles([oldId]);
-                        if (!removedOld.ok) {
-                            console.error('Cloud orphan cleanup failed after slug rename:', removedOld.error || 'profile_delete_failed');
-                            showToast('Saved, but cloud cleanup of the old slug doc failed.', 'error');
-                        }
-                    } catch (err) {
-                        console.error('Cloud orphan cleanup failed after slug rename:', err);
-                        showToast('Saved, but cloud cleanup of the old slug doc failed.', 'error');
-                    }
+                var profile = res && res.profile;
+                if (!res || !profile || (profile.ok === false && !profile.skipped)) {
+                    var saveError = slugSaveErrorMessage(profile && profile.error) || 'Could not save "' + savedName + '" to the cloud. Check your connection and save again.';
+                    showToast(saveError, 'error');
                 }
             })();
 
@@ -19799,7 +19812,7 @@ function paintBizHeader() {
             // and share sheets opened a Google search of the business name. Always use the
             // stored tenant slug on schedi.app. Share url only — a title/text of the
             // business name is what iOS turns into a Google search.
-            var slug = String((tenantData && tenantData.slug) || '').trim();
+            var slug = String((tenantData && (tenantData.slug || tenantData.id)) || '').trim();
             while (slug.charAt(0) === '/') slug = slug.slice(1);
             while (slug.length && slug.charAt(slug.length - 1) === '/') slug = slug.slice(0, -1);
             var bookingUrl = 'https://schedi.app/' + slug + '/';

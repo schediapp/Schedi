@@ -202,7 +202,7 @@ export async function handleBookingIcs(request, env, deps) {
   let tenant = await deps.getTenantById(env, idToken, tenantKey);
   if (!tenant) {
     const all = await deps.listAllTenants(env, idToken);
-    tenant = (all || []).find((t) => t && (t.id === tenantKey || String(t.slug || '').toLowerCase() === tenantKey.toLowerCase())) || null;
+    tenant = (all || []).find((t) => t && (t.id === tenantKey || String(t.slug || '').toLowerCase() === tenantKey.toLowerCase() || (Array.isArray(t.previousSlugs) && t.previousSlugs.some((item) => String(item || '').toLowerCase() === tenantKey.toLowerCase())))) || null;
   }
   if (!tenant) return new Response('Not found', { status: 404 });
   const booking = (tenant.appointments || []).find((a) => a && String(a.id) === bookingId);

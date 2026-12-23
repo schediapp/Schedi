@@ -204,7 +204,7 @@ export function fillBookingDocument(
   const fields = input.fields || {};
   const name = String(fields.name || "Schedi").replace(/\s+/g, " ").trim() || "Schedi";
   const industry = String(fields.industry || "").replace(/\s+/g, " ").trim();
-  const slug = safeSlug(input.slug || String(fields.slug || ""));
+  const slug = safeSlug(String(fields.slug || input.slug || fields.id || ""));
   const canonical = slug ? `https://schedi.app/${slug}` : "";
   const description = !industry || /^services?$/i.test(industry)
     ? `Book an appointment with ${name}. Live online scheduling.`

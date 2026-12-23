@@ -21,6 +21,10 @@ import {
   isBookingDocument,
 } from "./booking-document";
 import { BOOKING_MASK_FIELDS } from "./booking-page-keep.js";
+import {
+  publicSlugOf,
+  resolvePublicSegment,
+} from "../workers/schedi-email-worker/src/public-slug.js";
 import { decodeFirestoreFields, localBusinessJsonLd, localBusinessScript, tenantFromFirestore, type TenantSeo } from "./local-business";
 import { noteBookingVisit, type PageVisitDataset, shouldCountBookingVisit, visitDay } from "./page-visits";
 import { noteUpgradeEvent, readUpgradeEventRequest, type UpgradeEventPoint } from "../src/lib/upgrade-event";
@@ -391,6 +395,7 @@ type TenantLookup = {
   missing: boolean;
   paused: boolean;
   fields: Record<string, unknown> | null;
+  redirectTo?: string;
 };
 
 function interpretTenant(document: unknown): TenantLookup {
@@ -400,14 +405,20 @@ function interpretTenant(document: unknown): TenantLookup {
   return { tenant, missing: false, paused: bookingPaused(fields), fields };
 }
 
-async function lookupTenant(slug: string, env: SchediEnv, ctx: SchediContext): Promise<TenantLookup> {
+function tenantsCollectionUrl(projectId: string): string {
+  return `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/artifacts/${projectId}/public/data/tenants`;
+}
+
+async function fetchTenantDocument(
+  tenantId: string,
+  env: SchediEnv,
+  ctx: SchediContext,
+): Promise<TenantLookup> {
   const empty: TenantLookup = { tenant: null, missing: false, paused: false, fields: null };
   const projectId = env.FIREBASE_PROJECT_ID || "";
   if (!projectId || !/^[a-z0-9-]+$/i.test(projectId)) return empty;
-  const endpoint =
-    `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/artifacts/${projectId}/public/data/tenants/${slug}` +
-    `?${BOOKING_FIELD_MASK}`;
-  const cacheKey = new Request(`https://schedi-meta.invalid/tenant2/${projectId}/${slug}`);
+  const endpoint = `${tenantsCollectionUrl(projectId)}/${tenantId}?${BOOKING_FIELD_MASK}`;
+  const cacheKey = new Request(`https://schedi-meta.invalid/tenant3/${projectId}/${tenantId}`);
   try {
     const cached = await cacheMatch(cacheKey);
     if (cached) {
@@ -424,7 +435,7 @@ async function lookupTenant(slug: string, env: SchediEnv, ctx: SchediContext): P
       return { tenant: null, missing: true, paused: false, fields: null };
     }
     if (!res.ok) {
-      console.error(JSON.stringify({ message: "tenant lookup failed", slug, status: res.status }));
+      console.error(JSON.stringify({ message: "tenant lookup failed", slug: tenantId, status: res.status }));
       return empty;
     }
     const document = await res.json();
@@ -443,12 +454,106 @@ async function lookupTenant(slug: string, env: SchediEnv, ctx: SchediContext): P
     console.error(
       JSON.stringify({
         message: "tenant lookup failed",
+        slug: tenantId,
+        error: err instanceof Error ? err.message : String(err),
+      }),
+    );
+    return empty;
+  }
+}
+
+async function listPublicSlugClaims(projectId: string): Promise<Array<{ id: string; slug?: string; previousSlugs?: string[] }> | null> {
+  const tenants: Array<{ id: string; slug?: string; previousSlugs?: string[] }> = [];
+  let pageToken = "";
+  for (let page = 0; page < 50; page += 1) {
+    const url =
+      `${tenantsCollectionUrl(projectId)}?pageSize=100` +
+      `&mask.fieldPaths=id&mask.fieldPaths=slug&mask.fieldPaths=previousSlugs` +
+      (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : "");
+    const res = await fetch(url);
+    if (!res.ok) {
+      console.error(JSON.stringify({ message: "tenant slug list failed", status: res.status }));
+      return null;
+    }
+    const data = (await res.json()) as { documents?: unknown[]; nextPageToken?: string };
+    for (const doc of data.documents || []) {
+      const fields = decodeFirestoreFields(doc) || {};
+      const name = doc && typeof doc === "object" ? String((doc as { name?: string }).name || "") : "";
+      const docId = name.split("/").pop() || "";
+      const id = String(fields.id || docId || "").trim();
+      if (!id) continue;
+      tenants.push({
+        id,
+        slug: typeof fields.slug === "string" ? fields.slug : undefined,
+        previousSlugs: Array.isArray(fields.previousSlugs) ? fields.previousSlugs.map((item) => String(item || "")) : undefined,
+      });
+    }
+    pageToken = data.nextPageToken || "";
+    if (!pageToken) break;
+  }
+  return tenants;
+}
+
+async function lookupTenant(slug: string, env: SchediEnv, ctx: SchediContext): Promise<TenantLookup> {
+  const empty: TenantLookup = { tenant: null, missing: false, paused: false, fields: null };
+  const projectId = env.FIREBASE_PROJECT_ID || "";
+  if (!projectId || !/^[a-z0-9-]+$/i.test(projectId)) return empty;
+  const direct = await fetchTenantDocument(slug, env, ctx);
+  if (direct.tenant || (!direct.missing && !direct.tenant)) return direct;
+  try {
+    const claims = await listPublicSlugClaims(projectId);
+    if (!claims) return empty;
+    const resolved = resolvePublicSegment(claims, slug);
+    if (!resolved.tenant) return { tenant: null, missing: true, paused: false, fields: null };
+    if (resolved.redirect && resolved.currentSlug && resolved.currentSlug !== slug) {
+      return { tenant: null, missing: false, paused: false, fields: null, redirectTo: resolved.currentSlug };
+    }
+    const tenantId = String(resolved.tenant.id || "");
+    if (!tenantId || tenantId === slug) return { tenant: null, missing: true, paused: false, fields: null };
+    return fetchTenantDocument(tenantId, env, ctx);
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        message: "tenant slug lookup failed",
         slug,
         error: err instanceof Error ? err.message : String(err),
       }),
     );
     return empty;
   }
+}
+
+function publicPathSegment(pathname: string): string | null {
+  const parts = pathname.split("/").filter(Boolean);
+  if (!parts.length) return null;
+  let first = parts[0];
+  try {
+    first = decodeURIComponent(first);
+  } catch {
+    return null;
+  }
+  const slug = first.toLowerCase();
+  if (RESERVED.has(slug)) return null;
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,40})$/i.test(slug)) return null;
+  return slug;
+}
+
+function redirectPublicSlug(url: URL, currentSlug: string): string {
+  const dest = new URL(url.toString());
+  const parts = dest.pathname.split("/");
+  const idx = parts.findIndex((part) => part.length > 0);
+  if (idx >= 0) parts[idx] = currentSlug;
+  dest.pathname = parts.join("/") || "/";
+  return dest.toString();
+}
+
+function bookingCanonicalSlug(lookup: TenantLookup, fallback: string): string {
+  const fields = lookup.fields || {};
+  const slug = publicSlugOf({
+    id: typeof fields.id === "string" ? fields.id : fallback,
+    slug: typeof fields.slug === "string" ? fields.slug : lookup.tenant?.slug,
+  });
+  return slug || fallback;
 }
 
 async function cacheMatch(request: Request): Promise<Response | null> {
@@ -796,7 +901,15 @@ export async function handleRequest(request: Request, env: SchediEnv, ctx: Sched
   const spa = classifySpa(stripped);
   if (spa.kind === "spa") {
     if (isHqSpaPath(stripped)) return serveHq(request, env, method);
-    return serveSpa(request, env, ctx, method, spa.slug, spa.indexable);
+    const segment = publicPathSegment(stripped);
+    let prefetched: TenantLookup | null = null;
+    if (segment) {
+      prefetched = await lookupTenant(segment, env, ctx);
+      if (prefetched.redirectTo) {
+        return redirect(redirectPublicSlug(url, prefetched.redirectTo), 301);
+      }
+    }
+    return serveSpa(request, env, ctx, method, spa.slug, spa.indexable, spa.slug ? prefetched : null);
   }
 
   return notFound(method, url);
@@ -877,6 +990,7 @@ async function serveSpa(
   method: string,
   slug: string | null,
   indexable: boolean,
+  prefetched: TenantLookup | null = null,
 ): Promise<Response> {
   const booking = !!slug;
   const shell = booking ? await fetchBookingShell(request, env) : await fetchShell(request, env);
@@ -887,7 +1001,7 @@ async function serveSpa(
   let indexableTenant = indexable;
   let lookup: TenantLookup | null = null;
   if (slug) {
-    lookup = await lookupTenant(slug, env, ctx);
+    lookup = prefetched || await lookupTenant(slug, env, ctx);
     indexableTenant = !!(lookup.tenant && lookup.tenant.seoPublic);
   }
   const raw = method === "HEAD" ? "" : stripPublicShell(await shell.text());
@@ -917,9 +1031,10 @@ async function serveSpa(
         headers.set("Referrer-Policy", "no-referrer");
         return new Response(null, { status: 302, headers });
       }
-      const canonical = `https://schedi.app/${slug}`;
+      const canonicalSlug = bookingCanonicalSlug(lookup, slug || "");
+      const canonical = `https://schedi.app/${canonicalSlug}`;
       body = fillBookingDocument(body, {
-        slug: slug || "",
+        slug: canonicalSlug,
         fields: lookup.fields,
         projectId: env.FIREBASE_PROJECT_ID,
         demo: pageUrl.searchParams.get("demo") === "1",
@@ -928,7 +1043,8 @@ async function serveSpa(
       });
     }
   } else if (body != null && lookup?.tenant && slug) {
-    const canonical = `https://schedi.app/${slug}`;
+    const canonicalSlug = bookingCanonicalSlug(lookup, slug || "");
+    const canonical = `https://schedi.app/${canonicalSlug}`;
     body = injectBookingMeta(body, {
       name: lookup.tenant.name,
       title: bookingTitle(lookup.tenant.name),

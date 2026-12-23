@@ -1030,7 +1030,9 @@ async function findTenantBySlug(env, idToken, slug, getTenantById, listAllTenant
   if (direct) return direct;
   const tenants = await listAllTenants(env, idToken);
   const want = String(slug || '').toLowerCase();
-  return tenants.find((t) => String(t.slug || t.id || '').toLowerCase() === want) || null;
+  const current = tenants.find((t) => String((t && (t.slug || t.id)) || '').toLowerCase() === want) || null;
+  if (current) return current;
+  return tenants.find((t) => Array.isArray(t && t.previousSlugs) && t.previousSlugs.some((item) => String(item || '').toLowerCase() === want)) || null;
 }
 
 async function deleteCollection(env, idToken, collectionUrl) {

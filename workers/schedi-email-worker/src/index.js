@@ -41,6 +41,11 @@ import { cleanupExpiredRouteCache } from './route-cache.js';
 import { handleClientsHttp, runClientsBackfillOnce } from './private-clients.js';
 import { adminAuthHeaders } from './firebase-admin.js';
 import { handleProfileRequest } from './profile-store.js';
+import {
+  findSlugOwner,
+  isReservedPublicSlug,
+  resolvePublicSegment,
+} from './public-slug.js';
 import { handleLogoUpload } from './logo-upload.js';
 import { handlePushTokenHttp, handlePushTestHttp } from './owner-push.js';
 import { handleOwnerPushHttp, runOwnerAppointmentReminders } from './owner-reminders.js';
@@ -516,6 +521,7 @@ async function getTenantBasics(env, tenantId) {
   return {
     name: fields.name ? decodeFirestoreValue(fields.name) : '',
     timezone: fields.timezone ? decodeFirestoreValue(fields.timezone) : (fields.timeZone ? decodeFirestoreValue(fields.timeZone) : ''),
+    slug: fields.slug ? decodeFirestoreValue(fields.slug) : tenantId,
   };
 }
 
@@ -568,6 +574,51 @@ async function getTenantById(env, idToken, tenantId) {
     tenant.__privateLoadFailed = true;
   }
   return hydrateTenantBookings(env, idToken, tenant);
+}
+
+async function listPublicSlugClaims(env, idToken) {
+  const tenants = [];
+  let pageToken = '';
+  for (let page = 0; page < 50; page += 1) {
+    const url =
+      tenantsCollectionUrl(env) +
+      '?pageSize=100&mask.fieldPaths=id&mask.fieldPaths=slug&mask.fieldPaths=previousSlugs' +
+      (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '');
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${idToken}` } });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data) throw new Error('firestore_list_failed');
+    for (const doc of data.documents || []) {
+      const fields = doc.fields || {};
+      const tenant = {};
+      for (const k of Object.keys(fields)) tenant[k] = decodeFirestoreValue(fields[k]);
+      const docId = String(doc.name || '').split('/').pop();
+      if (!tenant.id) tenant.id = docId;
+      tenants.push(tenant);
+    }
+    pageToken = data.nextPageToken || '';
+    if (!pageToken) break;
+  }
+  return tenants;
+}
+
+async function resolveTenantByPublicKey(env, idToken, key) {
+  const directId = safeTenantId(key);
+  if (directId) {
+    const direct = await getTenantById(env, idToken, directId);
+    if (direct) return direct;
+  }
+  const want = String(key || '').trim().toLowerCase();
+  if (!want) return null;
+  const claims = await listPublicSlugClaims(env, idToken);
+  const resolved = resolvePublicSegment(claims, want);
+  if (!resolved.tenant || !resolved.tenant.id) return null;
+  return getTenantById(env, idToken, resolved.tenant.id);
+}
+
+async function publicSlugTaken(env, idToken, slug) {
+  if (await getTenantById(env, idToken, slug)) return true;
+  const claims = await listPublicSlugClaims(env, idToken);
+  return !!findSlugOwner(claims, slug, '');
 }
 
 async function getReminderDoc(env, idToken, tenantId, bookingId) {
@@ -1364,7 +1415,9 @@ async function verifyStripeWebhook(rawBody, sigHeader, secret) {
 }
 
 
-const SIGNUP_RESERVED_SLUGS = new Set(['signup', 'agency', 'admin', 'hq', 'hq-9h7p52', 'billing', 'api', 'auth', 'terms', 'privacy', 'help', 'index', 'www', 'schedi', 'demo', 'mobile']);
+function signupSlugReserved(slug) {
+  return isReservedPublicSlug(slug);
+}
 
 function slugifyBusinessName(name) {
   let s = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -1821,15 +1874,18 @@ async function handleBillingSignup(request, env, origin) {
     return json({ ok: false, error: 'tenant_lookup_failed' }, 502, origin);
   }
   let slug = slugifyBusinessName(businessName);
-  if (SIGNUP_RESERVED_SLUGS.has(slug)) slug = slug + '-biz';
+  if (signupSlugReserved(slug)) slug = slug + '-biz';
   for (let n = 0; n < 6; n++) {
     const candidate = n === 0 ? slug : (slug + '-' + (n + 1));
-    const taken = await getTenantById(env, idToken, candidate);
-    if (!taken && !SIGNUP_RESERVED_SLUGS.has(candidate)) {
+    const taken = await publicSlugTaken(env, idToken, candidate);
+    if (!taken && !signupSlugReserved(candidate)) {
       slug = candidate;
       break;
     }
     if (n === 5) slug = slug + '-' + Date.now().toString(36).slice(-4);
+  }
+  if (await publicSlugTaken(env, idToken, slug) || signupSlugReserved(slug)) {
+    return json({ ok: false, error: 'slug_taken' }, 409, origin);
   }
   if (!safeTenantId(slug)) return json({ ok: false, error: 'invalid_slug' }, 400, origin);
 
@@ -2327,19 +2383,22 @@ async function handleBillingSubscribe(request, env) {
 // GET /api/manage/pay?t={slug}&k={manageToken}: pay link from the "Finish your booking" emails.
 // Valid while the booking is still awaiting its deposit and the appointment day hasn't passed.
 async function handleManagePay(request, env, url) {
-  const tenantId = safeTenantId(url.searchParams.get('t'));
+  const tenantKey = safeTenantId(url.searchParams.get('t'));
   const token = String(url.searchParams.get('k') || '');
   const home = BILLING_APP_ORIGIN + '/';
-  if (!tenantId || !/^[A-Za-z0-9_-]{16,128}$/.test(token)) return Response.redirect(home, 302);
-  const manage = BILLING_APP_ORIGIN + '/' + tenantId + '/manage/' + encodeURIComponent(token);
+  if (!tenantKey || !/^[A-Za-z0-9_-]{16,128}$/.test(token)) return Response.redirect(home, 302);
+  let manage = BILLING_APP_ORIGIN + '/' + tenantKey + '/manage/' + encodeURIComponent(token);
   let tenant;
   try {
     const idToken = await firebaseAnonymousToken(env);
-    tenant = await getTenantById(env, idToken, tenantId);
+    tenant = await resolveTenantByPublicKey(env, idToken, tenantKey);
   } catch (_) {
     return Response.redirect(manage, 302);
   }
   if (!tenant) return Response.redirect(home, 302);
+  const resolvedId = safeTenantId(tenant.id) || tenantKey;
+  const publicSlug = publicBookingSlug(tenant, resolvedId);
+  manage = BILLING_APP_ORIGIN + '/' + publicSlug + '/manage/' + encodeURIComponent(token);
   const appts = Array.isArray(tenant.appointments) ? tenant.appointments : [];
   const booking = appts.find((b) => b && b.manageToken && timingSafeEqual(String(b.manageToken), token));
   if (!booking) return Response.redirect(manage, 302);
@@ -2351,7 +2410,7 @@ async function handleManagePay(request, env, url) {
   const inner = new Request(BILLING_APP_ORIGIN + '/billing/booking-checkout', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ tenantId, bookingIds: ids, email: booking.clientEmail || '' }),
+    body: JSON.stringify({ tenantId: resolvedId, bookingIds: ids, email: booking.clientEmail || '' }),
   });
   const res = await handleBookingCheckout(inner, env, BILLING_APP_ORIGIN);
   const data = await res.json().catch(() => ({}));
@@ -2364,7 +2423,7 @@ async function handleSignupStatus(env, origin, url) {
   if (!slug) return json({ ok: false, error: 'invalid_slug' }, 400, origin);
   let tenant = null;
   try {
-    tenant = await getTenantById(env, await firebaseAnonymousToken(env), slug);
+    tenant = await resolveTenantByPublicKey(env, await firebaseAnonymousToken(env), slug);
   } catch (_) {
     return json({ ok: false, error: 'lookup_failed' }, 502, origin);
   }
@@ -3020,7 +3079,7 @@ async function handleCardPay(request, env, url) {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return cardPayPage('Open this payment link in your browser. Nothing was charged.', 405);
   }
-  const tenantId = safeTenantId(url.searchParams.get('t'));
+  let tenantId = safeTenantId(url.searchParams.get('t'));
   const bookingId = safeBookingId(url.searchParams.get('b'));
   const token = String(url.searchParams.get('k') || '');
   const kindHint = String(url.searchParams.get('kind') || '');
@@ -3041,13 +3100,14 @@ async function handleCardPay(request, env, url) {
   for (let attempt = 0; attempt < 3; attempt++) {
     if (attempt) await new Promise((resolve) => setTimeout(resolve, 400));
     try {
-      tenant = await getTenantById(env, await firebaseAnonymousToken(env), tenantId);
+      tenant = await resolveTenantByPublicKey(env, await firebaseAnonymousToken(env), tenantId);
     } catch (_) {
       tenant = null;
       if (attempt === 2) return cardPayPage('Card checkout is unavailable right now. Nothing was charged.', 502);
       continue;
     }
     if (!tenant) return cardPayPage('This payment link is not valid. Nothing was charged.', 404);
+    tenantId = safeTenantId(tenant.id) || tenantId;
     const appts = Array.isArray(tenant.appointments) ? tenant.appointments : [];
     const sameId = appts.find((item) => item && String(item.id) === bookingId) || null;
     if (sameId && (!sameId.manageToken || !timingSafeEqual(String(sameId.manageToken), token))) {
@@ -3442,6 +3502,7 @@ export default {
         json,
         isAllowedOrigin,
         getTenantById,
+        resolveTenantByPublicKey,
         firebaseAnonymousToken,
         planName: tenantPlanName,
         bookingPrice: bookingPriceForCharge,
@@ -3469,6 +3530,10 @@ export default {
         isAllowedOrigin,
         getTenantBasics,
         tenantExists: (id) => tenantExists(env, id),
+        resolveTenantId: async (key) => {
+          const tenant = await resolveTenantByPublicKey(env, await firebaseAnonymousToken(env), key);
+          return tenant && tenant.id ? String(tenant.id) : '';
+        },
       }, ctx);
     }
 

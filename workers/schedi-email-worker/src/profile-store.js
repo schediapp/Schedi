@@ -28,6 +28,13 @@ import { sanitizeDepositRecord } from './deposit-scope.js';
 import { resolvePhiAcknowledgment } from './phi-ack.js';
 import { canonicalOwnerIdleMinutes, OWNER_IDLE_DEFAULT_MIN } from './owner-idle.js';
 import { applyRouteSettingsOnSave } from './route-settings.js';
+import {
+  findSlugOwner,
+  nextPreviousSlugs,
+  normalizePublicSlug,
+  publicSlugOf,
+  slugSaveError,
+} from './public-slug.js';
 
 const FORBIDDEN = new Set([
   'ownerPassword',
@@ -161,6 +168,56 @@ async function getPublicTenantDoc(env, tenantId, headers) {
     throw new Error('profile_read_failed');
   }
   return decodeDoc(await res.json());
+}
+
+async function listPublicSlugClaims(env, headers) {
+  const tenants = [];
+  let pageToken = '';
+  for (let page = 0; page < 50; page += 1) {
+    const url = tenantsCollectionUrl(env)
+      + '?pageSize=100&mask.fieldPaths=id&mask.fieldPaths=slug&mask.fieldPaths=previousSlugs'
+      + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
+    const res = await fetch(url, { headers });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data) throw new Error('slug_lookup_failed');
+    for (const doc of data.documents || []) {
+      const row = decodeDoc(doc) || {};
+      const docId = String(doc.name || '').split('/').pop();
+      if (!row.id) row.id = docId;
+      tenants.push(row);
+    }
+    pageToken = data.nextPageToken || '';
+    if (!pageToken) break;
+  }
+  return tenants;
+}
+
+async function prepareProfileSlug(env, tenantId, profile) {
+  const headers = await adminAuthHeaders(env);
+  const stored = await getPublicTenantDoc(env, tenantId, headers);
+  const incomingSlug = Object.prototype.hasOwnProperty.call(profile, 'slug')
+    ? normalizePublicSlug(profile.slug)
+    : '';
+  const storedSlug = stored ? publicSlugOf(stored) : '';
+  const nextSlug = incomingSlug || storedSlug || normalizePublicSlug(tenantId);
+  const formatError = slugSaveError(nextSlug);
+  if (formatError && (!stored || incomingSlug)) {
+    const err = new Error(formatError);
+    throw err;
+  }
+  const slugChanged = !stored || normalizePublicSlug(storedSlug) !== nextSlug;
+  if (slugChanged || incomingSlug) {
+    const claims = await listPublicSlugClaims(env, headers);
+    if (findSlugOwner(claims, nextSlug, tenantId)) {
+      throw new Error('slug_taken');
+    }
+  }
+  profile.slug = nextSlug;
+  profile.previousSlugs = stored
+    ? nextPreviousSlugs(Object.assign({}, stored, { id: tenantId }), nextSlug)
+    : [];
+  profile.id = tenantId;
+  return profile;
 }
 
 function publicWriteMask(pub) {
@@ -454,13 +511,24 @@ export async function handleProfileRequest(request, env, origin, json) {
   for (const row of profiles) {
     let ign;
     try {
+      row.profile = await prepareProfileSlug(env, row.id, row.profile);
       ign = await putTenant(env, row.id, row.profile, session.role, session.email || '');
     } catch (e) {
-      if (String(e && e.message) === 'tenant_not_found') {
+      const message = String(e && e.message);
+      if (message === 'tenant_not_found') {
         return json({ ok: false, error: 'tenant_not_found' }, 404, origin);
       }
-      if (String(e && e.message) === 'phi_ack_required') {
+      if (message === 'phi_ack_required') {
         return json({ ok: false, error: 'phi_ack_required' }, 400, origin);
+      }
+      if (message === 'invalid_slug' || message === 'reserved_slug') {
+        return json({ ok: false, error: message }, 400, origin);
+      }
+      if (message === 'slug_taken') {
+        return json({ ok: false, error: 'slug_taken' }, 409, origin);
+      }
+      if (message === 'slug_lookup_failed' || message === 'profile_read_failed') {
+        return json({ ok: false, error: message }, 502, origin);
       }
       throw e;
     }
