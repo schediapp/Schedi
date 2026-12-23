@@ -76,7 +76,7 @@ Do not set `INDEXNOW_KEY`, `INDEXNOW_ENABLED`, `INDEXNOW_HOST`, or `BING_SITE_VE
 
 ## Business logos
 
-Owners upload, replace, and remove a logo on Business profile (new dashboard and `?classic=1`). The browser accepts PNG, JPG, WebP, and SVG up to 2 MB, crops raster files to a square of at most 512 px, and shows a preview before save. SVG is sanitised on the worker (scripts, event handlers, and external references are rejected).
+Owners upload, replace, and remove a logo on Business profile (new dashboard and `?classic=1`). The browser accepts PNG, JPG, WebP, and SVG up to 2 MB, crops raster files to a square of at most 512 px, and uploads as soon as the owner confirms the crop or picks an SVG. If that upload fails, the preview stays on screen with Retry, and Save booking page uploads the staged file before writing the profile. SVG is sanitised on the worker (scripts, event handlers, and external references are rejected).
 
 Files live in R2 on `schedi-web`, one object per business: `logos/{tenantId}.{ext}`. Only that business's owner session can write or delete it. The worker serves `https://schedi.app/logos/{tenantId}?v={version}` with `Cache-Control: public, max-age=31536000, immutable` when `v` is present. A replace stores a new `v`, so the old cached URL is left alone. There is no `LOGO_PUBLIC_BASE` and no public r2.dev URL.
 

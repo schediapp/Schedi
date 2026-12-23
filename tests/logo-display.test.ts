@@ -250,7 +250,7 @@ describe("business logo display", () => {
     expect(tail.indexOf("paintClassicBannerLogo(tenant)")).toBeLessThan(tail.indexOf("await saveState()"));
     expect(store).toContain("renderLivePreviewIframe()");
     const formAt = html.indexOf("window.handleUpdateShiftsSubmit = function");
-    const form = html.slice(formAt, formAt + 6000);
+    const form = html.slice(formAt, formAt + 8000);
     expect(form.indexOf("writeBusinessLogo(tenant, safeHttpsUrl(logoRaw))")).toBeGreaterThan(-1);
     expect(form.indexOf("writeBusinessLogo(tenant, safeHttpsUrl(logoRaw))")).toBeLessThan(form.indexOf("schediDashPaint()"));
 

@@ -23011,6 +23011,8 @@ function schediQrCardPixels(text, color) {
         var logoPendingBlob = null;
         var logoPendingType = '';
         var logoPendingMeasured = null;
+        var logoUploadInFlight = null;
+        var logoUploadInFlightBlob = null;
         var logoUploadBound = false;
         var logoUploadTarget = { kind: 'logo' };
         var logoCropHome = null;
@@ -23136,6 +23138,10 @@ function schediQrCardPixels(text, color) {
             setLogoActionVisible('logoUploadRetry', false);
         }
 
+        function logoNotSavedWarning() {
+            return 'Logo not saved yet — click Retry or Save booking page';
+        }
+
         window.onLogoUrlInput = function () {
             revokeLogoObjectUrl();
             clearStagedLogo();
@@ -23259,18 +23265,26 @@ function schediQrCardPixels(text, color) {
                 }
                 revokeLogoObjectUrl();
                 logoObjectUrl = demoUrl;
+                clearStagedLogo();
                 refreshLogoPreview();
                 setLogoNote(logoUploadMessage('demo'), false);
-                return;
+                return true;
             }
             hideLogoCrop();
             if (serviceTarget) {
                 setServiceUploadNote('Uploading image…', false);
             } else {
+                if (blob && logoPendingBlob !== blob) {
+                    logoPendingBlob = blob;
+                    logoPendingType = contentType || (blob && blob.type) || 'image/png';
+                    logoPendingSvg = logoPendingType === 'image/svg+xml' ? blob : null;
+                }
                 if (!logoObjectUrl) {
                     logoObjectUrl = URL.createObjectURL(blob);
                     refreshLogoPreview();
                 }
+                setLogoActionVisible('logoUploadSave', false);
+                setLogoActionVisible('logoUploadRetry', false);
                 setLogoNote('Uploading logo…', false);
             }
             var tenant = getTenant();
@@ -23285,7 +23299,7 @@ function schediQrCardPixels(text, color) {
                 if (serviceTarget) setServiceUploadNote(serviceImageMessage(''), true);
                 else showLogoUploadFailure('');
                 logoUploadTarget = { kind: 'logo' };
-                return;
+                return false;
             }
             var payload = { session: session, data: data, contentType: contentType };
             if (serviceTarget) payload.serviceId = String(serviceTarget.serviceId);
@@ -23305,7 +23319,7 @@ function schediQrCardPixels(text, color) {
                         showLogoUploadFailure(body.error || '');
                     }
                     logoUploadTarget = { kind: 'logo' };
-                    return;
+                    return false;
                 }
                 if (serviceTarget) {
                     var hidden = document.getElementById('svcImageUrl');
@@ -23321,7 +23335,13 @@ function schediQrCardPixels(text, color) {
                     setServiceUploadNote('Image saved.', false);
                     var fresh = getTenant();
                     if (fresh) renderTenantServices(fresh);
+                    logoUploadTarget = { kind: 'logo' };
+                    return true;
                 } else {
+                    if (blob && logoPendingBlob && logoPendingBlob !== blob) {
+                        logoUploadTarget = { kind: 'logo' };
+                        return false;
+                    }
                     writeBusinessLogo(tenant, body.url);
                     var measuredTone = null;
                     if (typeof measureLogoBlob === 'function') {
@@ -23346,12 +23366,15 @@ function schediQrCardPixels(text, color) {
                     }
                     try { schediDashPaint(); } catch (errPaint2) {}
                     try { paintClassicBannerLogo(freshLogo || tenant); } catch (errBanner2) {}
+                    logoUploadTarget = { kind: 'logo' };
+                    return true;
                 }
             } catch (errNet) {
                 if (serviceTarget) setServiceUploadNote(serviceImageMessage(''), true);
                 else showLogoUploadFailure('');
             }
             logoUploadTarget = { kind: 'logo' };
+            return false;
         }
 
         function setActiveUploadNote(message, warn) {
@@ -23431,6 +23454,7 @@ function schediQrCardPixels(text, color) {
                     return;
                 }
                 stageLogoPreview(file, kind);
+                uploadStagedLogo();
                 return;
             }
             var url = URL.createObjectURL(file);
@@ -23531,9 +23555,9 @@ function schediQrCardPixels(text, color) {
             revokeLogoObjectUrl();
             logoObjectUrl = URL.createObjectURL(blob);
             refreshLogoPreview();
-            setLogoActionVisible('logoUploadSave', true);
+            setLogoActionVisible('logoUploadSave', false);
             setLogoActionVisible('logoUploadRetry', false);
-            setLogoNote('Preview ready. Save the logo, or choose another file.', false);
+            setLogoNote('Uploading logo…', false);
             logoPendingMeasured = null;
             if (typeof measureLogoBlob === 'function') {
                 measureLogoBlob(blob).then(function (measured) {
@@ -23548,6 +23572,7 @@ function schediQrCardPixels(text, color) {
             var code = String(error || '');
             var text = logoUploadMessage(code);
             if (code && code !== 'session_expired' && text.indexOf(code) < 0) text += ' (' + code + ')';
+            if (logoPendingBlob) text += ' ' + logoNotSavedWarning();
             refreshLogoPreview();
             setLogoNote(text, true);
             setLogoActionVisible('logoUploadSave', true);
@@ -23556,9 +23581,38 @@ function schediQrCardPixels(text, color) {
 
         function uploadStagedLogo() {
             var pending = logoPendingBlob;
-            if (!pending) return;
+            if (logoUploadInFlight && (!pending || logoUploadInFlightBlob === pending)) return logoUploadInFlight;
+            if (!pending) return Promise.resolve(true);
+            setLogoActionVisible('logoUploadSave', false);
             setLogoActionVisible('logoUploadRetry', false);
-            return storeLogoBlob(pending, logoPendingType || (pending && pending.type) || 'image/png');
+            logoUploadInFlightBlob = pending;
+            logoUploadInFlight = Promise.resolve(storeLogoBlob(pending, logoPendingType || (pending && pending.type) || 'image/png')).then(function (ok) {
+                if (logoUploadInFlightBlob === pending) {
+                    logoUploadInFlight = null;
+                    logoUploadInFlightBlob = null;
+                }
+                return !!ok && !logoPendingBlob;
+            }, function () {
+                if (logoUploadInFlightBlob === pending) {
+                    logoUploadInFlight = null;
+                    logoUploadInFlightBlob = null;
+                }
+                if (!logoPendingBlob || logoPendingBlob === pending) showLogoUploadFailure('');
+                return false;
+            });
+            return logoUploadInFlight;
+        }
+
+        async function ensureLogoReadyForProfileSave() {
+            if (logoUploadInFlight) {
+                try { await logoUploadInFlight; } catch (errWait) {}
+            }
+            if (!logoPendingBlob) return true;
+            var ok = false;
+            try { ok = await uploadStagedLogo(); } catch (errUpload) { ok = false; }
+            if (ok && !logoPendingBlob) return true;
+            try { showToast(logoNotSavedWarning(), 'error'); } catch (errToast) {}
+            return false;
         }
 
         function confirmLogoCrop() {
@@ -23586,6 +23640,7 @@ function schediQrCardPixels(text, color) {
                     return;
                 }
                 stageLogoPreview(blob, blob.type || mime);
+                uploadStagedLogo();
             }, mime, 0.92);
         }
 
@@ -23626,86 +23681,89 @@ function schediQrCardPixels(text, color) {
 
         window.handleUpdateShiftsSubmit = function(e) {
             e.preventDefault();
-            const tenant = getTenant();
-            if (!tenant) return;
-            var logoRaw = String(((document.getElementById('tenantLogoUrl') || {}).value) || '').trim();
-            var coverRaw = String(((document.getElementById('tenantCoverUrl') || {}).value) || '').trim();
-            if ((logoRaw && !safeHttpsUrl(logoRaw)) || (coverRaw && !safeHttpsUrl(coverRaw))) {
-                showToast('Logo and cover photo need an https link, or leave them blank.', 'error');
-                return;
-            }
-
-            const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-            var nextHours = {};
-            var invalidHours = false;
-            var firstHoursError = null;
-            days.forEach(day => {
-                const openEl = document.getElementById(`shiftOpen_${day}`);
-                const startEl = document.getElementById(`shiftStart_${day}`);
-                const endEl = document.getElementById(`shiftEnd_${day}`);
-                const errEl = document.getElementById(`shiftError_${day}`);
-                const open = !!(openEl && openEl.checked);
-                const startRaw = startEl ? startEl.value : '';
-                const endRaw = endEl ? endEl.value : '';
-                const err = ownerHoursOrderError(startRaw, endRaw);
-                if (errEl) errEl.textContent = err;
-                if (startEl) startEl.setAttribute('aria-invalid', err ? 'true' : 'false');
-                if (endEl) endEl.setAttribute('aria-invalid', err ? 'true' : 'false');
-                if (err) {
-                    invalidHours = true;
-                    if (!firstHoursError) firstHoursError = errEl || startEl;
+            return (async function () {
+                const tenant = getTenant();
+                if (!tenant) return;
+                if (!(await ensureLogoReadyForProfileSave())) return;
+                var logoRaw = String(((document.getElementById('tenantLogoUrl') || {}).value) || '').trim();
+                var coverRaw = String(((document.getElementById('tenantCoverUrl') || {}).value) || '').trim();
+                if ((logoRaw && !safeHttpsUrl(logoRaw)) || (coverRaw && !safeHttpsUrl(coverRaw))) {
+                    showToast('Logo and cover photo need an https link, or leave them blank.', 'error');
                     return;
                 }
-                const start = parseOwnerClock(startRaw);
-                const end = parseOwnerClock(endRaw);
-                if (startEl) startEl.value = start;
-                if (endEl) endEl.value = end;
-                nextHours[day] = { open, start, end };
-            });
-            if (invalidHours) {
-                if (firstHoursError && firstHoursError.scrollIntoView) firstHoursError.scrollIntoView({ block: 'nearest' });
-                showToast('Fix the hours marked below.', 'error');
-                return;
-            }
-            days.forEach(day => {
-                if (nextHours[day]) tenant.operatingHours[day] = nextHours[day];
-            });
 
-            var slotIntervalEl = document.getElementById('tenantSlotInterval');
-            var rawInterval = slotIntervalEl ? Number(slotIntervalEl.value) : 30;
-            tenant.slotInterval = (rawInterval === 15 || rawInterval === 30 || rawInterval === 60) ? rawInterval : 30;
-            var breakEl = document.getElementById('tenantBreakAfter');
-            tenant.appointmentBufferMins = getAppointmentBufferMins({ appointmentBufferMins: breakEl ? breakEl.value : 15 });
-            var minNoticeEl = document.getElementById('tenantMinNotice');
-            tenant.minNoticeHours = getMinNoticeHours({ minNoticeHours: minNoticeEl ? minNoticeEl.value : 0 });
-            var addressEl = document.getElementById('tenantAddress');
-            var address = cleanPublicAddress(addressEl ? addressEl.value : '');
-            tenant.address = address;
-            if (!address) {
-                tenant.location = '';
-                tenant.businessAddress = '';
-                tenant.businessLocation = '';
-            }
-            var showAddrEl = document.getElementById('tenantShowAddress');
-            tenant.showPublicAddress = !showAddrEl || !!showAddrEl.checked;
-            writeBusinessLogo(tenant, safeHttpsUrl(logoRaw));
-            tenant.logoBackdrop = readLogoBackdrop();
-            tenant.coverUrl = safeHttpsUrl(coverRaw);
-            var industryEl = document.getElementById('tenantIndustry');
-            if (industryEl) {
-                var industry = String(industryEl.value || '').trim() || 'Services';
-                if (!schediRequirePhiAck(industry, 'tenant')) return;
-                tenant.industry = industry;
-                if (schediIsMedicalIndustry(industry)) tenant.phiAckAccepted = true;
-                else delete tenant.phiAckAccepted;
-            }
+                const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+                var nextHours = {};
+                var invalidHours = false;
+                var firstHoursError = null;
+                days.forEach(day => {
+                    const openEl = document.getElementById(`shiftOpen_${day}`);
+                    const startEl = document.getElementById(`shiftStart_${day}`);
+                    const endEl = document.getElementById(`shiftEnd_${day}`);
+                    const errEl = document.getElementById(`shiftError_${day}`);
+                    const open = !!(openEl && openEl.checked);
+                    const startRaw = startEl ? startEl.value : '';
+                    const endRaw = endEl ? endEl.value : '';
+                    const err = ownerHoursOrderError(startRaw, endRaw);
+                    if (errEl) errEl.textContent = err;
+                    if (startEl) startEl.setAttribute('aria-invalid', err ? 'true' : 'false');
+                    if (endEl) endEl.setAttribute('aria-invalid', err ? 'true' : 'false');
+                    if (err) {
+                        invalidHours = true;
+                        if (!firstHoursError) firstHoursError = errEl || startEl;
+                        return;
+                    }
+                    const start = parseOwnerClock(startRaw);
+                    const end = parseOwnerClock(endRaw);
+                    if (startEl) startEl.value = start;
+                    if (endEl) endEl.value = end;
+                    nextHours[day] = { open, start, end };
+                });
+                if (invalidHours) {
+                    if (firstHoursError && firstHoursError.scrollIntoView) firstHoursError.scrollIntoView({ block: 'nearest' });
+                    showToast('Fix the hours marked below.', 'error');
+                    return;
+                }
+                days.forEach(day => {
+                    if (nextHours[day]) tenant.operatingHours[day] = nextHours[day];
+                });
 
-            saveState();
-            try { schediDashPaint(); } catch (errLogoPaint) {}
-            try { paintClassicBannerLogo(tenant); } catch (errLogoBanner) {}
-            renderTenantHours(tenant);
-            renderLivePreviewIframe();
-            showToast('Operating shift hours saved!', 'success');
+                var slotIntervalEl = document.getElementById('tenantSlotInterval');
+                var rawInterval = slotIntervalEl ? Number(slotIntervalEl.value) : 30;
+                tenant.slotInterval = (rawInterval === 15 || rawInterval === 30 || rawInterval === 60) ? rawInterval : 30;
+                var breakEl = document.getElementById('tenantBreakAfter');
+                tenant.appointmentBufferMins = getAppointmentBufferMins({ appointmentBufferMins: breakEl ? breakEl.value : 15 });
+                var minNoticeEl = document.getElementById('tenantMinNotice');
+                tenant.minNoticeHours = getMinNoticeHours({ minNoticeHours: minNoticeEl ? minNoticeEl.value : 0 });
+                var addressEl = document.getElementById('tenantAddress');
+                var address = cleanPublicAddress(addressEl ? addressEl.value : '');
+                tenant.address = address;
+                if (!address) {
+                    tenant.location = '';
+                    tenant.businessAddress = '';
+                    tenant.businessLocation = '';
+                }
+                var showAddrEl = document.getElementById('tenantShowAddress');
+                tenant.showPublicAddress = !showAddrEl || !!showAddrEl.checked;
+                writeBusinessLogo(tenant, safeHttpsUrl(logoRaw));
+                tenant.logoBackdrop = readLogoBackdrop();
+                tenant.coverUrl = safeHttpsUrl(coverRaw);
+                var industryEl = document.getElementById('tenantIndustry');
+                if (industryEl) {
+                    var industry = String(industryEl.value || '').trim() || 'Services';
+                    if (!schediRequirePhiAck(industry, 'tenant')) return;
+                    tenant.industry = industry;
+                    if (schediIsMedicalIndustry(industry)) tenant.phiAckAccepted = true;
+                    else delete tenant.phiAckAccepted;
+                }
+
+                saveState();
+                try { schediDashPaint(); } catch (errLogoPaint) {}
+                try { paintClassicBannerLogo(tenant); } catch (errLogoBanner) {}
+                renderTenantHours(tenant);
+                renderLivePreviewIframe();
+                showToast('Operating shift hours saved!', 'success');
+            })();
         }
 
         function canManageBlockedTimes() {
