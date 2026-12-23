@@ -57,7 +57,7 @@ describe("Booking alerts on iPhone help guide", () => {
   it("plays the iPhone alerts clip in the owner list", () => {
     expect(help.guide).toMatchObject({
       slug: "owner-20-booking-alerts-iphone",
-      file: "/assets/help-videos/owner-20-booking-alerts-iphone.mp4",
+      file: "/assets/help-videos/owner-20-booking-alerts-iphone.mp4?v=16",
       title: "Booking alerts on iPhone",
       kind: "guide",
       aud: "owner",
@@ -68,13 +68,13 @@ describe("Booking alerts on iPhone help guide", () => {
     expect(help.owner).toContain('id="owner-22-booking-alerts-android"');
     expect(help.owner.indexOf('id="owner-22-booking-alerts-android"')).toBeGreaterThan(help.owner.indexOf('id="owner-20-booking-alerts-iphone"'));
     expect(help.owner).toContain("Booking alerts on Android (Chrome)");
-    expect(help.owner).toContain('src="/assets/help-videos/owner-22-booking-alerts-android.mp4"');
+    expect(help.owner).toContain('src="/assets/help-videos/owner-22-booking-alerts-android.mp4?v=16"');
     expect(help.owner).toContain('id="owner-20-booking-alerts-iphone"');
     expect(help.owner).toContain('class="schedi-help-guide');
     expect(help.card).toContain('data-video-slug="owner-20-booking-alerts-iphone"');
     expect(help.card).toContain("<video");
     expect(help.card).not.toContain("<iframe");
-    expect(help.card).toContain('src="/assets/help-videos/owner-20-booking-alerts-iphone.mp4"');
+    expect(help.card).toContain('src="/assets/help-videos/owner-20-booking-alerts-iphone.mp4?v=16"');
     expect(help.card).toContain('title="Booking alerts on iPhone"');
     expect(help.card).toContain("playsinline");
     expect(help.card).toContain('preload="metadata"');
@@ -255,7 +255,7 @@ describe.skipIf(!chrome)("Booking alerts on iPhone help layout", () => {
           }));
           expect(frames.length, label).toBeGreaterThan(15);
           for (const frame of frames) {
-            expect(frame.src, label).toMatch(/^\/assets\/help-videos\/[a-z0-9-]+\.mp4(?:#t=0\.1)?$/);
+            expect(frame.src, label).toMatch(/^\/assets\/help-videos\/[a-z0-9-]+\.mp4(?:\?v=\d+)?(?:#t=0\.1)?$/);
             expect(frame.title, label).not.toBe("");
             expect(frame.controls, label).toBe(true);
             expect(frame.playsinline, label).toBe(true);
