@@ -285,7 +285,7 @@ describe("logo contrast", () => {
 
   it("saves Auto, Light, or Dark with the business profile and previews both surfaces", () => {
     const formAt = html.indexOf("window.handleUpdateShiftsSubmit = function");
-    const form = html.slice(formAt, formAt + 5000);
+    const form = html.slice(formAt, formAt + 8000);
     expect(form).toContain("tenant.logoBackdrop = readLogoBackdrop()");
     expect(form.indexOf("tenant.logoBackdrop = readLogoBackdrop()")).toBeLessThan(form.indexOf("saveState()"));
     expect(html).toContain('id="logoBackdropAuto"');
