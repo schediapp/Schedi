@@ -489,7 +489,7 @@ describe("booking QR code", () => {
          schediQrLogoColors
        };`,
     )() as {
-      schediQrColorsFromPixels: (width: number, height: number, data: number[]) => { primary: string; secondary: string } | null;
+      schediQrColorsFromPixels: (width: number, height: number, data: number[]) => { primary: string; secondary: string; tone?: string } | null;
       schediQrDarkenForQuietZone: (value: string) => string;
       schediQrContrastOnWhite: (value: string) => number;
       schediQrLuminance: (value: string) => number;
@@ -499,7 +499,11 @@ describe("booking QR code", () => {
       schediQrSavedBrand: (tenant: { brandColor?: string; accentColor?: string; color?: string } | null) => string;
       schediQrInk: (background: string, background2?: string) => string;
       schediQrLogoPixels: (img: { naturalWidth?: number; naturalHeight?: number } | null) => { width: number; height: number; data: number[] } | null;
-      schediQrLogoColors: (img: { naturalWidth?: number; naturalHeight?: number } | null) => { primary: string; secondary: string } | null;
+      schediQrLogoColors: (img: { naturalWidth?: number; naturalHeight?: number } | null) => { primary: string; secondary: string; tone?: string } | null;
+      schediQrStoredUrl: (tenant: { qrUrl?: string } | null) => string;
+      schediQrLogoStale: (tenant: { qrUrl?: string; qrLogoStale?: boolean } | null) => boolean;
+      schediQrPaintLogoStale: (tenant: { qrUrl?: string; qrLogoStale?: boolean } | null) => void;
+      schediQrNoteLogoChange: (tenant: { qrUrl?: string; qrLogoStale?: boolean } | null, previousLogo: string, nextLogo: string) => void;
     };
     const maroon = [0x7a, 0x1f, 0x3d];
     const navy = [0x1e, 0x3a, 0x5f];
@@ -526,7 +530,11 @@ describe("booking QR code", () => {
     expect(colors).not.toBeNull();
     expect(colors?.primary).toBe("#7a1f3d");
     expect(colors?.secondary).toBe("#1e3a5f");
-    expect(api.schediQrColorsFromPixels(2, 2, [255, 255, 255, 255, 0, 0, 0, 255, 250, 250, 252, 255, 1, 1, 1, 0])).toBeNull();
+    expect(api.schediQrColorsFromPixels(2, 2, [255, 255, 255, 255, 0, 0, 0, 255, 250, 250, 252, 255, 1, 1, 1, 0])).toEqual({
+      primary: "#ffffff",
+      secondary: "",
+      tone: "light",
+    });
     const solid = new Array(16).fill(0);
     for (let i = 0; i < 4; i++) {
       solid[i * 4] = 0x33;
@@ -585,6 +593,51 @@ describe("booking QR code", () => {
     expect(api.schediQrInk("#1e3a5f", "#7a1f3d")).toBe("#ffffff");
     expect(api.schediQrInk("#10b981", "#10b981")).toBe("#111111");
 
+    const whiteOnly = new Array(16).fill(0);
+    for (let i = 0; i < 4; i++) {
+      whiteOnly[i * 4] = 255;
+      whiteOnly[i * 4 + 1] = 255;
+      whiteOnly[i * 4 + 2] = 255;
+      whiteOnly[i * 4 + 3] = i === 3 ? 0 : 255;
+    }
+    const whiteColors = api.schediQrColorsFromPixels(2, 2, whiteOnly);
+    expect(whiteColors).toEqual({ primary: "#ffffff", secondary: "", tone: "light" });
+    const whiteCard = api.schediQrPalette("", whiteColors);
+    expect(whiteCard).toEqual({
+      background: "#0f172a",
+      background2: "#0f172a",
+      module: "#111827",
+      badge: "#0f172a",
+      branded: true,
+    });
+    expect(api.schediQrInk(whiteCard.background, whiteCard.background2)).toBe("#ffffff");
+    expect(api.schediQrContrastOnWhite(whiteCard.module)).toBeGreaterThanOrEqual(4.5);
+    expect(api.schediQrPalette("#10b981", whiteColors).background).toBe("#10b981");
+
+    const blackOnly = new Array(16).fill(0);
+    for (let i = 0; i < 4; i++) {
+      blackOnly[i * 4] = 8;
+      blackOnly[i * 4 + 1] = 8;
+      blackOnly[i * 4 + 2] = 8;
+      blackOnly[i * 4 + 3] = 255;
+    }
+    const blackColors = api.schediQrColorsFromPixels(2, 2, blackOnly);
+    expect(blackColors).toEqual({ primary: "#111827", secondary: "", tone: "dark" });
+    const blackCard = api.schediQrPalette("", blackColors);
+    expect(blackCard).toEqual({
+      background: "#f8fafc",
+      background2: "#f8fafc",
+      module: "#111827",
+      badge: "#f8fafc",
+      branded: true,
+    });
+    expect(api.schediQrInk(blackCard.background, blackCard.background2)).toBe("#111111");
+    expect(api.schediQrContrastOnWhite(blackCard.module)).toBeGreaterThanOrEqual(4.5);
+    expect(api.schediQrPalette("#1e3a5f", blackColors).background).toBe("#1e3a5f");
+
+    expect(api.schediQrColorsFromPixels(1, 1, [255, 255, 255, 0])).toBeNull();
+    expect(fromLogo.background).toBe("#7a1f3d");
+
     const sampled = { data: solid };
     const reads: string[] = [];
     const documentStub = {
@@ -618,5 +671,75 @@ describe("booking QR code", () => {
     expect(reads).toEqual(["draw"]);
     sampled.data = [];
     expect(pixels({ naturalWidth: 20, naturalHeight: 20 })).toBeNull();
+  });
+
+  it("asks to regenerate a saved QR after the logo changes", () => {
+    expect(html).toContain("Logo updated — regenerate your QR code to match.");
+    expect(html).toContain("Regenerate QR with new logo");
+    expect(html).toContain('id="logoQrStaleNote"');
+    expect(html).toContain('id="logoQrRegen"');
+    expect(html).toContain('id="schediQrLogoStale"');
+    expect(html).toContain('id="schediQrRegenLogo"');
+    expect(html).toContain("schediQrRegenFromLogo");
+    const store = html.slice(html.indexOf("async function storeLogoBlob"), html.indexOf("function setActiveUploadNote"));
+    expect(store).toContain("writeBusinessLogo(tenant, body.url)");
+    expect(store).not.toContain("tenant.qrUrl");
+    const write = html.slice(html.indexOf("function writeBusinessLogo"), html.indexOf("function logoToneFromPixels"));
+    expect(write).toContain("schediQrNoteLogoChange");
+    const save = html.slice(html.indexOf("window.schediQrSave = async function"), html.indexOf("window.schediQrDownload = async function"));
+    expect(save).toContain("tenant.qrLogoStale = false");
+    const open = html.slice(html.indexOf("window.schediQrOpen = function"), html.indexOf("window.schediQrClose = function"));
+    expect(open).toContain("schediQrPaintLogoStale");
+
+    function extract(name: string): string {
+      const start = html.indexOf("function " + name);
+      const brace = html.indexOf("{", start);
+      let depth = 0;
+      for (let i = brace; i < html.length; i++) {
+        if (html[i] === "{") depth++;
+        else if (html[i] === "}") {
+          depth--;
+          if (depth === 0) return html.slice(start, i + 1);
+        }
+      }
+      throw new Error("could not extract " + name);
+    }
+    const els: Record<string, { hidden: boolean; classList: { toggle: (name: string, force?: boolean) => void } }> = {
+      logoQrStaleNote: { hidden: true, classList: { toggle() {} } },
+      logoQrRegen: { hidden: true, classList: { toggle() {} } },
+      schediQrLogoStale: { hidden: true, classList: { toggle() {} } },
+      schediQrRegenLogo: { hidden: true, classList: { toggle() {} } },
+    };
+    const api = new Function(
+      "document",
+      `${extract("schediQrStoredUrl")}
+       ${extract("schediQrLogoStale")}
+       ${extract("schediQrPaintLogoStale")}
+       ${extract("schediQrNoteLogoChange")}
+       return { schediQrNoteLogoChange, schediQrPaintLogoStale, schediQrLogoStale };`,
+    )({
+      getElementById(id: string) {
+        return els[id] || null;
+      },
+    }) as {
+      schediQrNoteLogoChange: (tenant: { qrUrl?: string; qrLogoStale?: boolean }, previousLogo: string, nextLogo: string) => void;
+      schediQrPaintLogoStale: (tenant: { qrUrl?: string; qrLogoStale?: boolean }) => void;
+      schediQrLogoStale: (tenant: { qrUrl?: string; qrLogoStale?: boolean }) => boolean;
+    };
+    const tenant = { qrUrl: "https://schedi.app/qr/axeldelcidphotography.png", qrLogoStale: false };
+    api.schediQrNoteLogoChange(tenant, "https://schedi.app/logos/old", "https://schedi.app/logos/new");
+    expect(tenant.qrLogoStale).toBe(true);
+    expect(api.schediQrLogoStale(tenant)).toBe(true);
+    expect(els.logoQrStaleNote.hidden).toBe(false);
+    expect(els.logoQrRegen.hidden).toBe(false);
+    expect(els.schediQrLogoStale.hidden).toBe(false);
+    expect(els.schediQrRegenLogo.hidden).toBe(false);
+    tenant.qrLogoStale = false;
+    api.schediQrPaintLogoStale(tenant);
+    expect(els.logoQrRegen.hidden).toBe(true);
+    expect(els.schediQrRegenLogo.hidden).toBe(true);
+    const noQr = { qrLogoStale: false };
+    api.schediQrNoteLogoChange(noQr, "", "https://schedi.app/logos/new");
+    expect(noQr.qrLogoStale).toBe(false);
   });
 });
