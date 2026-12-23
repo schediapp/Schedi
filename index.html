@@ -2216,12 +2216,14 @@ body.schedi-newdash #logoUploadPreview {
 html.schedi-light body.schedi-newdash #logoUploadPreview { background: #e2e8f0; border-color: #cbd5e1; }
 body.schedi-newdash #logoUploadNote.is-warn { color: #fb7185; font-weight: 700; }
 html.schedi-light body.schedi-newdash #logoUploadNote.is-warn { color: #be123c; }
+html.schedi-light body.schedi-newdash #logoQrStaleNote { color: #334155; }
 body.schedi-newdash #logoUploadChoose,
 body.schedi-newdash #logoCropUse,
 body.schedi-newdash #logoCropCancel,
 body.schedi-newdash #logoUploadSave,
 body.schedi-newdash #logoUploadRetry,
-body.schedi-newdash #logoUploadClear { min-height: 44px; }
+body.schedi-newdash #logoUploadClear,
+body.schedi-newdash #logoQrRegen { min-height: 44px; }
 html.schedi-light #tenantPortalSection.schedi-newdash button.bg-indigo-500,
 html.schedi-light #tenantPortalSection.schedi-newdash button.bg-indigo-400,
 html.schedi-light #tenantPortalSection.schedi-newdash button.bg-rose-600,
@@ -6182,10 +6184,12 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
                             <div id="schediQrSaved" hidden>
                                 <img id="schediQrImage" class="sd-qr-image" alt="QR code for the booking page">
                                 <p id="schediQrCaption" class="sd-qr-caption"></p>
+                                <p id="schediQrLogoStale" class="sd-qr-lead" hidden>Logo updated — regenerate your QR code to match.</p>
                                 <div class="sd-qr-actions">
                                     <button type="button" id="schediQrDownload" class="sd-btn sd-btn-ghost" onclick="schediQrDownload()"><i class="fa-solid fa-download" aria-hidden="true"></i><span>Download</span></button>
                                     <button type="button" id="schediQrPrint" class="sd-btn sd-btn-ghost" onclick="schediQrPrint()"><i class="fa-solid fa-print" aria-hidden="true"></i><span>Print</span></button>
                                     <button type="button" id="schediQrChange" class="sd-btn sd-btn-ghost" onclick="schediQrReplace()"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i><span>Change QR code</span></button>
+                                    <button type="button" id="schediQrRegenLogo" class="sd-btn sd-btn-brand" hidden onclick="schediQrGenerate()">Regenerate QR with new logo</button>
                                     <button type="button" id="schediQrSave" class="sd-btn sd-btn-brand" hidden onclick="schediQrSave()"><i class="fa-solid fa-check" aria-hidden="true"></i><span>Save QR code</span></button>
                                 </div>
                             </div>
@@ -6552,9 +6556,11 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
                                 </div>
                                 <img id="logoUploadPreview" alt="Logo preview" class="hidden" hidden>
                                 <p id="logoUploadNote" class="text-[11px] text-slate-400" role="status"></p>
+                                <p id="logoQrStaleNote" class="hidden text-[11px] text-slate-300" hidden>Logo updated — regenerate your QR code to match.</p>
                                 <div class="flex flex-wrap gap-2">
                                     <button type="button" id="logoUploadSave" class="hidden px-3 py-2 rounded-xl bg-brand-500 text-slate-950 font-bold text-xs">Save logo</button>
                                     <button type="button" id="logoUploadRetry" class="hidden px-3 py-2 rounded-xl bg-slate-800 text-white font-bold text-xs border border-slate-700">Retry</button>
+                                    <button type="button" id="logoQrRegen" class="hidden px-3 py-2 rounded-xl bg-brand-500 text-slate-950 font-bold text-xs" hidden onclick="schediQrRegenFromLogo()">Regenerate QR with new logo</button>
                                 </div>
                                 <button type="button" id="logoUploadClear" class="hidden text-[11px] font-bold text-slate-400 underline">Remove logo</button>
                                 <div id="logoBackdropField">
@@ -14331,6 +14337,8 @@ function schediQrCardPixels(text, color) {
             var d2;
             var primary;
             var secondary;
+            var nearWhite = 0;
+            var nearBlack = 0;
             if (!data || w < 1 || h < 1) return null;
             for (y = 0; y < h; y++) {
                 for (x = 0; x < w; x++) {
@@ -14340,12 +14348,24 @@ function schediQrCardPixels(text, color) {
                     b = Number(data[p + 2]);
                     a = Number(data[p + 3]);
                     if (!(a >= 16)) continue;
-                    if (r >= 245 && g >= 245 && b >= 245) continue;
-                    if (r <= 18 && g <= 18 && b <= 18) continue;
+                    if (r >= 245 && g >= 245 && b >= 245) {
+                        nearWhite += 1;
+                        continue;
+                    }
+                    if (r <= 18 && g <= 18 && b <= 18) {
+                        nearBlack += 1;
+                        continue;
+                    }
                     points.push({ r: r, g: g, b: b, luma: 0.2126 * r + 0.7152 * g + 0.0722 * b });
                 }
             }
-            if (!points.length) return null;
+            if (!points.length) {
+                if (nearWhite || nearBlack) {
+                    if (nearWhite >= nearBlack) return { primary: '#ffffff', secondary: '', tone: 'light' };
+                    return { primary: '#111827', secondary: '', tone: 'dark' };
+                }
+                return null;
+            }
             points.sort(function (left, right) { return left.luma - right.luma; });
             take = Math.max(1, Math.round(points.length * 0.15));
             dark = schediQrAverageColor(points, 0, take);
@@ -14411,12 +14431,31 @@ function schediQrCardPixels(text, color) {
             var primary = colors && colors.primary;
             var secondary = colors && colors.secondary;
             var darker = '';
+            var tone = colors && colors.tone;
             if (brand) {
                 return {
                     background: brand,
                     background2: brand,
                     module: schediQrDarkenForQuietZone(brand),
                     badge: brand,
+                    branded: true
+                };
+            }
+            if (tone === 'light') {
+                return {
+                    background: '#0f172a',
+                    background2: '#0f172a',
+                    module: '#111827',
+                    badge: '#0f172a',
+                    branded: true
+                };
+            }
+            if (tone === 'dark') {
+                return {
+                    background: '#f8fafc',
+                    background2: '#f8fafc',
+                    module: '#111827',
+                    badge: '#f8fafc',
                     branded: true
                 };
             }
@@ -14432,6 +14471,47 @@ function schediQrCardPixels(text, color) {
                 };
             }
             return { background: '#ffffff', background2: '#ffffff', module: '#000000', badge: '', branded: false };
+        }
+
+        function schediQrLogoStale(tenant) {
+            return !!(tenant && tenant.qrLogoStale && schediQrStoredUrl(tenant));
+        }
+
+        function schediQrPaintLogoStale(tenant) {
+            var current = tenant;
+            var stale;
+            var note;
+            var btn;
+            var qrNote;
+            var qrBtn;
+            if (!current) {
+                try { current = typeof getTenant === 'function' ? getTenant() : null; } catch (errTenant) { current = null; }
+            }
+            stale = schediQrLogoStale(current);
+            note = document.getElementById('logoQrStaleNote');
+            btn = document.getElementById('logoQrRegen');
+            qrNote = document.getElementById('schediQrLogoStale');
+            qrBtn = document.getElementById('schediQrRegenLogo');
+            if (note) {
+                note.hidden = !stale;
+                if (note.classList) note.classList.toggle('hidden', !stale);
+            }
+            if (btn) {
+                btn.hidden = !stale;
+                if (btn.classList) btn.classList.toggle('hidden', !stale);
+            }
+            if (qrNote) qrNote.hidden = !stale;
+            if (qrBtn) qrBtn.hidden = !stale;
+        }
+
+        function schediQrNoteLogoChange(tenant, previousLogo, nextLogo) {
+            if (!tenant) return;
+            if (String(previousLogo || '') !== String(nextLogo || '')) {
+                tenant.qrLogoStale = !!schediQrStoredUrl(tenant);
+            } else if (!schediQrStoredUrl(tenant)) {
+                tenant.qrLogoStale = false;
+            }
+            schediQrPaintLogoStale(tenant);
         }
 
         function schediQrInk(background, background2) {
@@ -14718,6 +14798,7 @@ function schediQrCardPixels(text, color) {
             schediQrReplacing = !!stored;
             if (stored) schediQrShowFilled(stored, true);
             else schediQrShowEmpty();
+            schediQrPaintLogoStale(tenant);
             modal.hidden = false;
             var closeBtn = document.getElementById('schediQrClose');
             if (closeBtn) closeBtn.focus();
@@ -14726,6 +14807,13 @@ function schediQrCardPixels(text, color) {
         window.schediQrClose = function () {
             var modal = document.getElementById('schediQrModal');
             if (modal) modal.hidden = true;
+        };
+
+        window.schediQrRegenFromLogo = function () {
+            var tenant = typeof getTenant === 'function' ? getTenant() : null;
+            schediQrOpen();
+            if (tenant && schediQrStoredUrl(tenant)) schediQrReplacing = true;
+            schediQrGenerate();
         };
 
         window.schediQrReplace = function () {
@@ -14976,9 +15064,11 @@ function schediQrCardPixels(text, color) {
                     return;
                 }
                 tenant.qrUrl = url;
+                tenant.qrLogoStale = false;
                 try { await saveState({ profileOnly: true, tenantIds: [tenant.id], quietSyncErrors: true }); } catch (errSave) {}
                 schediQrPending = null;
                 schediQrShowFilled(url, true);
+                try { schediQrPaintLogoStale(tenant); } catch (errQrStale) {}
                 showToast('QR code saved.', 'success');
             } catch (errNet) {
                 showToast('Could not save that QR code. Check your connection and try again.', 'error');
@@ -17167,6 +17257,7 @@ function schediQrCardPixels(text, color) {
             if (!tenant) return '';
             var safe = schediLogoUrl({ logoUrl: url });
             var previous = tenant.logoToneFor || '';
+            var previousLogo = schediLogoUrl(tenant);
             tenant.logoUrl = safe;
             tenant.logo = safe;
             if (!safe || (previous && previous !== safe)) {
@@ -17176,6 +17267,9 @@ function schediQrCardPixels(text, color) {
             }
             var input = document.getElementById('tenantLogoUrl');
             if (input) input.value = safe;
+            try {
+                if (typeof schediQrNoteLogoChange === 'function') schediQrNoteLogoChange(tenant, previousLogo, safe);
+            } catch (errQrStale) {}
             return safe;
         }
 
@@ -22590,6 +22684,7 @@ function schediQrCardPixels(text, color) {
             if (logoEl && !logoObjectUrl) logoEl.value = tenant.logoUrl || tenant.logo || '';
             bindLogoUpload();
             refreshLogoPreview();
+            try { schediQrPaintLogoStale(tenant); } catch (errQrStale) {}
             paintLogoBackdropField(tenant);
             try { ensureLogoTone(tenant); } catch (errTone) {}
             paintLogoTonePreview();
@@ -23033,6 +23128,7 @@ function schediQrCardPixels(text, color) {
                     refreshLogoPreview();
                     try { paintLogoTonePreview(); } catch (errPreviewTone) {}
                     setLogoNote('Logo saved.', false);
+                    try { schediQrPaintLogoStale(tenant); } catch (errQrStale) {}
                     try { schediDashPaint(); } catch (errPaint) {}
                     try { paintClassicBannerLogo(tenant); } catch (errBanner) {}
                     try { renderLivePreviewIframe(); } catch (errPreview) {}
