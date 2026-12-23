@@ -99,7 +99,7 @@ describe("owner service images", () => {
       wellness: 10,
       fitness: 10,
       health: 10,
-      pets: 10,
+      pets: 12,
       photo: 10,
       home: 10,
       auto: 10,
@@ -108,11 +108,13 @@ describe("owner service images", () => {
     });
     const ids = [...choices.matchAll(/id: '(fa-[^']+)'/g)].map((match) => match[1]);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toHaveLength(123);
+    expect(ids).toHaveLength(125);
+    expect(ids).toContain("fa-paws-2");
+    expect(ids).toContain("fa-paws-3");
     const svg = html.slice(html.indexOf("var SERVICE_ICON_SVG = {"), html.indexOf("function serviceSvgMarkup"));
     expect(extractFunction(html, "serviceSvg")).toContain("stroke=\"currentColor\"");
     expect(extractFunction(html, "serviceSvg")).toContain("stroke-width=\"1.8\"");
-    for (const id of ["fa-emery-board", "fa-polish-bottle", "fa-french-tips", "fa-vanity-mirror", "fa-cream-jar", "fa-massage-table", "fa-aroma", "fa-yoga-mat", "fa-jump-rope", "fa-kettlebell", "fa-syringe", "fa-bandage", "fa-thermometer", "fa-leash", "fa-bird-cage", "fa-pet-carrier", "fa-tripod", "fa-vacuum", "fa-car-battery", "fa-steering-wheel", "fa-spark-plug", "fa-ruler", "fa-language", "fa-whistle"]) {
+    for (const id of ["fa-paws-2", "fa-paws-3", "fa-emery-board", "fa-polish-bottle", "fa-french-tips", "fa-vanity-mirror", "fa-cream-jar", "fa-massage-table", "fa-aroma", "fa-yoga-mat", "fa-jump-rope", "fa-kettlebell", "fa-syringe", "fa-bandage", "fa-thermometer", "fa-leash", "fa-bird-cage", "fa-pet-carrier", "fa-tripod", "fa-vacuum", "fa-car-battery", "fa-steering-wheel", "fa-spark-plug", "fa-ruler", "fa-language", "fa-whistle"]) {
       expect(svg).toContain("'" + id + "': serviceSvg(");
     }
     expect(extractFunction(html, "serviceSvgMarkup")).toContain("fa-solid");
