@@ -21,9 +21,10 @@ function extractFunction(source: string, name: string): string {
 
 const blurb = new Function(
   `${extractFunction(bookingHtml, "escHtml")}
+   ${extractFunction(bookingHtml, "publicServiceDescText")}
    ${extractFunction(bookingHtml, "publicServiceBlurb")}
    return publicServiceBlurb;`,
-)() as (svc: unknown) => string;
+)() as (svc: unknown, stacked?: boolean) => string;
 
 describe("public booking service descriptions", () => {
   it("renders a saved description under the service name and escapes it", () => {
@@ -55,11 +56,12 @@ describe("public booking service descriptions", () => {
       const nameAt = card.indexOf("escHtml(s.name)");
       const insertAt = card.indexOf("\n                    blurb +");
       const priceAt = card.indexOf("text-[11px] text-emerald-400 font-bold mt-1");
-      expect(render).toContain("publicServiceBlurb(s)");
+      expect(render).toContain("publicServiceBlurb(s, stacked)");
       expect(nameAt).toBeGreaterThan(-1);
       expect(insertAt).toBeGreaterThan(nameAt);
       expect(priceAt).toBeGreaterThan(insertAt);
       expect(extractFunction(source, "publicServiceBlurb")).toBe(extractFunction(bookingHtml, "publicServiceBlurb"));
+      expect(extractFunction(source, "servicesUseStackedLayout")).toBe(extractFunction(bookingHtml, "servicesUseStackedLayout"));
     }
   });
 });

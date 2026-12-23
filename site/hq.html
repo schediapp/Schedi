@@ -16191,6 +16191,29 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
         .glass-card { background: rgba(17, 24, 39, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.08); }
         .glass-input { background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.1); color: #fff; }
         .glow-emerald { box-shadow: 0 0 20px -3px rgba(16, 185, 129, 0.35); }
+        /* Long descriptions stack one service per row so copy reads as a paragraph. */
+        #serviceListContainer.svc-list-stacked { grid-template-columns: minmax(0, 1fr); }
+        #serviceListContainer .svc-card-stacked { width: 100%; }
+        #serviceListContainer .svc-card-stacked:hover { border-color: #475569; }
+        #serviceListContainer .svc-card-stacked.is-selected:hover { border-color: #10b981; }
+        #serviceListContainer .svc-card-stacked .svc-card-copy { display: block; width: 100%; text-align: left; cursor: pointer; background: transparent; border: 0; padding: 0; }
+        #serviceListContainer .svc-card-stacked .svc-name { font-size: 0.9375rem; line-height: 1.3; letter-spacing: -0.01em; }
+        #serviceListContainer .svc-card-stacked .svc-duration { margin-top: 0.2rem; font-size: 0.75rem; font-weight: 600; color: #94a3b8; }
+        #serviceListContainer .svc-card-stacked .svc-price { flex: 0 0 auto; font-size: 0.9375rem; font-weight: 800; color: #34d399; white-space: nowrap; padding-top: 0.05rem; }
+        #serviceListContainer .svc-desc-stacked { margin-top: 0; font-size: 0.8125rem; line-height: 1.55; font-weight: 400; color: #94a3b8; white-space: pre-line; }
+        html.schedi-light #serviceListContainer .svc-card-stacked:hover { border-color: #94a3b8; }
+        html.schedi-light #serviceListContainer .svc-card-stacked.is-selected:hover { border-color: #047857; }
+        html.schedi-light #serviceListContainer .svc-card-stacked .svc-duration,
+        html.schedi-light #serviceListContainer .svc-desc-stacked { color: #475569; }
+        html.schedi-light #serviceListContainer .svc-card-stacked .svc-price { color: #047857; }
+        @media (max-width: 639px) {
+            #serviceListContainer .svc-card-stacked { padding: 0.85rem; }
+            #serviceListContainer .svc-card-stacked .svc-card-toolbar { flex-wrap: wrap; }
+            #serviceListContainer .svc-card-stacked .svc-card-select { flex: 1 1 11rem; }
+            #serviceListContainer .svc-card-stacked .svc-card-side { margin-left: auto; }
+            #serviceListContainer .svc-card-stacked .svc-name,
+            #serviceListContainer .svc-card-stacked .svc-price { font-size: 0.875rem; }
+        }
         html.schedi-light body { background-color: #f4f7fb; color: #0f172a; }
         html.schedi-light .glass-card { background: #ffffff; border-color: #d7dee8; color: #0f172a; }
         html.schedi-light .glass-input { background: #ffffff; color: #0f172a; border-color: #94a3b8; }
@@ -19247,44 +19270,83 @@ function paintBizHeader() {
             }
         });
 
-        function publicServiceBlurb(svc) {
+        function publicServiceDescText(svc) {
             if (!svc) return '';
             var raw = typeof svc.desc === 'string' ? svc.desc : (typeof svc.description === 'string' ? svc.description : '');
-            var text = raw.trim();
+            return raw.trim();
+        }
+
+        function publicServiceBlurb(svc, stacked) {
+            var text = publicServiceDescText(svc);
             if (!text) return '';
+            if (stacked) return '<div class="svc-desc svc-desc-stacked">' + escHtml(text) + '</div>';
             return '<div class="svc-desc text-[11px] text-slate-400 font-normal mt-1 leading-snug whitespace-pre-line">' + escHtml(text) + '</div>';
+        }
+
+        function servicesUseStackedLayout(services) {
+            if (!services || !services.length) return false;
+            var medium = 0;
+            for (var i = 0; i < services.length; i++) {
+                var len = publicServiceDescText(services[i]).length;
+                if (len >= 120) return true;
+                if (len >= 90) medium += 1;
+            }
+            return medium >= 2;
         }
 
         function renderSvc() {
             const container = document.getElementById('serviceListContainer');
             var multi = multiServiceEnabled();
+            var stacked = servicesUseStackedLayout(tenantData.services);
+            if (stacked) {
+                container.className = 'grid grid-cols-1 gap-3 svc-list-stacked';
+                container.setAttribute('data-svc-layout', 'stacked');
+            } else {
+                container.className = 'grid grid-cols-1 md:grid-cols-3 gap-3';
+                container.setAttribute('data-svc-layout', 'grid');
+            }
             container.innerHTML = tenantData.services.map(function (s) {
                 var line = svcCart.find(function (l) { return l.id === s.id; });
                 var active = !!line;
+                var priceLabel = formatServicePricePublic(s);
+                var durationLabel = escHtml(formatServiceDuration(s.duration));
                 var info = (function () {
-                    var pl = formatServicePricePublic(s);
-                    var dur = escHtml(formatServiceDuration(s.duration));
-                    if (pl && dur) return pl + ' &bull; ' + dur;
-                    if (pl) return pl;
-                    if (dur) return dur;
+                    if (priceLabel && durationLabel) return priceLabel + ' &bull; ' + durationLabel;
+                    if (priceLabel) return priceLabel;
+                    if (durationLabel) return durationLabel;
                     return '';
                 })();
                 var side = '';
                 if (multi && active) {
                     var qty = line.qty;
                     var onlyOne = svcCart.length === 1 && qty === 1;
-                    side = '<div class="flex items-center gap-1 shrink-0" role="group" aria-label="How many ' + escHtml(s.name) + '">'
+                    side = '<div class="svc-card-side flex items-center gap-1 shrink-0" role="group" aria-label="How many ' + escHtml(s.name) + '">'
                         + '<button type="button" onclick="changeSvcQty(' + Number(s.id) + ',-1)" ' + (onlyOne ? 'disabled aria-disabled="true" ' : '') + 'class="w-8 h-8 rounded-lg border border-slate-700 bg-slate-900 text-white font-black ' + (onlyOne ? 'opacity-40 cursor-not-allowed' : 'hover:border-emerald-500') + '" aria-label="One less ' + escHtml(s.name) + '">−</button>'
                         + '<span class="min-w-[1.75rem] text-center text-sm font-black text-white" aria-live="polite">' + qty + '</span>'
                         + '<button type="button" onclick="changeSvcQty(' + Number(s.id) + ',1)" class="w-8 h-8 rounded-lg border border-slate-700 bg-slate-900 text-white font-black hover:border-emerald-500" aria-label="One more ' + escHtml(s.name) + '">+</button>'
                         + '</div>';
                 } else if (multi) {
-                    side = '<button type="button" onclick="addSvc(' + Number(s.id) + ')" class="shrink-0 px-3 h-8 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 text-[11px] font-bold hover:bg-emerald-500/20" aria-label="Add ' + escHtml(s.name) + ' to this booking">+ Add</button>';
+                    side = '<button type="button" onclick="addSvc(' + Number(s.id) + ')" class="svc-card-side shrink-0 px-3 h-8 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 text-[11px] font-bold hover:bg-emerald-500/20" aria-label="Add ' + escHtml(s.name) + ' to this booking">+ Add</button>';
                 }
-                var blurb = publicServiceBlurb(s);
+                var blurb = publicServiceBlurb(s, stacked);
                 var depositTag = (depositRequiredNow() && serviceCoveredByDepositPublic(s))
                     ? '<div class="svc-deposit-tag text-[10px] font-bold mt-1 text-indigo-300">Deposit required</div>'
                     : '';
+                var selectedCls = active ? 'bg-emerald-500/10 border-emerald-500 glow-emerald' : 'bg-slate-900 border-slate-800';
+                if (stacked) {
+                    var durationHtml = durationLabel ? '<div class="svc-duration">' + durationLabel + '</div>' : '';
+                    var priceHtml = priceLabel ? '<div class="svc-price">' + priceLabel + '</div>' : '';
+                    var copy = (blurb || depositTag)
+                        ? '<button type="button" onclick="selectSvc(' + Number(s.id) + ')" class="svc-card-copy" tabindex="-1">' + blurb + depositTag + '</button>'
+                        : '';
+                    return '<div class="svc-card svc-card-stacked flex flex-col gap-2 p-4 rounded-xl border transition-all ' + selectedCls + (active ? ' is-selected' : '') + '">' +
+                        '<div class="svc-card-toolbar flex items-center gap-3">' +
+                        '<button type="button" onclick="selectSvc(' + Number(s.id) + ')" aria-pressed="' + (active ? 'true' : 'false') + '" class="svc-card-select flex-1 min-w-0 text-left cursor-pointer">' +
+                        '<div class="svc-card-head flex items-start justify-between gap-3">' +
+                        '<div class="min-w-0"><div class="svc-name font-bold text-white">' + escHtml(s.name) + '</div>' + durationHtml + '</div>' +
+                        priceHtml +
+                        '</div></button>' + side + '</div>' + copy + '</div>';
+                }
                 return '<div class="flex items-center gap-2 p-3 rounded-xl border transition-all ' +
                     (active ? 'bg-emerald-500/10 border-emerald-500 glow-emerald' : 'bg-slate-900 border-slate-800') + '">' +
                     '<button type="button" onclick="selectSvc(' + Number(s.id) + ')" aria-pressed="' + (active ? 'true' : 'false') + '" class="flex-1 min-w-0 text-left p-1 cursor-pointer">' +
