@@ -3,6 +3,69 @@
 <head>
 <!-- schedi-deploy 7c4a91e0-no-store-html stale-first-paint-fix -->
     <meta charset="UTF-8">
+    <style id="schediOwnerRestoreCritical">
+        #tenantPortalSection.hidden,
+        #tenantDashboard.hidden,
+        #tenantLoginBox.hidden { display: none !important; }
+        html.schedi-owner-restoring #tenantLoginBox,
+        html.schedi-owner-restoring #tenantDashboard,
+        html.schedi-owner-restoring body > header,
+        html.schedi-owner-restoring #publicHomeFooter { display: none !important; }
+        html.schedi-owner-restoring #tenantPortalSection { display: block !important; }
+        #schediOwnerRestore { display: none; }
+        html.schedi-owner-restoring #schediOwnerRestore {
+            display: flex;
+            position: fixed;
+            inset: 0;
+            z-index: 80;
+            align-items: center;
+            justify-content: center;
+            background: #06080d;
+            color: #f1f5f9;
+            font-family: Inter, sans-serif;
+        }
+        html.schedi-light.schedi-owner-restoring #schediOwnerRestore { background: #f4f7fb; color: #0f172a; }
+        #schediOwnerRestore .schedi-owner-restore-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            padding: 24px;
+            text-align: center;
+        }
+        #schediOwnerRestore .schedi-owner-restore-mark {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            border: 2px solid rgba(16, 185, 129, 0.35);
+            border-top-color: #10b981;
+            animation: schedi-owner-restore-spin 0.8s linear infinite;
+        }
+        #schediOwnerRestore p { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: -0.01em; }
+        @keyframes schedi-owner-restore-spin { to { transform: rotate(360deg); } }
+        @media (prefers-reduced-motion: reduce) {
+            #schediOwnerRestore .schedi-owner-restore-mark { animation: none; border-top-color: rgba(16, 185, 129, 0.35); }
+        }
+    </style>
+    <script>
+    (function () {
+        try {
+            var path = String(location.pathname || '/').replace(/\/+/g, '/').replace(/\/$/, '').toLowerCase() || '/';
+            var q = new URLSearchParams(location.search || '');
+            var host = String(location.hostname || '').toLowerCase().replace(/\.$/, '');
+            var previewHost = host === 'localhost' || host === '127.0.0.1' || host === '::1' || host.slice(-12) === '.workers.dev';
+            if (previewHost && (path === '/portal-preview' || q.get('demo') === '1')) return;
+            if (path !== '/login' && q.get('portal') !== 'login') return;
+            var meta = null;
+            try { meta = JSON.parse(localStorage.getItem('schedi.authMeta') || 'null'); } catch (errMeta) { meta = null; }
+            var session = '';
+            try { session = localStorage.getItem('schedi.authSession') || sessionStorage.getItem('schedi.authSession') || ''; } catch (errSess) { session = ''; }
+            if (meta && meta.role === 'owner' && session) {
+                document.documentElement.classList.add('schedi-owner-restoring');
+            }
+        } catch (errHint) {}
+    })();
+    </script>
     <script src="/signup-attribution.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Schedi</title>
@@ -5936,6 +5999,12 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
 </script>
 </head>
 <body class="min-h-screen flex flex-col justify-between selection:bg-brand-500 selection:text-slate-950">
+    <div id="schediOwnerRestore" role="status" aria-live="polite" aria-busy="true">
+        <div class="schedi-owner-restore-card">
+            <div class="schedi-owner-restore-mark" aria-hidden="true"></div>
+            <p>Restoring your portal…</p>
+        </div>
+    </div>
 
     <header class="sticky top-0 z-40 glass-card border-b border-slate-800/80 px-4 py-3">
         <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -9788,6 +9857,14 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
             consumeBillingReturn();
             if (bootPublicOrAgency()) return;
             // F0002: restore Business Portal session across reload before painting login UI.
+            var ownerHint = false;
+            try { ownerHint = schediOwnerSessionHint(); } catch (errHintBoot) { ownerHint = false; }
+            if (ownerHint) {
+                try { schediOwnerRestoreBegin(); } catch (errRestoreBegin) {}
+            } else {
+                try { schediClearStaleOwnerAuthHints(); } catch (errStaleBoot) {}
+                try { schediOwnerRestoreEnd(); } catch (errRestoreClear) {}
+            }
             try { applySchediAuthMetaOptimistic(); } catch (errAuthOpt) {}
             if (isAgencyHqRoute()) {
                 switchPlatformMode('agency');
@@ -9800,8 +9877,15 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
             try { syncTenantAutoLogoffSelect(); } catch (errSelBoot) {}
             try { startTenantOwnerIdleWatch(); } catch (errIdleBoot) {}
             try {
-                verifySchediAuthSessionRestore().catch(function () {});
-            } catch (errAuthVer) {}
+                verifySchediAuthSessionRestore().catch(function () {}).then(function () {
+                    try { schediOwnerRestoreEnd(); } catch (errRestoreDone) {}
+                    if (!platformState.isTenantOwnerLoggedIn) {
+                        try { schediClearStaleOwnerAuthHints(); } catch (errStaleDone) {}
+                    }
+                });
+            } catch (errAuthVer) {
+                try { schediOwnerRestoreEnd(); } catch (errRestoreFail) {}
+            }
             try {
                 var forgotQ = new URLSearchParams(window.location.search || '');
                 if (forgotQ.get('forgot') === '1' && !isAgencyHqRoute()) {
@@ -11396,6 +11480,34 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
             try { window.localStorage.removeItem(SCHEDI_AUTH_SESSION_KEY); } catch (err) {}
             try { window.localStorage.removeItem(SCHEDI_AUTH_META_KEY); } catch (err2) {}
             try { window.sessionStorage.removeItem(SCHEDI_AUTH_SESSION_KEY); } catch (err3) {}
+            try { ownerDashClearTabState(); } catch (errDash) {}
+        }
+
+        function schediOwnerSessionHint() {
+            try {
+                var meta = schediAuthMeta();
+                var session = schediAuthSession();
+                return !!(session && meta && meta.role === 'owner');
+            } catch (errHint) { return false; }
+        }
+
+        function schediOwnerRestoreBegin() {
+            try { document.documentElement.classList.add('schedi-owner-restoring'); } catch (errBegin) {}
+            var overlay = document.getElementById('schediOwnerRestore');
+            if (overlay) overlay.setAttribute('aria-busy', 'true');
+        }
+
+        function schediOwnerRestoreEnd() {
+            try { document.documentElement.classList.remove('schedi-owner-restoring'); } catch (errEnd) {}
+            var overlay = document.getElementById('schediOwnerRestore');
+            if (overlay) overlay.setAttribute('aria-busy', 'false');
+        }
+
+        function schediClearStaleOwnerAuthHints() {
+            try {
+                var meta = schediAuthMeta();
+                if (meta && meta.role === 'owner' && !schediAuthSession()) schediClearAuthSession();
+            } catch (errStale) {}
         }
 
         function schediAuthRestoreAllowedHere() {
@@ -15213,6 +15325,7 @@ function schediQrCardPixels(text, color) {
         };
 
         function renderTenantAdminPortal() {
+            if (!platformState.isTenantOwnerLoggedIn && window.__SCHEDI_DEMO !== true) return;
             const tenant = getTenant();
             if (!tenant) return;
 
@@ -16936,13 +17049,98 @@ function schediQrCardPixels(text, color) {
             if (tenant && typeof renderTenantRoster === 'function') renderTenantRoster(tenant);
         };
 
+        var SCHEDI_OWNER_DASH_TAB_KEY = 'schedi.ownerDashTab';
+        var SCHEDI_DASH_PAGES = { today: 1, appointments: 1, services: 1, hours: 1, profile: 1, payments: 1, emails: 1, reports: 1, clients: 1, waitlist: 1, account: 1, billing: 1 };
+
+        function ownerDashAllowedPage(page) {
+            var clean = String(page || '').replace(/^#/, '').trim();
+            return SCHEDI_DASH_PAGES[clean] ? clean : '';
+        }
+
         function ownerDashQueryPage() {
-            var allowed = { today: 1, appointments: 1, services: 1, hours: 1, profile: 1, payments: 1, emails: 1, reports: 1, clients: 1, waitlist: 1, account: 1, billing: 1 };
             try {
                 var page = new URLSearchParams(window.location.search || '').get('dash') || '';
-                if (allowed[page]) return page;
+                return ownerDashAllowedPage(page);
             } catch (errDash) {}
             return '';
+        }
+
+        function ownerDashHashRaw() {
+            try { return String(window.location.hash || '').replace(/^#/, ''); } catch (errHash) { return ''; }
+        }
+
+        function ownerDashHashPage() {
+            return ownerDashAllowedPage(ownerDashHashRaw());
+        }
+
+        function ownerDashStoredPage() {
+            try { return ownerDashAllowedPage(window.sessionStorage.getItem(SCHEDI_OWNER_DASH_TAB_KEY) || ''); } catch (errStore) { return ''; }
+        }
+
+        function ownerDashRestorePage() {
+            var rawHash = ownerDashHashRaw();
+            if (rawHash) return ownerDashHashPage() || 'today';
+            return ownerDashQueryPage() || ownerDashStoredPage() || 'today';
+        }
+
+        function ownerDashCanPersist() {
+            try {
+                if (window.__SCHEDI_DEMO === true) return true;
+                return !!(platformState && platformState.isTenantOwnerLoggedIn);
+            } catch (errCan) { return false; }
+        }
+
+        function ownerDashPersistPage(page, mode) {
+            if (!ownerDashCanPersist()) return;
+            var nextPage = ownerDashAllowedPage(page) || 'today';
+            try { window.sessionStorage.setItem(SCHEDI_OWNER_DASH_TAB_KEY, nextPage); } catch (errSave) {}
+            try {
+                var url = new URL(window.location.href);
+                var nextHash = '#' + nextPage;
+                var next = url.pathname + url.search + nextHash;
+                var current = url.pathname + url.search + (url.hash || '');
+                if (current === next) return;
+                if (mode === 'push' && window.history && typeof window.history.pushState === 'function') {
+                    window.history.pushState({ dash: nextPage }, '', next);
+                } else if (window.history && typeof window.history.replaceState === 'function') {
+                    window.history.replaceState({ dash: nextPage }, '', next);
+                }
+            } catch (errHist) {}
+        }
+
+        function ownerDashClearTabState() {
+            try { window.sessionStorage.removeItem(SCHEDI_OWNER_DASH_TAB_KEY); } catch (errClear) {}
+            try {
+                var rawHash = ownerDashHashRaw();
+                if (!rawHash) return;
+                if (ownerDashAllowedPage(rawHash) || !ownerDashHashPage()) {
+                    var url = new URL(window.location.href);
+                    if (window.history && typeof window.history.replaceState === 'function') {
+                        window.history.replaceState({}, '', url.pathname + url.search);
+                    }
+                }
+            } catch (errHashClear) {}
+        }
+
+        function schediDashBindHistory() {
+            if (window.__schediDashHistoryBound) return;
+            window.__schediDashHistoryBound = true;
+            function applyFromHistory() {
+                var signedIn = false;
+                try {
+                    signedIn = !!(platformState && platformState.isTenantOwnerLoggedIn) || window.__SCHEDI_DEMO === true;
+                } catch (errSigned) { signedIn = window.__SCHEDI_DEMO === true; }
+                if (!signedIn) return;
+                var page = ownerDashRestorePage();
+                window.__schediDashHashLock = true;
+                try {
+                    if (typeof window.schediDashGo === 'function') window.schediDashGo(page);
+                } finally {
+                    window.__schediDashHashLock = false;
+                }
+            }
+            window.addEventListener('hashchange', applyFromHistory);
+            window.addEventListener('popstate', applyFromHistory);
         }
 
         function ownerHelpHrefFrom(search, pathname, dash) {
@@ -17011,7 +17209,7 @@ function schediQrCardPixels(text, color) {
             var dash = 'today';
             try { search = window.location.search || ''; } catch (errSearch) { search = ''; }
             try { path = window.location.pathname || '/'; } catch (errPath) { path = '/'; }
-            try { dash = (typeof schediDashPage === 'function' && schediDashPage()) || ownerDashQueryPage() || 'today'; } catch (errDash) { dash = 'today'; }
+            try { dash = (typeof schediDashPage === 'function' && schediDashPage()) || ownerDashRestorePage() || 'today'; } catch (errDash) { dash = 'today'; }
             if (window.__SCHEDI_DEMO === true && search.indexOf('demo=1') === -1) search += (search ? '&' : '?') + 'demo=1';
             return ownerHelpHrefFrom(search, path, dash);
         }
@@ -18128,7 +18326,7 @@ function schediQrCardPixels(text, color) {
             if (section) {
                 section.classList.add('schedi-newdash');
                 var fromQuery = '';
-                try { fromQuery = ownerDashQueryPage(); } catch (errQuery) { fromQuery = ''; }
+                try { fromQuery = ownerDashRestorePage(); } catch (errQuery) { fromQuery = ''; }
                 if (fromQuery) section.setAttribute('data-dash', fromQuery);
                 else if (!section.getAttribute('data-dash')) section.setAttribute('data-dash', 'today');
             }
@@ -18138,7 +18336,8 @@ function schediQrCardPixels(text, color) {
             window.__schediDashReady = true;
             schediDashPaint();
             var restoreDash = '';
-            try { restoreDash = ownerDashQueryPage(); } catch (errRestore) { restoreDash = ''; }
+            try { restoreDash = ownerDashRestorePage(); } catch (errRestore) { restoreDash = ''; }
+            try { schediDashBindHistory(); } catch (errBind) {}
             if (restoreDash) {
                 try { schediDashGo(restoreDash); } catch (errGo) {}
             }
@@ -18157,7 +18356,7 @@ function schediQrCardPixels(text, color) {
         };
 
         window.schediDashGo = function (page) {
-            page = String(page || 'today');
+            page = ownerDashAllowedPage(page) || 'today';
             schediDashClosePopovers();
             var help = document.getElementById('schediDashHelp');
             if (help) help.hidden = true;
@@ -18182,6 +18381,12 @@ function schediQrCardPixels(text, color) {
             }
             try { window.scrollTo(0, 0); } catch (errScroll) {}
             try { if (typeof paintRosterBulkBar === 'function') paintRosterBulkBar(); } catch (errBulk) {}
+            if (!window.__schediDashHashLock) {
+                try {
+                    ownerDashPersistPage(page, window.__schediDashHistoryPrimed ? 'push' : 'replace');
+                    window.__schediDashHistoryPrimed = true;
+                } catch (errPersist) {}
+            }
         };
 
         function schediDashKeepAboveTabbar(menu) {
@@ -19432,7 +19637,8 @@ function schediQrCardPixels(text, color) {
             if (typeof openTenantOwnerPortal === 'function') openTenantOwnerPortal(tenant);
             else if (typeof switchPlatformMode === 'function') switchPlatformMode('tenant');
             try { schediMountNewDash(); } catch (errMount) {}
-            try { schediDashGo(ownerDashQueryPage() || 'today'); } catch (errGo) {}
+            try { schediDashBindHistory(); } catch (errBindDemo) {}
+            try { schediDashGo(ownerDashRestorePage() || 'today'); } catch (errGo) {}
             try { schediUpgradeApplyPreview(); } catch (errPreview) {}
         }
 
@@ -31373,6 +31579,8 @@ function schediQrCardPixels(text, color) {
             clearPrivateAppointments();
             clearPrivateProfiles();
             schediClearAuthSession();
+            try { ownerDashClearTabState(); } catch (errDashOut) {}
+            try { schediOwnerRestoreEnd(); } catch (errRestoreOut) {}
             document.getElementById('tenantLoginBox').classList.remove('hidden');
             document.getElementById('tenantDashboard').classList.add('hidden');
             const emailInput = document.getElementById('tenantLoginEmail');
