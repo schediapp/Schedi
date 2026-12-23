@@ -979,7 +979,7 @@ async function handleSquarePay(request, env, url, deps) {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return squarePayPage('Open this payment link in your browser. Nothing was charged.', 405);
   }
-  const tenantId = safeTenant(url.searchParams.get('t'));
+  let tenantId = safeTenant(url.searchParams.get('t'));
   const bookingId = bookingIdsFrom(url.searchParams.get('b'))[0] || '';
   const token = String(url.searchParams.get('k') || '');
   const kindHint = String(url.searchParams.get('kind') || '');
@@ -1001,10 +1001,14 @@ async function handleSquarePay(request, env, url, deps) {
   try {
     const idToken = await deps.firebaseAnonymousToken(env);
     tenant = await deps.getTenantById(env, idToken, tenantId);
+    if (!tenant && deps.resolveTenantByPublicKey) {
+      tenant = await deps.resolveTenantByPublicKey(env, idToken, tenantId);
+    }
   } catch (_) {
     return squarePayPage('Square checkout is unavailable right now. Nothing was charged.', 502);
   }
   if (!tenant) return squarePayPage('This payment link is not valid. Nothing was charged.', 404);
+  tenantId = String(tenant.id || tenantId);
   const load = deps.loadAppointments || loadPrivateAppointments;
   const appointments = await load(env, tenantId);
   const booking = (appointments || []).find((item) => item && String(item.id) === bookingId) || null;

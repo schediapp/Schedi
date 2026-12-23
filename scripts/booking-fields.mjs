@@ -37,6 +37,7 @@ const WORKER_EXTRAS = [
   "phone",
   "businessPhone",
   "description",
+  "previousSlugs",
 ];
 
 export function tenantFieldsReadByBookingPage(source) {

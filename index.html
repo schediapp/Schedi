@@ -9678,7 +9678,7 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
                     if (!schediAuthSession()) {
                         loadedTenants.forEach(function (t) {
                             if (!t) return;
-                            var slugMatch = managedKeep && ((t.slug && String(t.slug).toLowerCase() === managedKeep.slug) || (t.id && String(t.id).toLowerCase() === managedKeep.slug));
+                            var slugMatch = managedKeep && ((t.slug && String(t.slug).toLowerCase() === managedKeep.slug) || (t.id && String(t.id).toLowerCase() === managedKeep.slug) || (Array.isArray(t.previousSlugs) && t.previousSlugs.some(function (item) { return String(item || '').toLowerCase() === managedKeep.slug; })));
                             t.publicSlots = (t.publicSlots && t.publicSlots.length) ? t.publicSlots : (t.appointments || []).map(publicSlotFromAppointment).filter(Boolean);
                             t.appointments = [];
                             t._privateBookingsLoaded = false;
@@ -11977,24 +11977,6 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
             }
         }
 
-        async function schediRenameOwnerSecret(fromId, toId) {
-            if (!fromId || !toId || fromId === toId) return { ok: true };
-            var session = schediAuthSession();
-            if (!session) return { ok: false, error: 'Sign in again before changing the business URL.' };
-            try {
-                var res = await fetch('https://schedi.app/auth/rename', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ session: session, fromId: fromId, toId: toId })
-                });
-                var data = {};
-                try { data = await res.json(); } catch (err) { data = {}; }
-                if (!res.ok || !data.ok) return { ok: false, error: 'Could not move the owner login to the new URL.' };
-                return { ok: true };
-            } catch (err) {
-                return { ok: false, error: 'Could not reach the login service.' };
-            }
-        }
 
         function showSignupPage() {
             platformState.currentMode = 'signup';
@@ -12102,12 +12084,45 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
             }
         };
 
+        function tenantPreviousSlugs(tenant) {
+            var raw = tenant && tenant.previousSlugs;
+            if (!Array.isArray(raw)) return [];
+            var out = [];
+            for (var i = 0; i < raw.length; i++) {
+                var item = String(raw[i] || '').trim().toLowerCase();
+                if (item && out.indexOf(item) === -1) out.push(item);
+            }
+            return out;
+        }
+
         function findTenantBySlug(slug) {
             if (!slug) return null;
             var s = String(slug).toLowerCase();
-            return platformState.tenants.find(function (t) {
-                return (t.slug && t.slug.toLowerCase() === s) || (t.id && t.id.toLowerCase() === s);
-            }) || null;
+            var tenants = platformState.tenants || [];
+            var byId = tenants.find(function (t) { return t && t.id && String(t.id).toLowerCase() === s; });
+            if (byId) return byId;
+            var bySlug = tenants.find(function (t) { return t && t.slug && String(t.slug).toLowerCase() === s; });
+            if (bySlug) return bySlug;
+            return tenants.find(function (t) { return tenantPreviousSlugs(t).indexOf(s) !== -1; }) || null;
+        }
+
+        function redirectPreviousPublicSlug(tenant, pathSlug) {
+            if (!tenant || !pathSlug) return false;
+            var current = String(tenant.slug || tenant.id || '').trim().toLowerCase();
+            var want = String(pathSlug).toLowerCase();
+            if (!current || current === want) return false;
+            if (tenant.id && String(tenant.id).toLowerCase() === want) return false;
+            if (tenantPreviousSlugs(tenant).indexOf(want) === -1) return false;
+            try {
+                var parts = (window.location.pathname || '/').split('/');
+                for (var i = 0; i < parts.length; i++) {
+                    if (parts[i]) { parts[i] = current; break; }
+                }
+                window.location.replace(parts.join('/') + (window.location.search || '') + (window.location.hash || ''));
+                return true;
+            } catch (err) {
+                return false;
+            }
         }
 
 
@@ -12634,12 +12649,15 @@ body.schedi-newbook .schedi-manage-card #manageSlots button { min-height: 44px; 
             } catch (payBannerErr) {}
             var manageRoute = getManageRouteFromPath();
             if (manageRoute) {
+                var manageTenant = findTenantBySlug(manageRoute.slug);
+                if (manageTenant && redirectPreviousPublicSlug(manageTenant, manageRoute.slug)) return true;
                 enterPublicManageMode(manageRoute, opts);
                 return true;
             }
             var slug = getPublicSlugFromPath();
             if (!slug) return false;
             var tenant = findTenantBySlug(slug);
+            if (tenant && redirectPreviousPublicSlug(tenant, slug)) return true;
             if (!tenant) {
                 if (!opts.allowNotFound) {
                     // Wait for Firestore before declaring missing
@@ -36592,7 +36610,7 @@ function paintBizHeader() {
             // and share sheets opened a Google search of the business name. Always use the
             // stored tenant slug on schedi.app. Share url only — a title/text of the
             // business name is what iOS turns into a Google search.
-            var slug = String((tenantData && tenantData.slug) || '').trim();
+            var slug = String((tenantData && (tenantData.slug || tenantData.id)) || '').trim();
             while (slug.charAt(0) === '/') slug = slug.slice(1);
             while (slug.length && slug.charAt(slug.length - 1) === '/') slug = slug.slice(0, -1);
             var bookingUrl = 'https://schedi.app/' + slug + '/';

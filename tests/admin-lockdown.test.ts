@@ -106,6 +106,9 @@ describe("public booking bundle", () => {
       if (target.includes("/tenants/lookup-down")) {
         return new Response("unavailable", { status: 503 });
       }
+      if (target.includes("/public/data/tenants?") || /\/public\/data\/tenants\/?$/.test(target.split("?")[0])) {
+        return new Response(JSON.stringify({ documents: [] }), { status: 200, headers: { "content-type": "application/json" } });
+      }
       return new Response("unexpected " + target, { status: 500 });
     }));
 

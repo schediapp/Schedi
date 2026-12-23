@@ -257,6 +257,9 @@ describe("published page GET", () => {
         const target = String(input);
         if (target.includes("/tenants/bright-cuts")) return tenantDoc();
         if (target.includes("/tenants/missing-shop")) return new Response("", { status: 404 });
+        if (target.includes("/public/data/tenants?") || /\/public\/data\/tenants\/?$/.test(target.split("?")[0])) {
+          return new Response(JSON.stringify({ documents: [] }), { status: 200, headers: { "content-type": "application/json" } });
+        }
         throw new Error("unexpected fetch " + target);
       }),
     );
