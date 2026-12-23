@@ -9,7 +9,7 @@ import { renderRobots, renderSitemap } from "../worker/render";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const root = new URL("..", import.meta.url).pathname;
-const BOOKING_TEMPLATE_SHA = "474e8a7786d3cf9e2d2f4d5ecd9177da8d7eac8f6f582721758d6163df875b75";
+const BOOKING_TEMPLATE_SHA = "495ebc0640d86b7ed23f4320e88a249f16240516cfea329cc07ff7602c2b536f";
 const SHELL_STYLE_SHA = "7c1f1bbb7af97aa8c1e95ab8de650f6493512361a409fd083bcbe3a2c04332d6";
 
 function bookingTemplate(source: string): string {

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { sanitizeProfile, sanitizeService } from "../workers/schedi-email-worker/src/profile-store.js";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const bookingHtml = readFileSync(new URL("../site/booking.html", import.meta.url), "utf8");
 
 function extractFunction(source: string, name: string): string {
   const start = source.indexOf("function " + name);
@@ -139,5 +140,58 @@ describe("owner service images", () => {
     const templateStart = html.indexOf("return `<!DOCTYPE html>");
     expect(html.indexOf('id="svcIconGrid"')).toBeLessThan(templateStart);
     expect(html.slice(templateStart, html.indexOf("</html>`", templateStart))).not.toContain("sd-svc-mark");
+  });
+});
+
+describe("public service icons", () => {
+  it("renders solid paw SVGs for custom multi-pet icons and keeps Font Awesome markup otherwise", () => {
+    const templateStart = html.indexOf("return `<!DOCTYPE html>");
+    const bookingTemplate = html.slice(templateStart, html.indexOf("</html>`", templateStart));
+    expect(bookingTemplate).toContain("html.schedi-newbook .svc-icon svg");
+    expect(bookingHtml).toContain("html.schedi-newbook .svc-icon svg");
+    expect(bookingHtml).toContain("width: 1em; height: 1em;");
+    expect(bookingHtml).toContain("fill: currentColor;");
+    expect(bookingHtml).toContain("html.schedi-light.schedi-newbook .svc-icon { background: #ecfdf5; color: #047857; }");
+
+    const svgMapStart = bookingHtml.indexOf("var PUBLIC_SVC_ICON_SVG = {");
+    const svgMapEnd = bookingHtml.indexOf("function publicSvcIcon");
+    expect(svgMapStart).toBeGreaterThan(-1);
+    expect(svgMapEnd).toBeGreaterThan(svgMapStart);
+    const svgMap = bookingHtml.slice(svgMapStart, svgMapEnd);
+    expect(svgMap).toContain("'fa-paws-2':");
+    expect(svgMap).toContain("'fa-paws-3':");
+    expect(svgMap).toContain('viewBox="0 0 24 24"');
+    expect(svgMap).toContain('fill="currentColor"');
+    expect(svgMap).toContain('stroke="none"');
+    expect(svgMap).not.toContain("stroke=\"currentColor\"");
+    expect(svgMap).not.toContain("fa-solid");
+
+    const publicSvcIcon = extractFunction(bookingHtml, "publicSvcIcon");
+    expect(publicSvcIcon).toContain("PUBLIC_SVC_ICON_SVG[icon]");
+    expect(publicSvcIcon).toContain('<i class="fa-solid \' + icon + \'"></i>');
+
+    const render = new Function(
+      "SCHEDI_NEWBOOK",
+      "escHtml",
+      svgMap + publicSvcIcon + "; return publicSvcIcon;",
+    )(true, (value: string) => value) as (svc: { icon?: string; imageUrl?: string }) => string;
+
+    const two = render({ icon: "fa-paws-2" });
+    const three = render({ icon: "paws-3" });
+    const paw = render({ icon: "fa-paw" });
+    const shield = render({ icon: "fa-shield-dog" });
+    const house = render({ icon: "fa-house-medical" });
+
+    expect(two).toContain('<span class="svc-icon" aria-hidden="true"><svg');
+    expect(two).toContain('fill="currentColor"');
+    expect(two).toContain('stroke="none"');
+    expect(two).not.toContain("fa-solid");
+    expect(three).toContain('<span class="svc-icon" aria-hidden="true"><svg');
+    expect(three).toContain('fill="currentColor"');
+    expect(three).toContain('stroke="none"');
+    expect(three).not.toContain("fa-solid");
+    expect(paw).toBe('<span class="svc-icon" aria-hidden="true"><i class="fa-solid fa-paw"></i></span>');
+    expect(shield).toBe('<span class="svc-icon" aria-hidden="true"><i class="fa-solid fa-shield-dog"></i></span>');
+    expect(house).toBe('<span class="svc-icon" aria-hidden="true"><i class="fa-solid fa-house-medical"></i></span>');
   });
 });
