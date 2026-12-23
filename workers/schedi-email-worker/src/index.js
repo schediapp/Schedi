@@ -1473,6 +1473,7 @@ async function ensureSignupTenant(env, meta, billing) {
 
 
 const ONBOARDING_REPLY_TO = 'admin@schedi.app';
+const ONBOARDING_MARK_URL = 'https://schedi.app/assets/homescreen-icon.png';
 
 function escHtml(value) {
   return String(value || '')
@@ -1482,13 +1483,51 @@ function escHtml(value) {
     .replace(/"/g, '&quot;');
 }
 
+// Same branded card as password-reset and other owner emails: dark page, logo header, footer.
+function onboardingEmailShell(opts) {
+  const accent = opts.accent || '#059669';
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>'
+    + '<body style="margin:0;padding:0;background-color:#020617;">'
+    + '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#020617;"><tr><td align="center" style="padding:24px 12px;">'
+    + '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:560px;width:100%;background-color:#0b1325;border:1px solid #334155;border-radius:24px;overflow:hidden;">'
+    + '<tr><td align="center" bgcolor="' + accent + '" style="background-color:' + accent + ';padding:36px 28px 32px;">'
+    + '<img src="' + ONBOARDING_MARK_URL + '" width="72" height="72" alt="" style="display:block;width:72px;height:72px;border:0;border-radius:20px;margin:0 auto 16px;">'
+    + '<div style="font-family:Arial,Helvetica,sans-serif;font-size:28px;font-weight:700;color:#ffffff;letter-spacing:-0.5px;line-height:1.2;">' + escHtml(opts.headline) + '</div>'
+    + (opts.sub ? '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#ecfdf5;margin-top:8px;line-height:1.4;">' + escHtml(opts.sub) + '</div>' : '')
+    + '</td></tr>'
+    + opts.bodyHtml
+    + '<tr><td style="padding:18px 28px 24px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>'
+    + '<td style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#64748b;vertical-align:middle;">Questions? Reply to this email.</td>'
+    + '<td align="right" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#94a3b8;font-weight:600;vertical-align:middle;">'
+    + '<img src="' + ONBOARDING_MARK_URL + '" width="16" height="16" alt="" style="display:inline-block;width:16px;height:16px;border:0;vertical-align:middle;margin-right:4px;">Schedi</td>'
+    + '</tr></table></td></tr>'
+    + '</table>'
+    + '<div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#475569;padding:16px 8px 0;">Powered by Schedi</div>'
+    + '</td></tr></table></body></html>';
+}
+
+function onboardingPara(html) {
+  return '<tr><td style="padding:14px 28px 0;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#cbd5e1;line-height:1.55;">' + html + '</td></tr>';
+}
+
+function onboardingButton(url, label, hint) {
+  if (!url) return '';
+  return '<tr><td align="center" style="padding:18px 28px 8px;">'
+    + '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>'
+    + '<td align="center" bgcolor="#059669" style="background-color:#059669;border-radius:14px;">'
+    + '<a href="' + escHtml(url) + '" style="display:block;padding:14px 18px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;">' + escHtml(label) + '</a>'
+    + '</td></tr></table>'
+    + (hint ? ('<p style="margin:10px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#64748b;line-height:1.4;">' + escHtml(hint) + '</p>') : '')
+    + '</td></tr>';
+}
+
 function ownerFirstName(name) {
   const part = String(name || '').trim().split(/\s+/)[0];
   return part || 'there';
 }
 
 function visibleSchediUrl(url) {
-  return String(url || '').replace(/^https:\/\//i, 'https&#58;//');
+  return escHtml(url).replace(/^https:\/\//i, 'https&#58;//');
 }
 
 function billingSubscribeUrl(tenantId, plan) {
@@ -1513,13 +1552,16 @@ function buildOnboardingMessage(info) {
   const password = String(info.password || '');
   let payText;
   let payHtml;
+  let payButton = '';
   if (plan === 'free') {
     payText = 'You are on the Free plan: one service, 5 bookings a week (Monday–Sunday), the Schedi badge, no recurring visits, and pay at the appointment. You can move to Starter at $' + amount + '/mo when you want: ' + paymentLink;
-    payHtml = '<p>You are on the Free plan: one service, 5 bookings a week (Monday–Sunday), the Schedi badge, no recurring visits, and pay at the appointment. You can move to Starter at $' + amount + '/mo when you want: <a href="' + escHtml(paymentLink) + '">' + visibleSchediUrl(paymentLink) + '</a></p>';
+    payHtml = onboardingPara('You are on the Free plan: one service, 5 bookings a week (Monday–Sunday), the Schedi badge, no recurring visits, and pay at the appointment. You can move to Starter at $' + amount + '/mo when you want: <a href="' + escHtml(paymentLink) + '" style="color:#34d399;font-weight:700;">' + visibleSchediUrl(paymentLink) + '</a>');
+    payButton = onboardingButton(paymentLink, 'Move to Starter');
   } else {
     const label = plan === 'pro' ? 'Pro' : 'Starter';
     payText = 'You chose ' + label + ' at $' + amount + '/mo. Nothing is charged until payment finishes. Pay for that subscription here: ' + paymentLink;
-    payHtml = '<p>You chose ' + label + ' at $' + amount + '/mo. Nothing is charged until payment finishes. Pay for that subscription here: <a href="' + escHtml(paymentLink) + '">' + visibleSchediUrl(paymentLink) + '</a></p>';
+    payHtml = onboardingPara('You chose ' + label + ' at $' + amount + '/mo. Nothing is charged until payment finishes. Pay for that subscription here: <a href="' + escHtml(paymentLink) + '" style="color:#34d399;font-weight:700;">' + visibleSchediUrl(paymentLink) + '</a>');
+    payButton = onboardingButton(paymentLink, 'Pay for that subscription');
   }
   const agency = info.agency === true;
   const textParts = [
@@ -1544,22 +1586,29 @@ function buildOnboardingMessage(info) {
   textParts.push('', 'Axel', 'Schedi', ONBOARDING_REPLY_TO);
   const text = textParts.join('\n');
   const htmlParts = [
-    '<p>Hi ' + escHtml(first) + ',</p>',
-    '<p>' + escHtml(business) + ' is ready on Schedi.</p>',
-    '<p>Public booking page: <a href="' + escHtml(publicUrl) + '">' + visibleSchediUrl(publicUrl) + '</a></p>',
+    onboardingPara('Hi ' + escHtml(first) + ','),
+    onboardingPara('<strong style="color:#ffffff;">' + escHtml(business) + '</strong> is ready on Schedi.'),
+    onboardingPara('Public booking page: <a href="' + escHtml(publicUrl) + '" style="color:#34d399;font-weight:700;">' + visibleSchediUrl(publicUrl) + '</a>'),
+    onboardingButton(publicUrl, 'Open booking page'),
+    onboardingPara('Business portal: <a href="' + escHtml(portalUrl) + '" style="color:#34d399;font-weight:700;">' + visibleSchediUrl(portalUrl) + '</a>'),
+    onboardingButton(portalUrl, 'Open Business Portal'),
+    onboardingPara('Owner email: <strong style="color:#ffffff;">' + escHtml(email) + '</strong>'),
+    onboardingPara('<div style="padding:12px 14px;border-radius:10px;background-color:#111c33;border:1px solid #334155;font-size:13px;color:#cbd5e1;">Temporary password: <strong style="color:#ffffff;">' + escHtml(password) + '</strong></div>'),
+    onboardingPara('Change the password after you log in.'),
+    onboardingPara('Hours start at 9:00 AM–5:00 PM Monday through Friday, and the first service is a standard appointment. You can change hours and services in the portal.'),
+    onboardingPara('Email confirmations are on. Same-day reminders are optional.'),
+    onboardingPara('Use the Share button on the booking page when you want to send the link.'),
   ];
-  htmlParts.push(
-    '<p>Business portal: <a href="' + escHtml(portalUrl) + '">' + visibleSchediUrl(portalUrl) + '</a></p>',
-    '<p>Owner email: ' + escHtml(email) + '</p>',
-    '<p>Temporary password: ' + escHtml(password) + '</p>',
-    '<p>Change the password after you log in.</p>',
-    '<p>Hours start at 9:00 AM–5:00 PM Monday through Friday, and the first service is a standard appointment. You can change hours and services in the portal.</p>',
-    '<p>Email confirmations are on. Same-day reminders are optional.</p>',
-    '<p>Use the Share button on the booking page when you want to send the link.</p>',
-  );
-  if (!agency) htmlParts.push(payHtml);
-  htmlParts.push('<p>Axel<br>Schedi<br>' + escHtml(ONBOARDING_REPLY_TO) + '</p>');
-  const html = htmlParts.join('');
+  if (!agency) {
+    htmlParts.push(payHtml);
+    htmlParts.push(payButton);
+  }
+  htmlParts.push(onboardingPara('Axel<br>Schedi<br>' + escHtml(ONBOARDING_REPLY_TO)));
+  const html = onboardingEmailShell({
+    headline: 'Your booking page is ready',
+    sub: business,
+    bodyHtml: htmlParts.join(''),
+  });
   return {
     from: 'Schedi <' + ONBOARDING_FROM + '>',
     replyTo: ONBOARDING_REPLY_TO,
