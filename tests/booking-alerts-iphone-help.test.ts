@@ -57,7 +57,7 @@ describe("Booking alerts on iPhone help guide", () => {
   it("plays the iPhone alerts clip in the owner list", () => {
     expect(help.guide).toMatchObject({
       slug: "owner-20-booking-alerts-iphone",
-      file: "/assets/help-videos/owner-20-booking-alerts-iphone.mp4?v=16",
+      file: "/assets/help-videos/owner-20-booking-alerts-iphone.mp4?v=17",
       title: "Booking alerts on iPhone",
       kind: "guide",
       aud: "owner",
@@ -68,13 +68,13 @@ describe("Booking alerts on iPhone help guide", () => {
     expect(help.owner).toContain('id="owner-22-booking-alerts-android"');
     expect(help.owner.indexOf('id="owner-22-booking-alerts-android"')).toBeGreaterThan(help.owner.indexOf('id="owner-20-booking-alerts-iphone"'));
     expect(help.owner).toContain("Booking alerts on Android (Chrome)");
-    expect(help.owner).toContain('src="/assets/help-videos/owner-22-booking-alerts-android.mp4?v=16"');
+    expect(help.owner).toContain('src="/assets/help-videos/owner-22-booking-alerts-android.mp4?v=17"');
     expect(help.owner).toContain('id="owner-20-booking-alerts-iphone"');
     expect(help.owner).toContain('class="schedi-help-guide');
     expect(help.card).toContain('data-video-slug="owner-20-booking-alerts-iphone"');
     expect(help.card).toContain("<video");
     expect(help.card).not.toContain("<iframe");
-    expect(help.card).toContain('src="/assets/help-videos/owner-20-booking-alerts-iphone.mp4?v=16"');
+    expect(help.card).toContain('src="/assets/help-videos/owner-20-booking-alerts-iphone.mp4?v=17"');
     expect(help.card).toContain('title="Booking alerts on iPhone"');
     expect(help.card).toContain("playsinline");
     expect(help.card).toContain('preload="metadata"');

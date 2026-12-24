@@ -44,7 +44,7 @@ const HELP_SLUGS = [
 ] as const;
 
 function helpVideoBust(slug: string): string {
-  return slug.startsWith("owner-") ? "?v=16" : "";
+  return slug.startsWith("owner-") ? "?v=17" : "";
 }
 
 function videoSrc(slug: string): string {
@@ -92,8 +92,8 @@ describe("Help page videos", () => {
     }
     expect(new Set(videos.map((video) => video.slug))).toEqual(new Set(HELP_SLUGS));
     expect(catalog).not.toMatch(/youtube/i);
-    expect(catalog).toMatch(/\?v=16/);
-    expect(catalog).not.toMatch(/\?v=(?!16)\d+/);
+    expect(catalog).toMatch(/\?v=17/);
+    expect(catalog).not.toMatch(/\?v=(?!17)\d+/);
     expect(bySlug.get("client-booking-demo")?.file).toBe("/assets/help-videos/client-booking-demo.mp4");
     expect(bySlug.get("client-booking-demo")?.poster).toBe("/assets/help-videos/client-booking-demo.jpg");
     expect(html).toContain("/^\\/assets\\/help-videos\\/[a-z0-9-]+\\.mp4(?:\\?v=\\d+)?$/");
@@ -114,10 +114,10 @@ describe("Help page videos", () => {
     expect(hqFiles[0]).toBe("/assets/help-videos/add-to-home-screen.mp4");
     for (const file of hqFiles) {
       expect(file).toMatch(/^\/assets\/help-videos\/[a-z0-9-]+\.mp4(?:\?v=\d+)?$/);
-      if (file.includes("/owner-")) expect(file).toMatch(/\?v=16$/);
+      if (file.includes("/owner-")) expect(file).toMatch(/\?v=17$/);
       else expect(file).not.toMatch(/\?v=/);
     }
-    expect(hqCatalog).toMatch(/owner-01-create-your-page\.jpg\?v=16/);
+    expect(hqCatalog).toMatch(/owner-01-create-your-page\.jpg\?v=17/);
     expect(hqCatalog).toContain("/assets/help-videos/client-booking-demo.jpg");
     expect(hqCatalog).not.toMatch(/youtube/i);
     expect(hq).toContain("/^\\/assets\\/help-videos\\/[a-z0-9-]+\\.mp4(?:\\?v=\\d+)?$/");
@@ -135,7 +135,7 @@ describe("Help page videos", () => {
     expect(bySlug.get("owner-21-booking-qr-code")).toMatchObject({
       title: "Booking QR code",
       desc: "How to show, generate, download or print, and save your booking QR code.",
-      file: "/assets/help-videos/owner-21-booking-qr-code.mp4?v=16",
+      file: "/assets/help-videos/owner-21-booking-qr-code.mp4?v=17",
       aud: "owner",
     });
     const setup = portal.groups?.find((group) => group[0] === "Get set up");
@@ -144,7 +144,7 @@ describe("Help page videos", () => {
     expect(android).toMatchObject({
       title: "Booking alerts on Android (Chrome)",
       desc: "Turn on a pop-up in Chrome on Android when a booking comes in.",
-      file: "/assets/help-videos/owner-22-booking-alerts-android.mp4?v=16",
+      file: "/assets/help-videos/owner-22-booking-alerts-android.mp4?v=17",
       aud: "owner",
     });
     expect(android?.kind).toBeUndefined();
@@ -188,8 +188,8 @@ describe("Help page videos", () => {
     expect(rendered).toContain(">Add Schedi to your Home Screen<");
     expect(rendered).toContain("Install Schedi on your iPhone or Android home screen in seconds so your calendar and booking alerts are one tap away.");
     expect(rendered).toContain('src="/assets/help-videos/add-to-home-screen.mp4#t=0.1"');
-    expect(rendered).toContain('src="/assets/help-videos/owner-01-create-your-page.mp4?v=16"');
-    expect(rendered).toContain('poster="/assets/help-videos/owner-01-create-your-page.jpg?v=16"');
+    expect(rendered).toContain('src="/assets/help-videos/owner-01-create-your-page.mp4?v=17"');
+    expect(rendered).toContain('poster="/assets/help-videos/owner-01-create-your-page.jpg?v=17"');
     expect(rendered).toContain('src="/assets/help-videos/client-booking-demo.mp4"');
     expect(rendered).toContain('poster="/assets/help-videos/client-booking-demo.jpg"');
     expect(rendered).not.toContain("client-booking-demo.mp4?v=");
@@ -198,13 +198,13 @@ describe("Help page videos", () => {
     expect(rendered).toContain(">Time off and vacation<");
     expect(rendered).not.toContain("Appointments report");
     expect(rendered).not.toContain("Vacation and date blocks");
-    expect(rendered).toContain('src="/assets/help-videos/owner-20-booking-alerts-iphone.mp4?v=16"');
+    expect(rendered).toContain('src="/assets/help-videos/owner-20-booking-alerts-iphone.mp4?v=17"');
     expect(rendered).toContain('title="Booking alerts on iPhone"');
-    expect(rendered).toContain('src="/assets/help-videos/owner-22-booking-alerts-android.mp4?v=16"');
+    expect(rendered).toContain('src="/assets/help-videos/owner-22-booking-alerts-android.mp4?v=17"');
     expect(rendered).toContain("<strong>Booking alerts on Android (Chrome)</strong>. Turn on a pop-up in Chrome on Android when a booking comes in.");
     expect(rendered.indexOf("owner-22-booking-alerts-android")).toBeGreaterThan(rendered.indexOf("owner-20-booking-alerts-iphone"));
     expect(rendered.indexOf("owner-22-booking-alerts-android")).toBeLessThan(rendered.indexOf("owner-21-booking-qr-code"));
-    expect(rendered).toContain('src="/assets/help-videos/owner-21-booking-qr-code.mp4?v=16"');
+    expect(rendered).toContain('src="/assets/help-videos/owner-21-booking-qr-code.mp4?v=17"');
     expect(rendered).toContain("How to show, generate, download or print, and save your booking QR code.");
     expect(rendered).toContain("<strong>Booking alerts on iPhone</strong>. Turn on a pop-up on your iPhone when a booking comes in.");
     expect(rendered).toContain("<strong>Add a walk-in or phone booking</strong>. Log a walk-in or phone booking with the Walk-in toggle, saved-client suggest, open time slot, and payment status.");
