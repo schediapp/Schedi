@@ -167,6 +167,62 @@ function solve(extra: Record<string, unknown> = {}) {
 }
 
 describe("reshuffle solver", () => {
+  it("solves a windowed 4-stop day without exhausting Worker CPU", () => {
+    const date = "2027-01-07";
+    const bookings = [0, 1, 2, 3].map((index) => {
+      const hour = 9 + index;
+      const suffix = hour >= 12 ? "PM" : "AM";
+      const shown = hour > 12 ? hour - 12 : hour;
+      return {
+        id: "BK-WIN0000" + index,
+        clientName: "Client " + index,
+        clientEmail: "c" + index + "@example.com",
+        date,
+        time: shown + ":00 " + suffix,
+        durationMins: 60,
+        status: "accepted",
+        preferredDays: [date],
+        preferredWindows: ["morning", "afternoon"],
+        serviceAddress: index + " Window St",
+      };
+    });
+    const stops = bookings.map((booking, index) => ({
+      id: booking.id,
+      startMins: (9 + index) * 60,
+      endMins: (10 + index) * 60,
+      lat: 41.82 + index * 0.02,
+      lng: -71.41,
+      hasCoords: true,
+      label: booking.serviceAddress,
+    }));
+    const started = Date.now();
+    const result = solveDayReshuffle({
+      mode: "optimize",
+      date,
+      stops,
+      bookings,
+      hours: { closed: false, ranges: [{ startMins: 8 * 60, endMins: 18 * 60 }] },
+      home: { lat: 41.82, lng: -71.41, hasCoords: true },
+      returnHome: true,
+      driveMinutes: (origin: { lat: number; lng: number }, destination: { lat: number; lng: number }) => {
+        if (origin.lat === destination.lat && origin.lng === destination.lng) return 0;
+        return Math.round(Math.abs(origin.lat - destination.lat) * 80 + 8);
+      },
+      travelBufferMin: 10,
+      appointmentBufferMins: 15,
+      clock: { today: "2026-12-30", nowMins: 10 * 60, nowMs: Date.parse("2026-12-30T15:00:00.000Z") },
+      settings: { reshuffleLockHours: 24 },
+      includePaidDeposits: false,
+      appointments: bookings,
+      busy: [],
+      zone: "America/New_York",
+      tenant: { operatingHours: WEEK, appointmentBufferMins: 15 },
+    });
+    expect(Date.now() - started).toBeLessThan(750);
+    expect(result.ok).toBe(true);
+    expect(result.proposal === null || (result.proposal.moves.length > 0 && result.proposal.moves.length <= 2)).toBe(true);
+  });
+
   it("ranks a 1-2 stop reshuffle by the lowest resulting day drive time", () => {
     const result = solve();
     expect(result.proposal).toBeTruthy();
@@ -411,6 +467,7 @@ describe("reshuffle endpoints", () => {
     };
     expect(saved.appointments.every((row) => row.lat === undefined)).toBe(true);
     expect(saved.appointments.some((row) => !!row.reshuffledAt)).toBe(true);
+    expect(saved.appointments.some((row) => !!row.reshuffleMailedAt)).toBe(true);
     const slot = publicSlotFromBooking(saved.appointments[0]);
     expect(slot).toEqual({
       date: "2026-12-22",
@@ -421,6 +478,122 @@ describe("reshuffle endpoints", () => {
       serviceName: "",
     });
     expect(JSON.stringify(slot)).not.toMatch(/address|lat|lng|preferred|window|route/i);
+  });
+
+  it("records a failed reshuffle email and retries without moving or mailing twice", async () => {
+    const store = env();
+    const current = tenant();
+    store.AUTH_KV.store.set("privateAppts:acme", JSON.stringify({ appointments: current.appointments, revision: 3 }));
+    const previewed = await buildReshufflePreview(env(), current, { mode: "optimize", date: "2026-12-22" }, {
+      busyBlocksForTenant: async () => [],
+      now: new Date("2026-12-20T16:00:00.000Z"),
+    });
+    expect(previewed.proposal).toBeTruthy();
+    const moves = (previewed.proposal?.moves || []).map((move: { bookingId: string; toTime: string }) => ({
+      bookingId: move.bookingId,
+      time: move.toTime,
+    }));
+    const beforeTimes = Object.fromEntries(current.appointments.map((row) => [row.id, row.time]));
+
+    const failed = await applyReshufflePlan(store, current, {
+      mode: "optimize",
+      date: "2026-12-22",
+      rosterRevision: 3,
+      moves,
+    }, {
+      firebaseAnonymousToken: async () => "tok",
+      sendResend: async () => ({ ok: false, error: "resend_network" }),
+      busyBlocksForTenant: async () => [],
+      now: new Date("2026-12-20T16:00:00.000Z"),
+    });
+    expect(failed.ok).toBe(false);
+    expect(failed.error).toBe("mail_failed");
+    expect(failed.mailPending).toBe(true);
+    const afterFail = JSON.parse(store.AUTH_KV.store.get("privateAppts:acme") || "{}") as {
+      revision: number;
+      appointments: { id: string; time: string; reshuffledAt?: string; reshuffleMailPendingAt?: string; reshuffleMailedAt?: string }[];
+    };
+    expect(afterFail.appointments.some((row) => row.time !== beforeTimes[row.id])).toBe(true);
+    expect(afterFail.appointments.some((row) => !!row.reshuffleMailPendingAt)).toBe(true);
+    expect(afterFail.appointments.every((row) => !row.reshuffleMailedAt)).toBe(true);
+    const movedTimes = Object.fromEntries(afterFail.appointments.map((row) => [row.id, row.time]));
+
+    const mailed: { to: string }[] = [];
+    const retryTenant = tenant({ appointments: afterFail.appointments, rosterRevision: afterFail.revision });
+    const retried = await applyReshufflePlan(store, retryTenant, {
+      mode: "optimize",
+      date: "2026-12-22",
+      rosterRevision: 3,
+      moves,
+    }, {
+      firebaseAnonymousToken: async () => "tok",
+      sendResend: async (_env: unknown, payload: { to: string }) => {
+        mailed.push(payload);
+        return { ok: true };
+      },
+      busyBlocksForTenant: async () => [],
+      now: new Date("2026-12-20T16:00:00.000Z"),
+    });
+    expect(retried.ok).toBe(true);
+    expect(retried.retried).toBe(true);
+    expect(mailed.length).toBe(moves.length);
+    const afterRetry = JSON.parse(store.AUTH_KV.store.get("privateAppts:acme") || "{}") as {
+      appointments: { id: string; time: string; reshuffleMailedAt?: string; reshuffleMailPendingAt?: string }[];
+    };
+    expect(afterRetry.appointments.map((row) => row.time)).toEqual(afterFail.appointments.map((row) => row.time));
+    expect(Object.fromEntries(afterRetry.appointments.map((row) => [row.id, row.time]))).toEqual(movedTimes);
+    expect(afterRetry.appointments.filter((row) => movedTimes[row.id] !== beforeTimes[row.id]).every((row) => !!row.reshuffleMailedAt)).toBe(true);
+
+    const second: { to: string }[] = [];
+    const again = await applyReshufflePlan(store, tenant({ appointments: afterRetry.appointments }), {
+      mode: "optimize",
+      date: "2026-12-22",
+      moves,
+    }, {
+      firebaseAnonymousToken: async () => "tok",
+      sendResend: async (_env: unknown, payload: { to: string }) => {
+        second.push(payload);
+        return { ok: true };
+      },
+      busyBlocksForTenant: async () => [],
+      now: new Date("2026-12-20T16:00:00.000Z"),
+    });
+    expect(again.ok).toBe(true);
+    expect(second.length).toBe(0);
+  });
+
+  it("keeps a pending email if apply times out while sending", async () => {
+    const store = env();
+    const current = tenant();
+    store.AUTH_KV.store.set("privateAppts:acme", JSON.stringify({ appointments: current.appointments, revision: 3 }));
+    const previewed = await buildReshufflePreview(env(), current, { mode: "optimize", date: "2026-12-22" }, {
+      busyBlocksForTenant: async () => [],
+      now: new Date("2026-12-20T16:00:00.000Z"),
+    });
+    const moves = (previewed.proposal?.moves || []).map((move: { bookingId: string; toTime: string }) => ({
+      bookingId: move.bookingId,
+      time: move.toTime,
+    }));
+    const timedOut = await applyReshufflePlan(store, current, {
+      mode: "optimize",
+      date: "2026-12-22",
+      rosterRevision: 3,
+      moves,
+    }, {
+      firebaseAnonymousToken: async () => "tok",
+      sendResend: async () => {
+        throw new Error("timeout");
+      },
+      busyBlocksForTenant: async () => [],
+      now: new Date("2026-12-20T16:00:00.000Z"),
+    });
+    expect(timedOut.ok).toBe(false);
+    expect(timedOut.error).toBe("mail_failed");
+    const saved = JSON.parse(store.AUTH_KV.store.get("privateAppts:acme") || "{}") as {
+      appointments: { reshuffleMailPendingAt?: string; time: string; id: string }[];
+    };
+    expect(saved.appointments.some((row) => !!row.reshuffleMailPendingAt)).toBe(true);
+    expect(saved.appointments.some((row) => row.time !== current.appointments.find((item) => item.id === row.id)?.time)).toBe(true);
   });
 
   it("gates preview to Pro and an owner session", async () => {
@@ -453,6 +626,7 @@ describe("owner shells", () => {
       expect(html).toContain("Pin this time");
       expect(html).toContain("Include appointments with paid deposits");
       expect(html).toContain("/api/route/apply-reshuffle");
+      expect(html).toContain("Times were updated, but a client email did not send.");
       expect(html).toContain("Inside saved window");
     }
     expect(workerIndex).toContain("firebaseAnonymousToken");

@@ -14177,6 +14177,12 @@ html.schedi-newhq #hqDash [data-hqd-view][hidden] { display: none !important; }
                     try { refreshPrivateBookings(); } catch (errReload) {}
                     return;
                 }
+                if (out.data && out.data.error === 'mail_failed') {
+                    if (typeof rememberRosterRevision === 'function') rememberRosterRevision(tenant, out.data);
+                    try { refreshPrivateBookings(); } catch (errReloadMail) {}
+                    showToast('Times were updated, but a client email did not send. Tap Apply & notify to retry the email.', 'error');
+                    return;
+                }
                 if (!out.data || out.data.ok !== true) {
                     showToast('Could not apply this reshuffle.', 'error');
                     return;

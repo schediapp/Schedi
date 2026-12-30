@@ -192,7 +192,7 @@ function timingSafeEqual(a, b) {
   return out === 0;
 }
 
-async function sendResend(env, { to, subject, html, text, replyTo, fromName, fromAddress }) {
+async function sendResend(env, { to, subject, html, text, replyTo, fromName, fromAddress, idempotencyKey }) {
   const toList = normalizeTo(to);
   const fromDecision = canonicalFromAddress(fromAddress);
   if (!fromDecision.ok) return { ok: false, error: 'from_not_allowed' };
@@ -216,13 +216,16 @@ async function sendResend(env, { to, subject, html, text, replyTo, fromName, fro
 
   let resendRes;
   try {
+    const headers = {
+      Authorization: `Bearer ${resendKey}`,
+      'Content-Type': 'application/json',
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    };
+    const idem = String(idempotencyKey || '').trim().slice(0, 256);
+    if (idem) headers['Idempotency-Key'] = idem;
     resendRes = await fetch('https://api.resend.com/emails', {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        'Content-Type': 'application/json',
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-      },
+      headers,
       body: JSON.stringify(resendBody),
     });
   } catch (err) {

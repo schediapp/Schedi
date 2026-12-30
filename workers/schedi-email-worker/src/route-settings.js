@@ -8,7 +8,7 @@
 
 export const TRAVEL_BUFFER_CHOICES = [0, 5, 10, 15, 20, 30];
 export const ROUTE_GEO_KEYS = ['lat', 'lng', 'geocodeStatus', 'geocodedAt', 'geocodeProvider', 'geoAddressHash'];
-export const ROUTE_PIN_KEYS = ['lockedFromReshuffle', 'reshuffledAt'];
+export const ROUTE_PIN_KEYS = ['lockedFromReshuffle', 'reshuffledAt', 'reshuffleMailPendingAt', 'reshuffleMailedAt', 'reshuffleMailKey'];
 export const ROUTE_SERVER_KEYS = ROUTE_GEO_KEYS.concat(ROUTE_PIN_KEYS);
 
 const GEO_STATUS = { ok: true, failed: true, approx: true, none: true };
@@ -144,6 +144,9 @@ export function preserveRouteServerFields(booking, prev) {
     }
   }
   if (keepServerValue(prev.reshuffledAt)) booking.reshuffledAt = String(prev.reshuffledAt).slice(0, 40);
+  if (keepServerValue(prev.reshuffleMailPendingAt)) booking.reshuffleMailPendingAt = String(prev.reshuffleMailPendingAt).slice(0, 40);
+  if (keepServerValue(prev.reshuffleMailedAt)) booking.reshuffleMailedAt = String(prev.reshuffleMailedAt).slice(0, 40);
+  if (keepServerValue(prev.reshuffleMailKey)) booking.reshuffleMailKey = String(prev.reshuffleMailKey).slice(0, 120);
   return booking;
 }
 

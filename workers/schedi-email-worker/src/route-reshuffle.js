@@ -183,11 +183,23 @@ function travelFeasible(stops, travelBuffer, driveMinutes) {
 }
 
 function overlapsBusy(busy, date, startMins, duration, zone) {
+  if (!busy || !busy.length) return false;
   return bookingOverlapsBusy(busy, {
     date,
     time: minutesToClock(startMins),
     durationMins: duration,
   }, { timeZone: zone, bufferMins: 0 });
+}
+
+const MAX_RESHUFFLE_EVALS = 2500;
+
+function startHitsStops(startMins, duration, stops, ignoreIds, buffer) {
+  const endMins = startMins + duration;
+  for (const stop of stops || []) {
+    if (!stop || ignoreIds.has(String(stop.id))) continue;
+    if (startMins < stop.endMins + buffer && stop.startMins < endMins + buffer) return true;
+  }
+  return false;
 }
 
 function candidateStarts(booking, date, hours, nowMins) {
@@ -238,7 +250,7 @@ function scheduleFeasible(input) {
     if (!timeWithinResolvedRanges(stop.startMins, stop.endMins, hours)) return false;
     const probe = { date, time: minutesToClock(stop.startMins), durationMins: stop.endMins - stop.startMins };
     if (slotAvailabilityProblem(tenant, probe)) return false;
-    if (overlapsBusy(busy, date, stop.startMins, stop.endMins - stop.startMins, zone)) return false;
+    if (busy && busy.length && overlapsBusy(busy, date, stop.startMins, stop.endMins - stop.startMins, zone)) return false;
   }
   for (let i = 0; i < ordered.length; i += 1) {
     for (let j = i + 1; j < ordered.length; j += 1) {
@@ -382,16 +394,23 @@ export function solveDayReshuffle(input) {
   const baseDrive = dayDriveMinutes(workingStops, home, returnHome, driveMinutes);
 
   let best = null;
+  let evaluations = 0;
   const maxMoves = Math.min(2, eligible.length);
   for (let count = 1; count <= maxMoves; count += 1) {
     for (const group of combinations(eligible, count)) {
+      const movingIds = new Set(group.map((booking) => String(booking.id)));
       const options = group.map((booking) => {
         const current = clockToMinutes(booking.time);
-        return candidateStarts(booking, date, hours, nowMins).filter((start) => start !== current);
+        const duration = durationOf(booking);
+        return candidateStarts(booking, date, hours, nowMins).filter((start) => (
+          start !== current && !startHitsStops(start, duration, workingStops, movingIds, buffer)
+        ));
       });
       if (options.some((list) => !list.length)) continue;
       const assign = (index, chosen) => {
+        if (evaluations >= MAX_RESHUFFLE_EVALS) return;
         if (index === group.length) {
+          evaluations += 1;
           const moves = group.map((booking, i) => ({
             bookingId: booking.id,
             startMins: chosen[i],
@@ -429,6 +448,7 @@ export function solveDayReshuffle(input) {
           return;
         }
         for (const start of options[index]) {
+          if (evaluations >= MAX_RESHUFFLE_EVALS) return;
           chosen[index] = start;
           assign(index + 1, chosen);
         }
@@ -629,6 +649,103 @@ function proposedMoves(body) {
   return out;
 }
 
+function mailKeyFor(bookingId, date, time, kind) {
+  return clip(bookingId, 40) + '|' + clip(date, 10) + '|' + clip(time, 15) + '|' + clip(kind, 20);
+}
+
+function bookingAtTime(booking, date, time) {
+  return !!(booking && String(booking.date || '') === date && normalizeClockTime(booking.time) === time);
+}
+
+function mailAlreadySent(booking, key) {
+  return !!(booking && booking.reshuffleMailedAt && String(booking.reshuffleMailKey || '') === key);
+}
+
+function planAlreadyApplied(appointments, mode, date, moves, primary, primaryTime) {
+  for (const move of moves || []) {
+    const booking = (appointments || []).find((row) => row && String(row.id) === move.bookingId);
+    if (!bookingAtTime(booking, date, move.time)) return false;
+  }
+  if (primary && (mode === 'fit' || mode === 'reschedule')) {
+    if (!bookingAtTime(primary, date, primaryTime)) return false;
+    if (mode === 'fit') {
+      const status = String(primary.status || '').toLowerCase();
+      if (status === 'pending_schedule') return false;
+    }
+  }
+  return true;
+}
+
+async function deliverReshuffleMail(env, tenant, deps, mail) {
+  const mailed = [];
+  for (const item of mail) {
+    const booking = item && item.booking;
+    const bookingId = booking && booking.id;
+    const key = item && item.mailKey;
+    if (mailAlreadySent(booking, key)) {
+      mailed.push({ bookingId, ok: true, skipped: true });
+      continue;
+    }
+    const to = clip(booking && booking.clientEmail, 160);
+    if (!to || typeof deps.sendResend !== 'function') {
+      mailed.push({ bookingId, ok: false });
+      continue;
+    }
+    const content = item.kind === 'scheduled'
+      ? scheduledClientEmail(tenant, booking)
+      : rescheduledClientEmail(tenant, booking, item.prev);
+    try {
+      const notes = tenant && tenant.notifications && typeof tenant.notifications === 'object' ? tenant.notifications : {};
+      const replyTo = String((notes && notes.replyTo) || (tenant && tenant.ownerEmail) || '').trim();
+      const sent = await deps.sendResend(env, {
+        to,
+        subject: content.subject,
+        text: content.text,
+        html: content.html,
+        replyTo: replyTo.indexOf('@') > 0 ? replyTo : undefined,
+        fromName: clip(tenant && tenant.name, 80) || 'Schedi',
+        fromAddress: 'bookings@schedi.app',
+        idempotencyKey: key,
+      });
+      mailed.push({ bookingId, ok: !!(sent && sent.ok) });
+    } catch (_) {
+      mailed.push({ bookingId, ok: false });
+    }
+  }
+  return mailed;
+}
+
+async function stampMailResults(env, deps, tenant, appointments, mailed, mail, stampedAt) {
+  const byId = new Map((mail || []).map((item) => [String(item.booking && item.booking.id), item]));
+  const routeStamps = {};
+  let changed = false;
+  for (const row of mailed || []) {
+    const item = byId.get(String(row && row.bookingId));
+    if (!item) continue;
+    if (row.ok) {
+      routeStamps[String(row.bookingId)] = {
+        reshuffleMailedAt: stampedAt,
+        reshuffleMailKey: item.mailKey,
+      };
+      changed = true;
+    } else {
+      routeStamps[String(row.bookingId)] = {
+        reshuffleMailPendingAt: stampedAt,
+        reshuffleMailKey: item.mailKey,
+      };
+      changed = true;
+    }
+  }
+  if (!changed) return appointments;
+  const idToken = await deps.firebaseAnonymousToken(env);
+  if (!String(idToken || '').trim()) return appointments;
+  try {
+    return await persistTenantAppointments(env, idToken, tenant.id, appointments, { routeStamps });
+  } catch (_) {
+    return appointments;
+  }
+}
+
 export async function applyReshufflePlan(env, tenant, body, deps) {
   const settings = tenant && tenant.routeSettings && typeof tenant.routeSettings === 'object' ? tenant.routeSettings : {};
   if (tenantPlanName(tenant) !== 'pro' || settings.enabled !== true) {
@@ -652,6 +769,8 @@ export async function applyReshufflePlan(env, tenant, body, deps) {
     if (!time) return { ok: false, error: 'invalid_time', status: 400 };
     primary = booking;
   }
+  const primaryTime = primary ? normalizeClockTime(body && body.time) : '';
+  const retryMailOnly = planAlreadyApplied(appointments, mode, date, moves, primary, primaryTime);
   const seen = new Set();
   for (const move of moves) {
     if (seen.has(move.bookingId)) return { ok: false, error: 'invalid_plan', status: 400 };
@@ -659,10 +778,57 @@ export async function applyReshufflePlan(env, tenant, body, deps) {
     if (primary && move.bookingId === String(primary.id)) return { ok: false, error: 'invalid_plan', status: 400 };
     const booking = appointments.find((row) => row && String(row.id) === move.bookingId);
     if (!booking || String(booking.date || '') !== date) return { ok: false, error: 'booking_not_found', status: 404 };
+    if (retryMailOnly) continue;
     const blocked = reshuffleBlockReason(booking, date, appointments, clock, settings, includePaidDeposits);
     if (blocked) return { ok: false, error: blocked, status: 409 };
     if (!startInWindows(move.startMins, booking.preferredWindows)) return { ok: false, error: 'outside_window', status: 409 };
     if (normalizeClockTime(booking.time) === move.time) return { ok: false, error: 'invalid_plan', status: 400 };
+  }
+
+  if (retryMailOnly) {
+    const stampedAt = new Date(clock.nowMs).toISOString();
+    const mail = [];
+    if (primary && (mode === 'fit' || mode === 'reschedule')) {
+      const kind = mode === 'fit' ? 'scheduled' : 'reschedule';
+      mail.push({
+        kind,
+        booking: primary,
+        prev: primary,
+        mailKey: clip(primary.reshuffleMailKey, 120) || mailKeyFor(primary.id, date, primaryTime, kind),
+      });
+    }
+    for (const move of moves) {
+      const booking = appointments.find((row) => row && String(row.id) === move.bookingId);
+      mail.push({
+        kind: 'reschedule',
+        booking,
+        prev: booking,
+        mailKey: clip(booking && booking.reshuffleMailKey, 120) || mailKeyFor(move.bookingId, date, move.time, 'reschedule'),
+      });
+    }
+    const pending = mail.filter((item) => !mailAlreadySent(item.booking, item.mailKey));
+    if (!pending.length) {
+      return {
+        ok: true,
+        rosterRevision: Number.isFinite(Number(tenant.rosterRevision)) ? Math.floor(Number(tenant.rosterRevision)) : null,
+        mailed: mail.map((item) => ({ bookingId: item.booking.id, ok: true, skipped: true })),
+        moved: moves.map((move) => move.bookingId),
+        retried: true,
+      };
+    }
+    const mailed = await deliverReshuffleMail(env, tenant, deps, pending);
+    const saved = await stampMailResults(env, deps, tenant, appointments, mailed, pending, stampedAt);
+    const failed = mailed.some((row) => !row.ok);
+    return {
+      ok: !failed,
+      error: failed ? 'mail_failed' : undefined,
+      status: failed ? 502 : 200,
+      rosterRevision: saved && Number.isFinite(Number(saved.rosterRevision)) ? Math.floor(Number(saved.rosterRevision)) : null,
+      mailed,
+      moved: moves.map((move) => move.bookingId),
+      mailPending: failed,
+      retried: true,
+    };
   }
 
   const extraAddresses = primary ? [primary.serviceAddress || ''] : [];
@@ -711,20 +877,25 @@ export async function applyReshufflePlan(env, tenant, body, deps) {
     if (decided.error) return { ok: false, error: decided.error, status: decided.status || 400 };
     const idx = next.findIndex((row) => row && String(row.id) === String(primary.id));
     next[idx] = decided.booking;
-    mail.push({ kind: 'scheduled', booking: decided.booking });
+    const key = mailKeyFor(primary.id, date, normalizeClockTime(body.time), 'scheduled');
+    routeStamps[String(primary.id)] = { reshuffleMailPendingAt: stampedAt, reshuffleMailKey: key };
+    mail.push({ kind: 'scheduled', booking: decided.booking, mailKey: key });
   } else if (primary && mode === 'reschedule') {
     const idx = next.findIndex((row) => row && String(row.id) === String(primary.id));
     const updated = Object.assign({}, next[idx], { date, time: normalizeClockTime(body.time) });
     next[idx] = updated;
-    mail.push({ kind: 'reschedule', booking: updated, prev: beforeById.get(String(primary.id)) });
+    const key = mailKeyFor(primary.id, date, normalizeClockTime(body.time), 'reschedule');
+    routeStamps[String(primary.id)] = { reshuffleMailPendingAt: stampedAt, reshuffleMailKey: key };
+    mail.push({ kind: 'reschedule', booking: updated, prev: beforeById.get(String(primary.id)), mailKey: key });
   }
 
   for (const move of moves) {
     const idx = next.findIndex((row) => row && String(row.id) === move.bookingId);
     const prev = beforeById.get(move.bookingId);
     next[idx] = Object.assign({}, next[idx], { time: move.time });
-    routeStamps[move.bookingId] = { reshuffledAt: stampedAt };
-    mail.push({ kind: 'reschedule', booking: next[idx], prev });
+    const key = mailKeyFor(move.bookingId, date, move.time, 'reschedule');
+    routeStamps[move.bookingId] = { reshuffledAt: stampedAt, reshuffleMailPendingAt: stampedAt, reshuffleMailKey: key };
+    mail.push({ kind: 'reschedule', booking: next[idx], prev, mailKey: key });
   }
 
   for (const row of next) {
@@ -750,39 +921,19 @@ export async function applyReshufflePlan(env, tenant, body, deps) {
     throw err;
   }
 
-  const mailed = [];
-  for (const item of mail) {
-    const to = clip(item.booking && item.booking.clientEmail, 160);
-    if (!to || typeof deps.sendResend !== 'function') {
-      mailed.push({ bookingId: item.booking.id, ok: false });
-      continue;
-    }
-    const content = item.kind === 'scheduled'
-      ? scheduledClientEmail(tenant, item.booking)
-      : rescheduledClientEmail(tenant, item.booking, item.prev);
-    try {
-      const notes = tenant && tenant.notifications && typeof tenant.notifications === 'object' ? tenant.notifications : {};
-      const replyTo = String((notes && notes.replyTo) || (tenant && tenant.ownerEmail) || '').trim();
-      const sent = await deps.sendResend(env, {
-        to,
-        subject: content.subject,
-        text: content.text,
-        html: content.html,
-        replyTo: replyTo.indexOf('@') > 0 ? replyTo : undefined,
-        fromName: clip(tenant && tenant.name, 80) || 'Schedi',
-        fromAddress: 'bookings@schedi.app',
-      });
-      mailed.push({ bookingId: item.booking.id, ok: !!(sent && sent.ok) });
-    } catch (_) {
-      mailed.push({ bookingId: item.booking.id, ok: false });
-    }
-  }
-
+  const mailed = await deliverReshuffleMail(env, tenant, deps, mail);
+  const stamped = await stampMailResults(env, deps, tenant, saved, mailed, mail, stampedAt);
+  const failed = mailed.some((row) => !row.ok);
   return {
-    ok: true,
-    rosterRevision: saved && Number.isFinite(Number(saved.rosterRevision)) ? Math.floor(Number(saved.rosterRevision)) : null,
+    ok: !failed,
+    error: failed ? 'mail_failed' : undefined,
+    status: failed ? 502 : 200,
+    rosterRevision: stamped && Number.isFinite(Number(stamped.rosterRevision))
+      ? Math.floor(Number(stamped.rosterRevision))
+      : (saved && Number.isFinite(Number(saved.rosterRevision)) ? Math.floor(Number(saved.rosterRevision)) : null),
     mailed,
     moved: moves.map((move) => move.bookingId),
+    mailPending: failed,
   };
 }
 

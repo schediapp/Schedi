@@ -12,6 +12,27 @@ function pad2(n) {
   return String(n).padStart(2, '0');
 }
 
+const TZ_FORMATTERS = new Map();
+
+function tzFormatter(timeZone) {
+  const zone = String(timeZone || 'America/New_York') || 'America/New_York';
+  let fmt = TZ_FORMATTERS.get(zone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+    TZ_FORMATTERS.set(zone, fmt);
+  }
+  return fmt;
+}
+
 export function wallTimeToUtc(dateStr, minutesOfDay, timeZone) {
   const p = String(dateStr || '').split('-');
   if (p.length !== 3) return null;
@@ -24,16 +45,7 @@ export function wallTimeToUtc(dateStr, minutesOfDay, timeZone) {
   const mi = mins % 60;
   let utc = new Date(Date.UTC(y, mo - 1, d, h, mi, 0));
   function partsInTz(date) {
-    const fmt = new Intl.DateTimeFormat('en-US', {
-      timeZone: timeZone || 'America/New_York',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-    });
+    const fmt = tzFormatter(timeZone);
     const map = {};
     fmt.formatToParts(date).forEach((part) => {
       if (part.type !== 'literal') map[part.type] = part.value;
@@ -364,6 +376,7 @@ export function mergeBusyBlocks(blocks) {
 }
 
 export function bookingOverlapsBusy(blocks, booking, options) {
+  if (!blocks || !blocks.length) return false;
   const opts = options || {};
   const timeZone = String(opts.timeZone || 'America/New_York') || 'America/New_York';
   const bufferRaw = Number(opts.bufferMins);

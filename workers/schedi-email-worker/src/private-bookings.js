@@ -655,15 +655,34 @@ async function deleteReminderDoc(env, tenantId, bookingId) {
   }
 }
 
-export async function syncPublicSlots(env, idToken, tenantId, appointments) {
+function slotSignature(booking) {
+  const slot = publicSlotFromBooking(booking);
+  return slot ? JSON.stringify(slot) : '';
+}
+
+export async function syncPublicSlots(env, idToken, tenantId, appointments, previous) {
   const list = Array.isArray(appointments) ? appointments : [];
+  const prevById = new Map();
+  const canDiff = Array.isArray(previous);
+  if (canDiff) {
+    for (const booking of previous) {
+      if (booking && booking.id) prevById.set(String(booking.id), booking);
+    }
+  }
   const keep = new Set();
+  const existing = await listSlotDocs(env, idToken, tenantId);
+  const existingSet = new Set(existing);
   for (const booking of list) {
     if (!booking || !booking.id) continue;
-    keep.add(slotDocId(booking.id));
+    const docId = slotDocId(booking.id);
+    keep.add(docId);
+    if (canDiff) {
+      const prev = prevById.get(String(booking.id));
+      const unchanged = prev && slotSignature(prev) === slotSignature(booking);
+      if (unchanged && existingSet.has(docId)) continue;
+    }
     await writeSlotDoc(env, idToken, tenantId, booking);
   }
-  const existing = await listSlotDocs(env, idToken, tenantId);
   for (const docId of existing) {
     if (!keep.has(docId)) await cancelSlotDoc(env, idToken, tenantId, docId);
   }
@@ -800,6 +819,17 @@ function applyServerOnlyFields(booking, prev, options) {
   const routeStamps = options && options.routeStamps;
   const routeStamp = routeStamps && booking && booking.id ? routeStamps[String(booking.id)] : null;
   if (routeStamp && routeStamp.reshuffledAt) booking.reshuffledAt = String(routeStamp.reshuffledAt).slice(0, 40);
+  if (routeStamp && routeStamp.reshuffleMailPendingAt) {
+    booking.reshuffleMailPendingAt = String(routeStamp.reshuffleMailPendingAt).slice(0, 40);
+  }
+  if (routeStamp && routeStamp.reshuffleMailKey) {
+    booking.reshuffleMailKey = String(routeStamp.reshuffleMailKey).slice(0, 120);
+  }
+  if (routeStamp && routeStamp.reshuffleMailedAt) {
+    booking.reshuffleMailedAt = String(routeStamp.reshuffleMailedAt).slice(0, 40);
+    delete booking.reshuffleMailPendingAt;
+  }
+  if (routeStamp && routeStamp.clearMailPending === true) delete booking.reshuffleMailPendingAt;
   return booking;
 }
 
@@ -836,7 +866,7 @@ export async function persistTenantAppointments(env, idToken, tenantId, appointm
   // Existing codes win over newcomers: order by createdAt so a re-rolled duplicate is always the newer booking.
   ensurePayCodes(clean.slice().sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || ''))));
   const saved = await savePrivateAppointments(env, tenantId, clean, roster.revision);
-  await syncPublicSlots(env, token, tenantId, clean);
+  await syncPublicSlots(env, token, tenantId, clean, previous);
   await addClientsForNewlyConfirmed(env, tenantId, clean, prevById);
   clean.rosterRevision = saved.rosterRevision;
   return clean;
@@ -873,7 +903,7 @@ export async function hydrateTenantBookings(env, idToken, tenant) {
     const merged = mergeById(stored, legacyClean);
     const saved = await savePrivateAppointments(env, tenant.id, merged, revision);
     revision = saved.rosterRevision;
-    await syncPublicSlots(env, idToken, tenant.id, merged);
+    await syncPublicSlots(env, idToken, tenant.id, merged, stored);
     await deleteFirestoreField(env, idToken, tenant.id, 'appointments');
     delete tenant.appointments;
     stored = merged;
