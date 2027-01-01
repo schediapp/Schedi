@@ -37,6 +37,88 @@ function round5(value) {
   return Math.round(n * 1e5) / 1e5;
 }
 
+const PLACE_FEATURE_TYPES = {
+  country: true,
+  region: true,
+  postcode: true,
+  district: true,
+  place: true,
+  locality: true,
+  neighborhood: true,
+};
+
+function queryTokens(address) {
+  return String(address || '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .split(/\s+/)
+    .filter((token) => token.length >= 3 && !/^\d+$/.test(token));
+}
+
+function featureText(feature) {
+  const props = feature && feature.properties && typeof feature.properties === 'object' ? feature.properties : {};
+  return [
+    props.name,
+    props.name_preferred,
+    props.full_address,
+    props.place_formatted,
+    props.address,
+    feature && feature.place_name,
+  ].filter(Boolean).join(' ').toLowerCase();
+}
+
+function tokensOverlap(query, feature) {
+  const tokens = queryTokens(query);
+  if (!tokens.length) return true;
+  const hay = featureText(feature);
+  if (!hay) return true;
+  const hayTokens = hay.replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+  return tokens.some((token) => {
+    if (hay.indexOf(token) >= 0) return true;
+    return hayTokens.some((part) => part.indexOf(token) === 0 || token.indexOf(part) === 0);
+  });
+}
+
+/**
+ * Temporary geocodes of garbage queries often come back as a distant real
+ * place with low confidence, or as a city/region with no address match_code.
+ * Exact/high/medium matches stay usable so minor typos still work.
+ */
+export function geocodeFeatureAccepted(feature, query) {
+  if (!feature || typeof feature !== 'object') return false;
+  const props = feature.properties && typeof feature.properties === 'object' ? feature.properties : {};
+  const featureType = String(props.feature_type || props.featureType || '').toLowerCase();
+  if (featureType && PLACE_FEATURE_TYPES[featureType]) return false;
+  const match = props.match_code && typeof props.match_code === 'object' ? props.match_code : null;
+  const confidence = String(match && match.confidence || '').toLowerCase();
+  if (confidence === 'low') return false;
+  if (match) {
+    const street = String(match.street || '').toLowerCase();
+    const number = String(match.address_number || match.addressNumber || '').toLowerCase();
+    if (street === 'unmatched' && number === 'unmatched') return false;
+    if (confidence && confidence !== 'exact' && confidence !== 'high' && confidence !== 'medium') return false;
+    if (!confidence && street === 'unmatched') return false;
+  } else if (featureType && featureType !== 'address' && featureType !== 'street' && featureType !== 'secondary_address' && featureType !== 'poi') {
+    return false;
+  } else if (!featureType) {
+    // Older fixtures omit feature_type. Still require the result to resemble the query.
+    if (!tokensOverlap(query, feature)) return false;
+  }
+  if (!tokensOverlap(query, feature)) return false;
+  return true;
+}
+
+function readFeaturePoint(feature) {
+  const coords = feature && feature.geometry && Array.isArray(feature.geometry.coordinates)
+    ? feature.geometry.coordinates
+    : null;
+  if (!coords || coords.length < 2) return null;
+  const lng = round5(coords[0]);
+  const lat = round5(coords[1]);
+  if (lat === null || lng === null || lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  return { lat, lng };
+}
+
 export async function mapboxGeocode(env, address, options) {
   const opts = options || {};
   const token = mapboxToken(env);
@@ -46,27 +128,25 @@ export async function mapboxGeocode(env, address, options) {
   const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : MAPBOX_TIMEOUT_MS;
   const url = new URL(GEOCODE_URL);
   url.searchParams.set('q', query);
-  url.searchParams.set('limit', '1');
+  url.searchParams.set('limit', '5');
+  url.searchParams.set('autocomplete', 'false');
   url.searchParams.set('access_token', token);
   const res = await mapboxFetch(url.toString(), timeoutMs, opts.fetchImpl);
   if (res && res.error) return { ok: false, error: res.error };
   if (!res || !res.ok) return { ok: false, error: 'maps_error' };
   const data = await res.json().catch(() => null);
-  const feature = data && Array.isArray(data.features) ? data.features[0] : null;
-  const coords = feature && feature.geometry && Array.isArray(feature.geometry.coordinates)
-    ? feature.geometry.coordinates
-    : null;
-  if (!coords || coords.length < 2) return { ok: false, error: 'no_match' };
-  const lng = round5(coords[0]);
-  const lat = round5(coords[1]);
-  if (lat === null || lng === null || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-    return { ok: false, error: 'no_match' };
+  const features = data && Array.isArray(data.features) ? data.features : [];
+  for (const feature of features) {
+    if (!geocodeFeatureAccepted(feature, query)) continue;
+    const point = readFeaturePoint(feature);
+    if (!point) continue;
+    const confidence = String(
+      feature.properties && feature.properties.match_code && feature.properties.match_code.confidence || ''
+    ).toLowerCase();
+    const status = confidence === 'medium' ? 'approx' : 'ok';
+    return { ok: true, lat: point.lat, lng: point.lng, status, provider: 'mapbox' };
   }
-  const confidence = String(
-    feature.properties && feature.properties.match_code && feature.properties.match_code.confidence || ''
-  ).toLowerCase();
-  const status = confidence === 'low' || confidence === 'medium' ? 'approx' : 'ok';
-  return { ok: true, lat, lng, status, provider: 'mapbox' };
+  return { ok: false, error: 'no_match' };
 }
 
 export function matrixMinutes(seconds) {

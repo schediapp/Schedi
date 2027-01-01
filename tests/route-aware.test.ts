@@ -14,7 +14,7 @@ import {
   preserveRouteServerFields,
   sanitizeRouteSettings,
 } from "../workers/schedi-email-worker/src/route-settings.js";
-import { GEOCODE_CONCURRENCY, rankRouteSuggestions, suggestForDay } from "../workers/schedi-email-worker/src/route-suggest.js";
+import { GEOCODE_CONCURRENCY, clearRouteLookupMemory, rankRouteSuggestions, suggestForDay } from "../workers/schedi-email-worker/src/route-suggest.js";
 import { handleRouteSuggest } from "../workers/schedi-email-worker/src/route-suggest.js";
 import { publicSlotFromBooking, persistTenantAppointments, loadPrivateRoster } from "../workers/schedi-email-worker/src/private-bookings.js";
 import { encodeValue, patchPrivateTenant, shapePublicBookingFields } from "../workers/schedi-email-worker/src/tenant-private.js";
@@ -306,6 +306,54 @@ describe("mapbox fallback", () => {
       },
     });
     expect(geo).toMatchObject({ ok: true, lat: 37.79, lng: -122.405, provider: "mapbox" });
+  });
+
+  it("treats low-confidence and unmatched geocodes as address not found", async () => {
+    const low = await mapboxGeocode({ MAPBOX_ACCESS_TOKEN: "test-token" }, "asdf qwerty 99999", {
+      fetchImpl: async (url: string) => {
+        expect(String(url)).toContain("autocomplete=false");
+        expect(String(url)).not.toContain("permanent=");
+        return new Response(JSON.stringify({
+          features: [{
+            geometry: { coordinates: [-71.06, 42.36] },
+            properties: {
+              feature_type: "address",
+              name: "1 Congress St",
+              full_address: "1 Congress Street, Boston, Massachusetts",
+              match_code: { confidence: "low", street: "unmatched", address_number: "unmatched" },
+            },
+          }],
+        }), { status: 200 });
+      },
+    });
+    expect(low).toMatchObject({ ok: false, error: "no_match" });
+
+    const city = await mapboxGeocode({ MAPBOX_ACCESS_TOKEN: "test-token" }, "zzzz nowhere lane", {
+      fetchImpl: async () => new Response(JSON.stringify({
+        features: [{
+          geometry: { coordinates: [-71.06, 42.36] },
+          properties: { feature_type: "place", name: "Boston", place_formatted: "Massachusetts, United States" },
+        }],
+      }), { status: 200 }),
+    });
+    expect(city).toMatchObject({ ok: false, error: "no_match" });
+  });
+
+  it("still accepts a genuine address with a minor typo", async () => {
+    const geo = await mapboxGeocode({ MAPBOX_ACCESS_TOKEN: "test-token" }, "30 Pine Stret, San Francisco", {
+      fetchImpl: async () => new Response(JSON.stringify({
+        features: [{
+          geometry: { coordinates: [-122.405, 37.79] },
+          properties: {
+            feature_type: "address",
+            name: "30 Pine Street",
+            full_address: "30 Pine Street, San Francisco, California",
+            match_code: { confidence: "medium", street: "matched", address_number: "matched" },
+          },
+        }],
+      }), { status: 200 }),
+    });
+    expect(geo).toMatchObject({ ok: true, lat: 37.79, lng: -122.405, status: "approx" });
     const matrix = await mapboxMatrix({ MAPBOX_ACCESS_TOKEN: "test-token" }, [
       { lng: -122.41, lat: 37.78 },
       { lng: -122.405, lat: 37.79 },
@@ -340,6 +388,7 @@ describe("suggest endpoint", () => {
 
   beforeEach(() => {
     mapboxCalls = 0;
+    clearRouteLookupMemory();
     globalThis.fetch = vi.fn(async (url: string | URL | Request) => {
       const u = String(url);
       if (u.includes("api.mapbox.com/search/geocode")) {
@@ -619,6 +668,123 @@ describe("suggest endpoint", () => {
     vi.useRealTimers();
   });
 
+  it("does not use a fuzzy geocode and leaves unmatched stops out of route math", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-22T13:00:00.000Z"));
+    clearRouteLookupMemory();
+    const geocode = async (_env: unknown, address: string) => {
+      if (/pine/i.test(address)) return { ok: false, error: "no_match" };
+      return { ok: true, lat: 37.78, lng: -122.41, status: "ok" as const };
+    };
+    const badCandidate = await post(env(), { bookingId: "BK-REQ00001" }, tenant("pro"), { geocode });
+    expect(badCandidate.data.reason).toBe("geocode_failed");
+    expect(badCandidate.data.suggestions).toEqual([]);
+    clearRouteLookupMemory();
+
+    const mixed = tenant("pro", {
+      appointments: [
+        {
+          id: "BK-REQ00001",
+          status: "pending_schedule",
+          serviceAddress: "30 Pine St, San Francisco",
+          durationMins: 60,
+          preferredDays: ["2026-12-22"],
+          preferredWindows: ["morning"],
+          clientName: "Ada",
+        },
+        {
+          id: "BK-STOP0001",
+          status: "accepted",
+          date: "2026-12-22",
+          time: "9:00 AM",
+          durationMins: 60,
+          serviceAddress: "asdf qwerty 99999",
+        },
+        {
+          id: "BK-STOP0002",
+          status: "accepted",
+          date: "2026-12-22",
+          time: "1:00 PM",
+          durationMins: 60,
+          serviceAddress: "20 Oak Ave",
+        },
+      ],
+    });
+    const geocodeMixed = async (_env: unknown, address: string) => {
+      if (/asdf|qwerty/i.test(address)) return { ok: false, error: "no_match" };
+      if (/pine/i.test(address)) return { ok: true, lat: 37.79, lng: -122.405, status: "ok" as const };
+      return { ok: true, lat: 37.78, lng: -122.41, status: "ok" as const };
+    };
+    const leftOut = await post(env(), { bookingId: "BK-REQ00001" }, mixed, { geocode: geocodeMixed });
+    expect(leftOut.data.ok).toBe(true);
+    expect((leftOut.data.suggestions as unknown[]).length).toBeGreaterThan(0);
+    expect(leftOut.data.unmatchedStops).toBe(1);
+    vi.useRealTimers();
+  });
+
+  it("reuses a short-lived in-memory geocode and skips closed days", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-22T13:00:00.000Z"));
+    clearRouteLookupMemory();
+    const store = env();
+    const first = await post(store, { bookingId: "BK-REQ00001" });
+    expect(first.data.ok).toBe(true);
+    const geocodeCount = () => (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls
+      .map((call) => String(call[0]))
+      .filter((url) => url.includes("api.mapbox.com/search/geocode")).length;
+    const firstGeocodes = geocodeCount();
+    expect(firstGeocodes).toBeGreaterThan(0);
+    const second = await post(store, { bookingId: "BK-REQ00001" });
+    expect(second.data.ok).toBe(true);
+    expect(geocodeCount()).toBe(firstGeocodes);
+
+    mapboxCalls = 0;
+    clearRouteLookupMemory();
+    const closedSunday = tenant("pro", {
+      appointments: [
+        {
+          id: "BK-REQ00001",
+          status: "pending_schedule",
+          serviceAddress: "30 Pine St, San Francisco",
+          durationMins: 60,
+          preferredDays: ["2026-12-27"],
+          preferredWindows: ["morning"],
+          clientName: "Ada",
+        },
+      ],
+      operatingHours: { ...WEEK, Sun: { open: false, start: "09:00 AM", end: "05:00 PM" } },
+    });
+    const skipped = await post(env(), { bookingId: "BK-REQ00001" }, closedSunday);
+    expect(skipped.data.reason).toBe("no_days");
+    expect(mapboxCalls).toBe(0);
+    vi.useRealTimers();
+  });
+
+  it("returns quota when the daily lookup cap is already used", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-22T13:00:00.000Z"));
+    clearRouteLookupMemory();
+    globalThis.fetch = vi.fn(async (url: string | URL | Request) => {
+      const u = String(url);
+      if (u.includes("/routeCache/")) {
+        return new Response(JSON.stringify({
+          fields: {
+            kind: { stringValue: "usage" },
+            geocodes: { integerValue: "50" },
+            elements: { integerValue: "200" },
+            expiresAt: { stringValue: "2026-12-25T00:00:00.000Z" },
+          },
+        }), { status: 200 });
+      }
+      if (u.includes("api.mapbox.com")) throw new Error("quota should skip Mapbox");
+      return new Response("{}", { status: 200 });
+    }) as typeof fetch;
+    const capped = await post(env(), { bookingId: "BK-REQ00001" });
+    expect(capped.data.reason).toBe("quota");
+    expect(capped.data.suggestions).toEqual([]);
+    vi.useRealTimers();
+  });
+
   it("gates suggestions and route settings to Pro, and still allows the manual picker response", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-22T13:00:00.000Z"));
@@ -838,6 +1004,8 @@ describe("day route links", () => {
       expect(html).toContain('id="scheduleRouteFit"');
       expect(html).toContain('id="schediDayRouteLinks"');
       expect(html).toContain("Route suggestions unavailable right now. Pick a time below.");
+      expect(html).toContain("We couldn\\'t find that address. Check the street address, or pick a time below.");
+      expect(html).toContain("Daily route lookups are used up. Pick a time below. Suggestions return tomorrow.");
       expect(html).toContain("function schediBuildDayRouteLinks");
       expect(html).toContain('id="manServiceAddress"');
       expect(html).not.toMatch(/pk\.ey|MAPBOX_ACCESS_TOKEN\s*=\s*['\"]pk/);
@@ -984,6 +1152,7 @@ describe("route suggest auth", () => {
   it("loads the tenant with a real token and returns ranked drive times", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-22T13:00:00.000Z"));
+    clearRouteLookupMemory();
     const calls: { url: string; method: string; authorization: string; body: string }[] = [];
     const day = { open: true, start: "09:00 AM", end: "05:00 PM" };
     const publicDoc = fsDoc({

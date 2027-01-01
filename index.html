@@ -27385,6 +27385,19 @@ function schediQrCardPixels(text, color) {
             return 'Route suggestions unavailable right now. Pick a time below.';
         }
 
+        function schediRouteReasonNote(reason) {
+            if (reason === 'geocode_failed') return 'We couldn\'t find that address. Check the street address, or pick a time below.';
+            if (reason === 'quota') return 'Daily route lookups are used up. Pick a time below. Suggestions return tomorrow.';
+            return schediRouteUnavailableNote();
+        }
+
+        function schediUnmatchedStopsNote(count) {
+            var n = Number(count) || 0;
+            if (n <= 0) return '';
+            if (n === 1) return '1 stop has an address we couldn\'t find and was left out of drive times.';
+            return n + ' stops have addresses we couldn\'t find and were left out of drive times.';
+        }
+
         function schediShowRouteFitLoading(listId, noteId) {
             var list = document.getElementById(listId);
             var box = list && list.closest ? list.closest('[data-route-fit]') : null;
@@ -27412,7 +27425,7 @@ function schediQrCardPixels(text, color) {
             if (!suggestions.length) {
                 list.innerHTML = '';
                 var emptyNote = document.getElementById(noteId);
-                if (emptyNote) emptyNote.textContent = reason === 'none' ? 'No route-friendly gap on the preferred days. Pick a time below.' : schediRouteUnavailableNote();
+                if (emptyNote) emptyNote.textContent = reason === 'none' ? 'No route-friendly gap on the preferred days. Pick a time below.' : schediRouteReasonNote(reason);
                 return;
             }
             var dateTarget = list.getAttribute('data-date-target') || 'scheduleRequestDate';
@@ -27427,7 +27440,9 @@ function schediQrCardPixels(text, color) {
                     + '</button>';
             }).join('');
             var note = document.getElementById(noteId);
-            if (note) note.textContent = data.worstAddedMins == null ? '' : ('Worst option on your preferred days adds ' + data.worstAddedMins + ' min driving.');
+            var unmatchedNote = schediUnmatchedStopsNote(data && data.unmatchedStops);
+            var worstNote = data.worstAddedMins == null ? '' : ('Worst option on your preferred days adds ' + data.worstAddedMins + ' min driving.');
+            if (note) note.textContent = [unmatchedNote, worstNote, reason === 'quota' ? schediRouteReasonNote('quota') : ''].filter(Boolean).join(' ');
         }
 
         window.schediPickRouteSuggestion = function (button) {
@@ -27579,7 +27594,9 @@ function schediQrCardPixels(text, color) {
                 if (reason === 'plan' || reason === 'disabled') message = 'Turn on route suggestions to check a reshuffle.';
                 else if (reason === 'no_savings') message = 'This day is already as tight as the saved windows allow.';
                 else if (reason === 'no_fit') message = 'Moving 1–2 eligible visits still cannot fit this request.';
-                else if (reason === 'maps_unavailable' || reason === 'geocode_failed' || reason === 'quota') message = 'Route suggestions unavailable right now.';
+                else if (reason === 'geocode_failed') message = 'We couldn\'t find that address. Check the street address and try again.';
+                else if (reason === 'quota') message = 'Daily route lookups are used up. Suggestions return tomorrow.';
+                else if (reason === 'maps_unavailable') message = 'Route suggestions unavailable right now.';
                 body.innerHTML = '<p class="text-sm text-slate-300">' + esc(message) + '</p>';
                 if (applyBtn) applyBtn.disabled = true;
                 return;

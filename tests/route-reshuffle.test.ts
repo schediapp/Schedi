@@ -18,6 +18,7 @@ import {
   startsWithinLock,
 } from "../workers/schedi-email-worker/src/route-reshuffle.js";
 import { persistTenantAppointments, publicSlotFromBooking } from "../workers/schedi-email-worker/src/private-bookings.js";
+import { clearRouteLookupMemory } from "../workers/schedi-email-worker/src/route-suggest.js";
 import { encodeValue } from "../workers/schedi-email-worker/src/tenant-private.js";
 import worker from "../workers/schedi-email-worker/src/index.js";
 
@@ -301,6 +302,7 @@ describe("reshuffle endpoints", () => {
   const realFetch = globalThis.fetch;
 
   beforeEach(() => {
+    clearRouteLookupMemory();
     globalThis.fetch = vi.fn(async (url: string | URL | Request) => {
       const u = String(url);
       if (u.includes("api.mapbox.com/search/geocode")) {

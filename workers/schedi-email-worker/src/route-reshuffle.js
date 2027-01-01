@@ -16,7 +16,7 @@ import {
   sanitizeTimeWindows,
 } from './owner-schedule.js';
 import { resolveHoursForDate, slotAvailabilityProblem, timeWithinResolvedRanges } from './slot-availability.js';
-import { readUsage } from './route-cache.js';
+import { overRouteQuota, readUsage } from './route-cache.js';
 import { mapboxToken } from './route-maps.js';
 import { normalizeAddress, roundCoord } from './route-settings.js';
 import {
@@ -504,7 +504,7 @@ async function loadDriveContext(env, tenant, date, extraAddresses, deps) {
   clock.nowMs = (deps && deps.now ? deps.now : new Date()).getTime();
   const appointments = Array.isArray(tenant.appointments) ? tenant.appointments : [];
   const homeAddress = clip(settings.homeAddress, 240);
-  const addresses = extraAddresses.slice();
+  const addresses = [];
   if (normalizeAddress(homeAddress).length >= 5) addresses.push(homeAddress);
   for (const booking of appointments) {
     if (!isRouteStop(booking, date, '')) continue;
@@ -512,8 +512,18 @@ async function loadDriveContext(env, tenant, date, extraAddresses, deps) {
   }
   let usage = { geocodes: 0, elements: 0 };
   try { usage = await readUsage(env, tenant.id, clock.today); } catch (_) {}
+  const coordsByAddress = new Map();
+  if (extraAddresses.length) {
+    const primaryGeocoded = await geocodeAddresses(env, extraAddresses, usage, clock.today, tenant.id, deps);
+    for (const address of extraAddresses) {
+      const geo = primaryGeocoded.results.get(normalizeAddress(address));
+      const fail = geoFailure(geo);
+      if (fail) return { error: fail };
+      if (geo) coordsByAddress.set(normalizeAddress(address), geo);
+    }
+  }
   const geocoded = await geocodeAddresses(env, addresses, usage, clock.today, tenant.id, deps);
-  const coordsByAddress = geocoded.results;
+  for (const [key, value] of geocoded.results) coordsByAddress.set(key, value);
   let home = null;
   if (normalizeAddress(homeAddress).length >= 5) {
     const homeGeo = coordsByAddress.get(normalizeAddress(homeAddress));
@@ -534,8 +544,11 @@ async function loadDriveContext(env, tenant, date, extraAddresses, deps) {
     const geo = coordsByAddress.get(normalizeAddress(address));
     if (geo && geo.ok) pushPoint({ lat: geo.lat, lng: geo.lng, hasCoords: true });
   }
+  if (points.length >= 2 && overRouteQuota(usage, { elements: points.length * points.length })) {
+    return { error: 'quota' };
+  }
   const drive = await driveTable(env, tenant.id, clock.today, points, usage, deps);
-  if (!drive) return { error: mapboxToken(env) ? 'maps_unavailable' : 'maps_unavailable' };
+  if (!drive) return { error: overRouteQuota(usage, { elements: 1 }) ? 'quota' : 'maps_unavailable' };
   const busyFn = deps && deps.busyBlocksForTenant ? deps.busyBlocksForTenant : busyBlocksForTenant;
   let busy = [];
   try { busy = await busyFn(env, tenant.id, { timeoutMs: 1500 }); } catch (_) { busy = []; }
