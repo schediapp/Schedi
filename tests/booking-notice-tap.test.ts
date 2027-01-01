@@ -31,6 +31,71 @@ function rgbContrast(fg: string, bg: string): number {
   return contrast(parse(fg), parse(bg));
 }
 
+const FIXED_NOW = Date.parse("2026-06-10T14:00:00.000Z");
+
+async function freezePageClock(page: { evaluateOnNewDocument: (fn: (fixed: number) => void, fixed: number) => Promise<unknown> }) {
+  await page.evaluateOnNewDocument((fixed) => {
+    const RealDate = Date;
+    class FakeDate extends RealDate {
+      constructor(...args: unknown[]) {
+        if (args.length === 0) super(fixed);
+        else super(...(args as ConstructorParameters<typeof Date>));
+      }
+      static now() {
+        return fixed;
+      }
+    }
+    FakeDate.parse = RealDate.parse.bind(RealDate);
+    FakeDate.UTC = RealDate.UTC.bind(RealDate);
+    window.Date = FakeDate as DateConstructor;
+  }, FIXED_NOW);
+}
+
+async function pickBookableMonthDay(page: { waitForFunction: (...args: unknown[]) => Promise<unknown>; evaluate: (fn: (...args: never[]) => unknown, ...args: unknown[]) => Promise<unknown> }) {
+  for (let hop = 0; hop < 3; hop++) {
+    await page.waitForFunction(() => document.querySelectorAll("#monthCalendarContainer button.cal-day").length > 0, { timeout: 10000 });
+    const count = await page.evaluate(() => document.querySelectorAll("#monthCalendarContainer button.cal-day:not([disabled])").length) as number;
+    for (let index = 0; index < count; index++) {
+      const picked = await page.evaluate((dayIndex) => {
+        const days = Array.from(document.querySelectorAll("#monthCalendarContainer button.cal-day:not([disabled])")) as HTMLButtonElement[];
+        const day = days[dayIndex];
+        if (!day) return "";
+        day.click();
+        return day.getAttribute("aria-label") || day.textContent || "day";
+      }, index) as string;
+      if (!picked) continue;
+      const hasSlot = await page.evaluate(() => !!document.querySelector("#timeSlotsContainer button:not([disabled])"));
+      if (hasSlot) return picked;
+    }
+    const advanced = await page.evaluate(() => {
+      const next = document.querySelector('button[onclick="nextMonth()"]') as HTMLButtonElement | null;
+      if (!next) return false;
+      next.click();
+      return true;
+    });
+    if (!advanced) break;
+  }
+  return "";
+}
+
+async function pickCustomOpenDay(page: { evaluate: Function }) {
+  for (let hop = 0; hop < 3; hop++) {
+    const point = await page.evaluate(() => {
+      const day = document.querySelector("#customDatesGrid button.cal-day-open:not([disabled])") as HTMLButtonElement | null;
+      if (!day) return null;
+      day.scrollIntoView({ block: "center" });
+      const rect = day.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    });
+    if (point) return point;
+    await page.evaluate(() => {
+      const next = document.querySelector('#recurrenceCustomWrap button[aria-label="Next month"]') as HTMLButtonElement | null;
+      next?.click();
+    });
+  }
+  return null;
+}
+
 function noticeCss(source: string): string {
   const start = source.indexOf("/* booking-notices */");
   const end = source.indexOf("/* /booking-notices */");
@@ -141,6 +206,7 @@ describe.skipIf(!chrome)("booking page phone taps and notice paint", () => {
     });
     try {
       const shell = await browser.newPage();
+      await freezePageClock(shell);
       await shell.goto(`http://127.0.0.1:${port}/?demo=1`, { waitUntil: "domcontentloaded", timeout: 45000 });
       await shell.waitForFunction(() => typeof (window as unknown as { generateStandaloneHtmlForTenant?: unknown }).generateStandaloneHtmlForTenant === "function", { timeout: 20000 });
       const rendered = await shell.evaluate(() => {
@@ -150,6 +216,7 @@ describe.skipIf(!chrome)("booking page phone taps and notice paint", () => {
       });
       const page = await browser.newPage();
       await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+      await freezePageClock(page);
       await page.goto(`http://127.0.0.1:${port}/assets/tailwind.css`, { waitUntil: "domcontentloaded", timeout: 45000 });
       await page.setContent(rendered, { waitUntil: "domcontentloaded", timeout: 45000 });
       await page.waitForFunction(() => {
@@ -288,12 +355,7 @@ describe.skipIf(!chrome)("booking page phone taps and notice paint", () => {
       });
       expect(monthTitle).toBe("rgb(248, 250, 252)");
 
-      const picked = await page.evaluate(() => {
-        const day = document.querySelector("#monthCalendarContainer button.cal-day-open:not([disabled])") as HTMLButtonElement | null;
-        if (!day) return "";
-        day.click();
-        return day.getAttribute("aria-label") || day.textContent || "day";
-      });
+      const picked = await pickBookableMonthDay(page);
       expect(picked).not.toBe("");
       await page.waitForFunction(() => {
         const button = document.querySelector("#timeSlotsContainer button:not([disabled])") as HTMLButtonElement | null;
@@ -302,13 +364,7 @@ describe.skipIf(!chrome)("booking page phone taps and notice paint", () => {
         return true;
       }, { timeout: 3000 });
 
-      const dayPoint = await page.evaluate(() => {
-        const day = document.querySelector("#customDatesGrid button.cal-day-open:not([disabled])") as HTMLButtonElement | null;
-        if (!day) return null;
-        day.scrollIntoView({ block: "center" });
-        const rect = day.getBoundingClientRect();
-        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-      });
+      const dayPoint = await pickCustomOpenDay(page);
       expect(dayPoint).toBeTruthy();
       await page.touchscreen.tap(dayPoint!.x, dayPoint!.y);
       const added = await page.evaluate(() => {

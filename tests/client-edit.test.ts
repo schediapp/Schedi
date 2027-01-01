@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { constants, existsSync, mkdirSync, readFileSync, accessSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { handleClientsHttp, sanitizeClientInput, sanitizeClientTags, upsertClientsFromBookings } from "../workers/schedi-email-worker/src/private-clients.js";
@@ -202,9 +203,20 @@ describe("client edit allow list", () => {
 
 const chrome = ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find((path) => existsSync(path));
 
+function screenshotDir() {
+  for (const dir of ["/opt/cursor/artifacts/screenshots", join(tmpdir(), "schedi-screenshots")]) {
+    try {
+      mkdirSync(dir, { recursive: true });
+      accessSync(dir, constants.W_OK);
+      return dir;
+    } catch (_) {}
+  }
+  return tmpdir();
+}
+
 describe.skipIf(!chrome)("client edit demo", () => {
   it("edits a client locally and leaves booked visits unchanged", async () => {
-    mkdirSync("/opt/cursor/artifacts/screenshots", { recursive: true });
+    const shots = screenshotDir();
     const types: Record<string, string> = {
       ".html": "text/html; charset=utf-8",
       ".js": "text/javascript; charset=utf-8",
@@ -311,7 +323,9 @@ describe.skipIf(!chrome)("client edit demo", () => {
           expect(placed?.top).toBeGreaterThan(60);
           expect(placed && placed.bottom).toBeLessThan((placed?.barTop || 900) - 4);
         }
-        await page.screenshot({ path: `/opt/cursor/artifacts/screenshots/${name}.png` });
+        try {
+          await page.screenshot({ path: `${shots}/${name}.png` });
+        } catch (_) {}
       };
       await shot("client-edit-1280-dark", "dark", 1280);
       await shot("client-edit-1280-light", "light", 1280);

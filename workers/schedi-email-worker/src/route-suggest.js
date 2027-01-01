@@ -31,6 +31,42 @@ const SUGGESTION_LIMIT = 5;
 const STEP_MINS = 15;
 /** Parallel Mapbox lookups inside one suggest call. Not a persistence cache. */
 export const GEOCODE_CONCURRENCY = 4;
+/** Isolate-memory reuse only. Temporary geocodes are never written to disk. */
+export const ROUTE_LOOKUP_TTL_MS = 5 * 60 * 1000;
+
+const geocodeMemory = new Map();
+
+export function clearRouteLookupMemory() {
+  geocodeMemory.clear();
+}
+
+function memoryNow(deps) {
+  if (deps && deps.now instanceof Date) return deps.now.getTime();
+  if (deps && Number.isFinite(Number(deps.nowMs))) return Number(deps.nowMs);
+  return Date.now();
+}
+
+function readGeocodeMemory(key, now) {
+  const row = geocodeMemory.get(key);
+  if (!row) return null;
+  if (row.expires <= now) {
+    geocodeMemory.delete(key);
+    return null;
+  }
+  return row.value;
+}
+
+function writeGeocodeMemory(key, value, now) {
+  if (!key || !value) return;
+  if (value.ok === true || value.error === 'no_match') {
+    geocodeMemory.set(key, { value, expires: now + ROUTE_LOOKUP_TTL_MS });
+  }
+}
+
+function dayNeedsRouteLookup(tenant, date) {
+  const hours = resolveHoursForDate(tenant, date);
+  return !!(hours && !hours.closed);
+}
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -385,12 +421,18 @@ export async function geocodeAddresses(env, addresses, usage, day, tenantId, dep
     return { results, billed: 0 };
   }
   const geocode = deps && deps.geocode ? deps.geocode : mapboxGeocode;
+  const now = memoryNow(deps);
   let cursor = 0;
   let billed = 0;
   async function worker() {
     while (cursor < jobs.length) {
       const job = jobs[cursor];
       cursor += 1;
+      const cached = readGeocodeMemory(job.normalized, now);
+      if (cached) {
+        results.set(job.normalized, cached);
+        continue;
+      }
       if (overRouteQuota(usage, { geocodes: billed + 1 })) {
         results.set(job.normalized, { ok: false, error: 'quota' });
         continue;
@@ -403,7 +445,9 @@ export async function geocodeAddresses(env, addresses, usage, day, tenantId, dep
         result = { ok: false, error: 'maps_error' };
       }
       if (!result || result.ok !== true) billed -= 1;
-      results.set(job.normalized, result || { ok: false, error: 'maps_error' });
+      const stored = result || { ok: false, error: 'maps_error' };
+      writeGeocodeMemory(job.normalized, stored, now);
+      results.set(job.normalized, stored);
     }
   }
   const workers = Math.min(GEOCODE_CONCURRENCY, jobs.length);
@@ -463,23 +507,27 @@ export async function buildRouteSuggestions(env, tenant, target, deps) {
   const clock = zonedParts(zone, deps && deps.now ? deps.now : new Date());
   const days = sanitizePreferredDays(target.preferredDays).filter((day) => day >= clock.today).slice(0, 7);
   if (!days.length) return quiet('no_days');
+  const openDays = days.filter((date) => dayNeedsRouteLookup(tenant, date));
+  if (!openDays.length) return quiet('no_days');
   const appointments = Array.isArray(tenant.appointments) ? tenant.appointments : [];
   const homeAddress = clip(settings.homeAddress, 240);
-  const addresses = [address];
+  let usage = { geocodes: 0, elements: 0 };
+  try { usage = await readUsage(env, tenant.id, clock.today); } catch (_) {}
+  const candidateGeocoded = await geocodeAddresses(env, [address], usage, clock.today, tenant.id, deps);
+  const candidateGeo = candidateGeocoded.results.get(normalizeAddress(address));
+  const candidateFail = geoFailure(candidateGeo);
+  if (candidateFail) return quiet(candidateFail);
+  const addresses = [];
   if (normalizeAddress(homeAddress).length >= 5) addresses.push(homeAddress);
-  for (const date of days) {
+  for (const date of openDays) {
     for (const booking of appointments) {
       if (!isRouteStop(booking, date, target.bookingId)) continue;
       addresses.push(booking.serviceAddress || '');
     }
   }
-  let usage = { geocodes: 0, elements: 0 };
-  try { usage = await readUsage(env, tenant.id, clock.today); } catch (_) {}
   const geocoded = await geocodeAddresses(env, addresses, usage, clock.today, tenant.id, deps);
   const coordsByAddress = geocoded.results;
-  const candidateGeo = coordsByAddress.get(normalizeAddress(address));
-  const candidateFail = geoFailure(candidateGeo);
-  if (candidateFail) return quiet(candidateFail);
+  coordsByAddress.set(normalizeAddress(address), candidateGeo);
   let home = null;
   if (normalizeAddress(homeAddress).length >= 5) {
     const homeGeo = coordsByAddress.get(normalizeAddress(homeAddress));
@@ -492,10 +540,17 @@ export async function buildRouteSuggestions(env, tenant, target, deps) {
   try { busy = await busyFn(env, tenant.id, { timeoutMs: 1500 }); } catch (_) { busy = []; }
   const rows = [];
   let mapsFailed = false;
-  for (const date of days) {
+  let quotaHit = false;
+  let unmatchedStops = 0;
+  for (const date of openDays) {
     const hours = resolveHoursForDate(tenant, date);
     if (!hours || hours.closed) continue;
     const stops = bookingStops(appointments, date, target.bookingId, coordsByAddress);
+    unmatchedStops += stops.filter((stop) => {
+      const booking = appointments.find((row) => row && String(row.id) === String(stop.id));
+      const raw = booking && booking.serviceAddress;
+      return normalizeAddress(raw).length >= 5 && !stop.hasCoords;
+    }).length;
     const points = [];
     const pushPoint = (point) => {
       if (!point || !point.hasCoords) return;
@@ -505,9 +560,15 @@ export async function buildRouteSuggestions(env, tenant, target, deps) {
     stops.forEach(pushPoint);
     if (home) pushPoint(home);
     pushPoint({ lat: candidateGeo.lat, lng: candidateGeo.lng, hasCoords: true });
+    if (points.length >= 2 && overRouteQuota(usage, { elements: points.length * points.length })) {
+      mapsFailed = true;
+      quotaHit = true;
+      break;
+    }
     const drive = await driveTable(env, tenant.id, clock.today, points, usage, deps);
     if (!drive) {
       mapsFailed = true;
+      if (overRouteQuota(usage, { elements: 1 })) quotaHit = true;
       break;
     }
     const dayRows = suggestForDay({
@@ -538,13 +599,14 @@ export async function buildRouteSuggestions(env, tenant, target, deps) {
     });
     rows.push.apply(rows, dayRows);
   }
-  if (mapsFailed && !rows.length) return quiet('maps_unavailable');
+  if (mapsFailed && !rows.length) return quiet(quotaHit ? 'quota' : 'maps_unavailable');
   const ranked = rankRouteSuggestions(rows);
   return {
     ok: true,
     suggestions: ranked.suggestions,
     worstAddedMins: ranked.worstAddedMins,
-    reason: ranked.suggestions.length ? '' : (mapsFailed ? 'maps_unavailable' : 'none'),
+    reason: ranked.suggestions.length ? (quotaHit ? 'quota' : '') : (quotaHit ? 'quota' : (mapsFailed ? 'maps_unavailable' : 'none')),
+    unmatchedStops,
     rosterRevision: null,
   };
 }
