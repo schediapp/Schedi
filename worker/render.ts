@@ -330,7 +330,7 @@ function faqHtml(page: MarketingPage): string {
 type PlanKey = "free" | "starter" | "pro";
 const PLANS: { key: PlanKey; name: string; blurb: string; cta: string; popular?: boolean }[] = [
   { key: "free", name: "Free", blurb: "Try Schedi with one service and get your link today.", cta: "Start free" },
-  { key: "starter", name: "Starter", blurb: "For growing businesses that take Cash App, Venmo, Zelle, or PayPal.", cta: "Choose Starter" },
+  { key: "starter", name: "Starter", blurb: "No more 5-bookings-a-week cap. Unlimited services and bookings, approve each request, and get paid by Cash App, Venmo, Zelle, or PayPal.", cta: "Choose Starter" },
   { key: "pro", name: "Pro", blurb: "Repeating visits, card checkout, invoices, and appointment deposits for one owner.", cta: "Choose Pro", popular: true },
 ];
 
@@ -691,6 +691,7 @@ h3{font-size:1.1rem;margin:1rem 0 .3rem;font-weight:700}
 .amt{font-size:2.6rem;font-weight:800;color:var(--head);letter-spacing:-.03em;line-height:1}
 .per{color:var(--muted);font-weight:600}
 .blurb{color:var(--muted);margin:0 0 1.2rem;min-height:3.2em}
+.plan .btn-block{margin-top:auto}
 .feat{list-style:none;padding:0;margin:1.3rem 0 0;display:grid;gap:.55rem;font-size:.93rem}
 .feat li{display:flex;gap:.5rem;align-items:flex-start}
 .feat li .ico{color:var(--brand2);margin-top:.15rem}

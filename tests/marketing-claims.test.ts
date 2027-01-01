@@ -1,9 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { POWERED_BY_HREF } from "../src/components/powered-by";
-import { MARKETING_PAGES } from "../worker/content";
+import { MARKETING_PAGES, PLAN_COMPARE_ROWS } from "../worker/content";
 import { fillBookingDocument } from "../worker/booking-document";
 import { planCardsHtml, renderMarketingPage } from "../worker/render";
+
+const STARTER_CARD_BLURB =
+  "No more 5-bookings-a-week cap. Unlimited services and bookings, approve each request, and get paid by Cash App, Venmo, Zelle, or PayPal.";
+const FREE_CARD_BLURB = "Try Schedi with one service and get your link today.";
+const PRO_CARD_BLURB = "Repeating visits, card checkout, invoices, and appointment deposits for one owner.";
 
 const bookingHtml = readFileSync(new URL("../site/booking.html", import.meta.url), "utf8");
 const ownerHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8");
@@ -47,6 +52,38 @@ describe("pricing has no per-booking fee", () => {
     expect(signupCard).not.toMatch(/Agency Management|multi-staff/i);
     expect(planCardsHtml()).not.toContain("fee-note");
     expect(planCardsHtml({ feeNote: true })).toContain("fee-note");
+  });
+});
+
+describe("Starter plan card description", () => {
+  it("uses the conversion-test copy on /pricing and keeps Free and Pro blurbs", () => {
+    const pricing = renderMarketingPage(MARKETING_PAGES.find((page) => page.path === "/pricing")!);
+    const cards = planCardsHtml({ feeNote: true });
+    expect(cards).toContain(`<p class="blurb">${STARTER_CARD_BLURB}</p>`);
+    expect(pricing).toContain(`<p class="blurb">${STARTER_CARD_BLURB}</p>`);
+    expect(pricing).toContain(`<p class="blurb">${FREE_CARD_BLURB}</p>`);
+    expect(pricing).toContain(`<p class="blurb">${PRO_CARD_BLURB}</p>`);
+    expect(pricing).not.toContain("For growing businesses that take Cash App, Venmo, Zelle, or PayPal.");
+    expect(pricing).toContain('class="amt">$29<');
+    expect(pricing).toContain("Choose Starter");
+    expect(pricing).toContain(".plan .btn-block{margin-top:auto}");
+  });
+
+  it("matches every Starter claim to the published plan-comparison rows", () => {
+    const row = (label: string) => {
+      const found = PLAN_COMPARE_ROWS.find((item) => item.label === label);
+      expect(found, label).toBeDefined();
+      return found!;
+    };
+    expect(row("Bookings per week").free).toBe("5");
+    expect(row("Bookings per week").starter).toBe("Unlimited");
+    expect(row("Services").starter).toBe("Unlimited");
+    expect(row("Booking approval").starter).toBe("Accept / Deny");
+    expect(row("Manual pay (Cash App, Venmo, Zelle, PayPal)").starter).toBe("Yes");
+    expect(STARTER_CARD_BLURB).toContain("5-bookings-a-week cap");
+    expect(STARTER_CARD_BLURB).toContain("Unlimited services and bookings");
+    expect(STARTER_CARD_BLURB).toContain("approve each request");
+    expect(STARTER_CARD_BLURB).toContain("Cash App, Venmo, Zelle, or PayPal");
   });
 });
 
